@@ -1,0 +1,656 @@
+"""Triton execution paths for one Mixtral-shaped MoE layer.
+
+Routing and packing are handled in PyTorch. Triton provides grouped-GEMM,
+SIMT small-M GEMV, and Tensor Core small-M projection paths; experimental
+batch-size dispatchers can select between them. This remains a prototype.
+
+Run on a CUDA GPU:
+    python moe_fixed_triton_baseline.py --tokens 16 --iterations 20
+"""
+
+import argparse
+import math
+import statistics
+import time
+
+import torch
+import torch.nn.functional as F
+import triton
+import triton.language as tl
+
+
+@triton.jit
+def grouped_mm_kernel(
+    X, W, Y,
+    Counts, Offsets,
+    TileExperts, TileRows,
+    N: tl.constexpr, K: tl.constexpr, TOTAL_ROWS: tl.constexpr,
+    BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
+):
+    """Compute variable-M GEMMs, one expert per group, on a fixed tile shape."""
+    pid_m = tl.program_id(0)
+    pid_n = tl.program_id(1)
+    expert = tl.load(TileExperts + pid_m)
+    tile_m = tl.load(TileRows + pid_m)
+    count = tl.load(Counts + expert)
+    row_start = tl.load(Offsets + expert)
+
+    rows_local = tile_m * BLOCK_M + tl.arange(0, BLOCK_M)
+    rows = row_start + rows_local
+    cols = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
+    ks = tl.arange(0, BLOCK_K)
+
+    acc = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.float32)
+    for k_block in range(tl.cdiv(K, BLOCK_K)):
+        k = k_block * BLOCK_K + ks
+        a = tl.load(
+            X + rows[:, None] * K + k[None, :],
+            mask=(rows_local[:, None] < count) & (k[None, :] < K),
+            other=0,
+        )
+        b = tl.load(
+            W + expert * N * K + k[:, None] + cols[None, :] * K,
+            mask=(k[:, None] < K) & (cols[None, :] < N),
+            other=0,
+        )
+        acc += tl.dot(a, b)
+
+    tl.store(
+        Y + rows[:, None] * N + cols[None, :],
+        acc,
+        mask=(rows_local[:, None] < count) & (cols[None, :] < N),
+    )
+
+
+@triton.jit
+def small_m_gemv_kernel(
+    X, W, Y, TokenIds, ExpertIds,
+    N: tl.constexpr, K: tl.constexpr,
+    BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
+):
+    """Compute one routed row per program using a SIMT reduction.
+
+    This is an experimental small-M path: unlike grouped_mm_kernel, it does
+    not pad the routed-token dimension to a matrix tile. Each program computes
+    one token/expert row and one output-feature tile. It may lose at larger M
+    because it gives up matrix-multiply tile reuse and Tensor Core execution.
+    """
+    route = tl.program_id(0)
+    pid_n = tl.program_id(1)
+    token = tl.load(TokenIds + route)
+    expert = tl.load(ExpertIds + route)
+    cols = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
+    ks = tl.arange(0, BLOCK_K)
+    acc = tl.zeros((BLOCK_N,), dtype=tl.float32)
+
+    for k_start in range(tl.cdiv(K, BLOCK_K)):
+        k = k_start * BLOCK_K + ks
+        x = tl.load(X + token * K + k, mask=k < K, other=0).to(tl.float32)
+        w = tl.load(
+            W + expert * N * K + cols[:, None] * K + k[None, :],
+            mask=(cols[:, None] < N) & (k[None, :] < K),
+            other=0,
+        ).to(tl.float32)
+        acc += tl.sum(w * x[None, :], axis=1)
+
+    tl.store(Y + route * N + cols, acc, mask=cols < N)
+
+
+@triton.jit
+def swiglu_kernel(Z, H, TOTAL_ROWS: tl.constexpr, INTERMEDIATE: tl.constexpr,
+                  BLOCK: tl.constexpr):
+    idx = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+    total = TOTAL_ROWS * INTERMEDIATE
+    mask = idx < total
+    row = idx // INTERMEDIATE
+    col = idx % INTERMEDIATE
+    gate = tl.load(Z + row * (2 * INTERMEDIATE) + col, mask=mask, other=0).to(tl.float32)
+    up = tl.load(
+        Z + row * (2 * INTERMEDIATE) + INTERMEDIATE + col,
+        mask=mask,
+        other=0,
+    ).to(tl.float32)
+    value = gate * tl.sigmoid(gate) * up
+    tl.store(H + idx, value, mask=mask)
+
+
+@triton.jit
+def swiglu_kernel_bf16_silu_round(
+    Z, H, TOTAL_ROWS: tl.constexpr, INTERMEDIATE: tl.constexpr,
+    BLOCK: tl.constexpr,
+):
+    """SwiGLU variant that rounds SiLU to BF16 before multiplying by up."""
+    idx = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+    total = TOTAL_ROWS * INTERMEDIATE
+    mask = idx < total
+    row = idx // INTERMEDIATE
+    col = idx % INTERMEDIATE
+    gate = tl.load(
+        Z + row * (2 * INTERMEDIATE) + col, mask=mask, other=0
+    ).to(tl.float32)
+    up = tl.load(
+        Z + row * (2 * INTERMEDIATE) + INTERMEDIATE + col,
+        mask=mask,
+        other=0,
+    ).to(tl.float32)
+    silu_bf16 = (gate * tl.sigmoid(gate)).to(tl.bfloat16).to(tl.float32)
+    value = silu_bf16 * up
+    tl.store(H + idx, value, mask=mask)
+
+
+def _pack_expert_tiles(x, token_ids, packed_gates, packed_experts,
+                       num_experts, block_m, packing="padded"):
+    """Pack expert rows into padded or compact per-expert segments.
+
+    ``padded`` reserves an integral number of BLOCK_M rows for each expert.
+    ``compact`` stores only routed rows and lets each expert segment begin at
+    the previous segment's end. Both layouts use the same grouped GEMM kernel,
+    so their comparison isolates storage and packing overhead, not a different
+    matrix-multiply implementation.
+    """
+    if packing not in ("padded", "compact"):
+        raise ValueError(f"Unsupported packing mode: {packing}")
+    counts = torch.bincount(packed_experts, minlength=num_experts).to(torch.int32)
+    counts_list = counts.detach().cpu().tolist()
+
+    if packing == "padded":
+        stored_counts = [triton.cdiv(count, block_m) * block_m for count in counts_list]
+    else:
+        stored_counts = counts_list
+    offsets_list = [0]
+    for stored_count in stored_counts[:-1]:
+        offsets_list.append(offsets_list[-1] + stored_count)
+    total_stored_rows = sum(stored_counts)
+
+    packed_x = torch.zeros(
+        (total_stored_rows, x.shape[1]), device=x.device, dtype=x.dtype
+    )
+    padded_offsets = torch.tensor(
+        offsets_list, device=x.device, dtype=torch.int32
+    )
+    tile_experts = []
+    tile_rows = []
+    valid_positions = []
+    gates_parts = []
+
+    cursor = 0
+    for expert, count in enumerate(counts_list):
+        segment_start = offsets_list[expert]
+        stored_count = stored_counts[expert]
+        if count:
+            packed_x[segment_start:segment_start + count] = x[
+                token_ids[cursor:cursor + count]
+            ]
+            valid_positions.extend(range(segment_start, segment_start + count))
+            gates_parts.append(packed_gates[cursor:cursor + count])
+            cursor += count
+        tile_experts.extend([expert] * triton.cdiv(count, block_m))
+        tile_rows.extend(range(triton.cdiv(count, block_m)))
+
+    if not tile_experts:
+        raise RuntimeError("No routed token assignments to process")
+    return (
+        packed_x,
+        counts,
+        padded_offsets,
+        torch.tensor(tile_experts, device=x.device, dtype=torch.int32),
+        torch.tensor(tile_rows, device=x.device, dtype=torch.int32),
+        torch.tensor(valid_positions, device=x.device, dtype=torch.long),
+        torch.cat(gates_parts),
+    )
+
+
+def grouped_mm(x, weights, counts, offsets, tile_experts, tile_rows,
+               block_m=16, block_n=64, block_k=64):
+    """Grouped X @ W[e].T for packed rows, with W shaped [E, N, K]."""
+    total_rows, k = x.shape
+    experts, n, weight_k = weights.shape
+    assert k == weight_k
+    y = torch.empty((total_rows, n), device=x.device, dtype=x.dtype)
+    grid = (tile_experts.numel(), triton.cdiv(n, block_n))
+    grouped_mm_kernel[grid](
+        x, weights, y,
+        counts, offsets,
+        tile_experts, tile_rows,
+        n, k, total_rows,
+        block_m, block_n, block_k,
+        num_warps=4,
+    )
+    return y
+
+
+def small_m_gemv(x, weights, token_ids, expert_ids, block_n=32, block_k=128):
+    """Run the experimental one-routed-row-per-program SIMT GEMV kernel."""
+    routes = token_ids.numel()
+    experts, n, k = weights.shape
+    y = torch.empty((routes, n), device=x.device, dtype=x.dtype)
+    grid = (routes, triton.cdiv(n, block_n))
+    small_m_gemv_kernel[grid](
+        x, weights, y, token_ids, expert_ids,
+        n, k, block_n, block_k,
+        num_warps=4,
+    )
+    return y
+
+
+@triton.jit
+def small_m_tc_kernel(
+    X, W, Y, TokenIds, ExpertIds,
+    N: tl.constexpr, K: tl.constexpr,
+    BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
+):
+    """Tensor Core projection for one routed row, padded to grouped-MM M."""
+    route = tl.program_id(0)
+    pid_n = tl.program_id(1)
+    token = tl.load(TokenIds + route)
+    expert = tl.load(ExpertIds + route)
+    rows = tl.arange(0, BLOCK_M)
+    cols = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
+    ks = tl.arange(0, BLOCK_K)
+    acc = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.float32)
+
+    for k_start in range(tl.cdiv(K, BLOCK_K)):
+        k = k_start * BLOCK_K + ks
+        a = tl.load(
+            X + (token + rows[:, None]) * K + k[None, :],
+            mask=(rows[:, None] == 0) & (k[None, :] < K),
+            other=0,
+        )
+        b = tl.load(
+            W + expert * N * K + k[:, None] + cols[None, :] * K,
+            mask=(k[:, None] < K) & (cols[None, :] < N),
+            other=0,
+        )
+        acc += tl.dot(a, b)
+
+    # Only row zero contains nonzero input; summing M selects that output row.
+    result = tl.sum(acc, axis=0)
+    tl.store(Y + route * N + cols, result, mask=cols < N)
+
+
+def small_m_tc(x, weights, token_ids, expert_ids,
+               block_m=16, block_n=64, block_k=64):
+    """Tensor Core small-M path using the same dot tile as grouped_mm."""
+    routes = token_ids.numel()
+    experts, n, k = weights.shape
+    y = torch.empty((routes, n), device=x.device, dtype=x.dtype)
+    grid = (routes, triton.cdiv(n, block_n))
+    small_m_tc_kernel[grid](
+        x, weights, y, token_ids, expert_ids,
+        n, k, block_m, block_n, block_k,
+        num_warps=4,
+    )
+    return y
+
+
+def fixed_grouped_moe(
+    x, router, w_gate, w_up, w_down, top_k=2,
+    forced_experts=None, forced_gates=None, w_gate_up=None, packing="padded",
+    execution="grouped", combine_mode="fp32", activation_mode="current",
+):
+    """Route, execute one MoE path, and combine token outputs."""
+    tokens, hidden = x.shape
+    experts = router.shape[0]
+    intermediate = w_gate.shape[1]
+
+    if combine_mode not in ("fp32", "bf16-ordered"):
+        raise ValueError(f"Unsupported combine mode: {combine_mode}")
+    if activation_mode not in ("current", "bf16-silu"):
+        raise ValueError(f"Unsupported activation mode: {activation_mode}")
+
+    activation_kernel = (
+        swiglu_kernel_bf16_silu_round
+        if activation_mode == "bf16-silu"
+        else swiglu_kernel
+    )
+
+    def combine_routes(route_y, route_token_ids, route_expert_ids, route_gates):
+        if combine_mode == "fp32":
+            out = torch.zeros((tokens, hidden), device=x.device, dtype=torch.float32)
+            out.index_add_(
+                0,
+                route_token_ids,
+                route_y.float() * route_gates.float().unsqueeze(-1),
+            )
+            return out
+
+        # Emulate Transformers MixtralExperts' BF16 route-combine semantics:
+        # cast each expert result to the activation dtype, apply the FP32 router
+        # weight, cast each contribution to BF16, then update one expert at a
+        # time in ascending expert order. A single index_add_ over all routes
+        # would have duplicate token indices across experts and would not
+        # guarantee the same sequential BF16 accumulation order.
+        if x.dtype != torch.bfloat16:
+            raise ValueError("bf16-ordered combine requires BF16 activations")
+        order = route_expert_ids.argsort(stable=True)
+        route_y = route_y[order].to(torch.bfloat16)
+        route_gates = route_gates[order]
+        route_token_ids = route_token_ids[order]
+        contributions = (
+            route_y.float() * route_gates.float().unsqueeze(-1)
+        ).to(torch.bfloat16)
+        out = torch.zeros((tokens, hidden), device=x.device, dtype=torch.bfloat16)
+        for expert_idx in range(experts):
+            expert_mask = route_expert_ids == expert_idx
+            out.index_add_(
+                0,
+                route_token_ids[expert_mask],
+                contributions[expert_mask],
+            )
+        return out
+
+    # Provisional A100 crossover from the 8-expert, Mixtral-shaped synthetic
+    # sweep. Neither threshold is established for H200 real-model workloads.
+    if execution == "adaptive":
+        execution = "small-gemv" if tokens <= 12 else "grouped"
+    elif execution == "adaptive-tc":
+        execution = "small-tc" if tokens <= 12 else "grouped"
+
+    if forced_experts is None:
+        logits = x @ router.T
+        top_values, top_experts = logits.topk(top_k, dim=-1)
+        gates = top_values.float().softmax(dim=-1)
+    else:
+        top_experts = forced_experts
+        gates = forced_gates
+
+    if execution in ("small-gemv", "small-tc"):
+        route_token_ids = torch.arange(tokens, device=x.device).repeat_interleave(top_k)
+        route_expert_ids = top_experts.reshape(-1).to(torch.int32)
+        route_gates = gates.reshape(-1)
+        if w_gate_up is None:
+            w_gate_up = torch.cat((w_gate, w_up), dim=1).contiguous()
+
+        projection = small_m_gemv if execution == "small-gemv" else small_m_tc
+        gate_up = projection(x, w_gate_up, route_token_ids, route_expert_ids)
+        route_hidden = torch.empty(
+            (route_token_ids.numel(), intermediate), device=x.device, dtype=x.dtype
+        )
+        activation_kernel[(triton.cdiv(route_token_ids.numel() * intermediate, 256),)](
+            gate_up, route_hidden, route_token_ids.numel(), intermediate, 256
+        )
+        route_row_ids = torch.arange(
+            route_token_ids.numel(), device=x.device, dtype=torch.int32
+        )
+        route_output = projection(
+            route_hidden, w_down, route_row_ids, route_expert_ids
+        )
+        out = combine_routes(
+            route_output, route_token_ids, route_expert_ids, route_gates
+        )
+        counts = torch.bincount(
+            route_expert_ids.to(torch.long), minlength=experts
+        ).to(torch.int32)
+        return out, top_experts, gates, counts
+
+    if execution != "grouped":
+        raise ValueError(f"Unsupported execution mode: {execution}")
+
+    token_ids = torch.arange(tokens, device=x.device).repeat_interleave(top_k)
+    slot_ids = torch.arange(top_k, device=x.device).repeat(tokens)
+    expert_ids = top_experts.reshape(-1)
+    order = expert_ids.argsort(stable=True)
+
+    packed_token_ids = token_ids[order]
+    packed_slots = slot_ids[order]
+    packed_experts = expert_ids[order]
+    sorted_gates = gates[packed_token_ids, packed_slots]
+    block_m = 16
+    (
+        packed_x,
+        counts,
+        offsets,
+        tile_experts,
+        tile_rows,
+        valid_positions,
+        packed_gates,
+    ) = _pack_expert_tiles(
+        x, packed_token_ids, sorted_gates, packed_experts, experts, block_m,
+        packing=packing,
+    )
+
+    # Combine gate and up projections in one grouped GEMM, then apply SwiGLU.
+    # The concatenated weights are prepared once outside the timed loop.
+    if w_gate_up is None:
+        w_gate_up = torch.cat((w_gate, w_up), dim=1).contiguous()
+    gate_up = grouped_mm(
+        packed_x, w_gate_up, counts, offsets, tile_experts, tile_rows,
+        block_m=block_m,
+    )
+    packed_h = torch.empty(
+        (packed_x.shape[0], intermediate), device=x.device, dtype=x.dtype
+    )
+    activation_kernel[(triton.cdiv(packed_x.shape[0] * intermediate, 256),)](
+        gate_up, packed_h, packed_x.shape[0], intermediate, 256
+    )
+
+    packed_y = grouped_mm(
+        packed_h, w_down, counts, offsets, tile_experts, tile_rows,
+        block_m=block_m,
+    )
+    out = combine_routes(
+        packed_y[valid_positions],
+        packed_token_ids,
+        packed_experts,
+        packed_gates,
+    )
+    return out, top_experts, gates, counts
+
+
+def reference_moe(
+    x, router, w_gate, w_up, w_down, top_k,
+    forced_experts=None, forced_gates=None,
+):
+    if forced_experts is None:
+        logits = x @ router.T
+        top_values, top_experts = logits.topk(top_k, dim=-1)
+        gates = top_values.float().softmax(dim=-1)
+    else:
+        top_experts = forced_experts
+        gates = forced_gates
+    out = torch.zeros((x.shape[0], x.shape[1]), device=x.device, dtype=torch.float32)
+    for token in range(x.shape[0]):
+        for slot in range(top_k):
+            expert = int(top_experts[token, slot])
+            gate = F.silu(x[token] @ w_gate[expert].T)
+            up = x[token] @ w_up[expert].T
+            y = (gate * up) @ w_down[expert].T
+            out[token] += gates[token, slot] * y.float()
+    return out, top_experts, gates
+
+
+def reference_moe_fp32(x, w_gate, w_up, w_down, top_experts, gates):
+    """Compute the same routed layer in FP32 for a numerical reference."""
+    tokens, hidden = x.shape
+    out = torch.zeros((tokens, hidden), device=x.device, dtype=torch.float32)
+    x_fp32 = x.float()
+    gates_fp32 = gates.float()
+
+    for expert in range(w_gate.shape[0]):
+        token_slot = torch.nonzero(top_experts == expert, as_tuple=False)
+        if token_slot.numel() == 0:
+            continue
+        token_ids = token_slot[:, 0]
+        slots = token_slot[:, 1]
+        x_e = x_fp32.index_select(0, token_ids)
+        gate = F.silu(x_e @ w_gate[expert].float().T)
+        up = x_e @ w_up[expert].float().T
+        y = (gate * up) @ w_down[expert].float().T
+        weighted_y = y * gates_fp32[token_ids, slots].unsqueeze(-1)
+        out.index_add_(0, token_ids, weighted_y)
+    return out
+
+
+def error_metrics(actual, reference):
+    """Return max absolute error, RMS error, and normalized L2 error."""
+    delta = actual.float() - reference.float()
+    max_abs = delta.abs().max().item()
+    rms = delta.square().mean().sqrt().item()
+    relative_l2 = (
+        torch.linalg.vector_norm(delta)
+        / torch.linalg.vector_norm(reference.float()).clamp_min(1e-12)
+    ).item()
+    return max_abs, rms, relative_l2
+
+
+def make_forced_routes(tokens, experts, top_k, mode, device):
+    """Make deterministic route profiles; gates are 0.6/0.4 for every token."""
+    token_ids = torch.arange(tokens, device=device)
+    if mode == "balanced":
+        slots = torch.arange(top_k, device=device)
+        routes = (token_ids[:, None] * top_k + slots[None, :]) % experts
+    elif mode == "skewed":
+        if top_k != 2:
+            raise ValueError("The skewed profile currently requires top_k=2")
+        routes = torch.empty((tokens, top_k), device=device, dtype=torch.long)
+        routes[:, 0] = 0
+        routes[:, 1] = 1 + (token_ids % (experts - 1))
+    else:
+        raise ValueError(f"Unsupported forced route mode: {mode}")
+
+    gates = torch.tensor([0.6, 0.4], device=device, dtype=torch.float32)
+    gates = gates.expand(tokens, top_k).contiguous()
+    return routes.to(torch.long), gates
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tokens", type=int, default=16)
+    parser.add_argument("--iterations", type=int, default=20)
+    parser.add_argument(
+        "--routing", choices=("random", "balanced", "skewed"), default="random",
+        help="random router decisions or a controlled balanced/skewed route profile",
+    )
+    parser.add_argument(
+        "--packing", choices=("padded", "compact"), default="padded",
+        help=("padded reserves complete BLOCK_M row tiles per expert; compact "
+              "stores only routed rows while using the same grouped GEMM"),
+    )
+    parser.add_argument(
+        "--execution", choices=("grouped", "small-gemv", "adaptive"), default="grouped",
+        help=("grouped uses the fixed Tensor-Core GEMM path; small-gemv uses "
+              "one SIMT reduction program per routed token and output tile; "
+              "adaptive selects small-gemv for <=12 tokens and grouped otherwise"),
+    )
+    args = parser.parse_args()
+
+    selected_execution = args.execution
+    if args.execution == "adaptive":
+        selected_execution = "small-gemv" if args.tokens <= 12 else "grouped"
+
+    if selected_execution == "small-gemv" and args.tokens > 16:
+        raise ValueError(
+            "The experimental small-M GEMV path is limited to <=16 tokens; "
+            "use grouped execution for larger workloads."
+        )
+
+    if not torch.cuda.is_available():
+        raise RuntimeError("This Triton baseline requires a CUDA GPU allocation.")
+    if not torch.cuda.is_bf16_supported():
+        raise RuntimeError("The selected GPU/PyTorch build does not support BF16.")
+
+    torch.manual_seed(19)
+    device = torch.device("cuda")
+    dtype = torch.bfloat16
+    tokens, hidden, intermediate, experts, top_k = args.tokens, 4096, 14336, 8, 2
+
+    x = torch.randn((tokens, hidden), device=device, dtype=dtype)
+    router = torch.randn((experts, hidden), device=device, dtype=dtype)
+    router.mul_(1.0 / math.sqrt(hidden))
+    w_gate = torch.randn((experts, intermediate, hidden), device=device, dtype=dtype)
+    w_gate.mul_(1.0 / math.sqrt(hidden))
+    w_up = torch.randn_like(w_gate)
+    w_up.mul_(1.0 / math.sqrt(hidden))
+    w_down = torch.randn((experts, hidden, intermediate), device=device, dtype=dtype)
+    w_down.mul_(1.0 / math.sqrt(intermediate))
+    # This large, static transformation is setup work, not per-inference work.
+    w_gate_up = torch.cat((w_gate, w_up), dim=1).contiguous()
+
+    if args.routing == "random":
+        forced_experts, forced_gates = None, None
+    else:
+        forced_experts, forced_gates = make_forced_routes(
+            tokens, experts, top_k, args.routing, device
+        )
+
+    expected, expected_experts, expected_gates = reference_moe(
+        x, router, w_gate, w_up, w_down, top_k,
+        forced_experts=forced_experts, forced_gates=forced_gates,
+    )
+    actual, actual_experts, actual_gates, counts = fixed_grouped_moe(
+        x, router, w_gate, w_up, w_down, top_k,
+        forced_experts=forced_experts, forced_gates=forced_gates,
+        w_gate_up=w_gate_up, packing=args.packing, execution=args.execution,
+    )
+    torch.cuda.synchronize()
+    assert torch.equal(actual_experts, expected_experts), "expert routes differ"
+    torch.testing.assert_close(actual_gates, expected_gates, atol=0, rtol=0)
+    # This is intentionally reported as a diagnostic while the BF16 threshold
+    # is calibrated; the current assert tolerance below remains provisional.
+    fp32_expected = reference_moe_fp32(
+        x, w_gate, w_up, w_down, expected_experts, expected_gates
+    )
+    kernel_vs_bf16 = error_metrics(actual, expected)
+    kernel_vs_fp32 = error_metrics(actual, fp32_expected)
+    pytorch_vs_fp32 = error_metrics(expected, fp32_expected)
+    torch.testing.assert_close(actual, expected, atol=2e-2, rtol=2e-2)
+
+    # Warm up compilation and execution, then time the complete layer path.
+    for _ in range(5):
+        fixed_grouped_moe(
+            x, router, w_gate, w_up, w_down, top_k,
+            forced_experts=forced_experts, forced_gates=forced_gates,
+            w_gate_up=w_gate_up, packing=args.packing, execution=args.execution,
+        )
+    torch.cuda.synchronize()
+    samples_ms = []
+    for _ in range(args.iterations):
+        start = time.perf_counter()
+        fixed_grouped_moe(
+            x, router, w_gate, w_up, w_down, top_k,
+            forced_experts=forced_experts, forced_gates=forced_gates,
+            w_gate_up=w_gate_up, packing=args.packing, execution=args.execution,
+        )
+        torch.cuda.synchronize()
+        samples_ms.append((time.perf_counter() - start) * 1000)
+
+    print(f"GPU: {torch.cuda.get_device_name(0)}")
+    print(f"BF16 Mixtral-shaped layer; tokens={tokens}; experts={experts}; top_k={top_k}")
+    execution_label = args.execution
+    if args.execution == "adaptive":
+        execution_label += f" (selected {selected_execution})"
+    print(
+        f"Routing profile: {args.routing}; execution: {execution_label}; "
+        f"packing: {args.packing if selected_execution == 'grouped' else 'not used'}"
+    )
+    print(f"Packed rows per expert: {counts.tolist()}")
+    print(
+        "BF16 Triton vs BF16 PyTorch (max abs / RMS / relative L2): "
+        f"{kernel_vs_bf16[0]:.3e} / {kernel_vs_bf16[1]:.3e} / "
+        f"{kernel_vs_bf16[2]:.3e}"
+    )
+    print(
+        "BF16 Triton vs FP32 reference (max abs / RMS / relative L2): "
+        f"{kernel_vs_fp32[0]:.3e} / {kernel_vs_fp32[1]:.3e} / "
+        f"{kernel_vs_fp32[2]:.3e}"
+    )
+    print(
+        "BF16 PyTorch vs FP32 reference (max abs / RMS / relative L2): "
+        f"{pytorch_vs_fp32[0]:.3e} / {pytorch_vs_fp32[1]:.3e} / "
+        f"{pytorch_vs_fp32[2]:.3e}"
+    )
+    print("Current assert tolerance: atol=2e-2, rtol=2e-2 (provisional)")
+    timing_name = (
+        "MoE-path latency median (routing decisions precomputed)"
+        if forced_experts is not None
+        else "Full MoE-path latency median"
+    )
+    print(f"{timing_name}: {statistics.median(samples_ms):.3f} ms")
+    print(
+        f"PASS: {selected_execution} output satisfies the provisional BF16 check."
+    )
+    print("Note: synthetic workload; this candidate is not yet optimized.")
+
+
+if __name__ == "__main__":
+    main()
