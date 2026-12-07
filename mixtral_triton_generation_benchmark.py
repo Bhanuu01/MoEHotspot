@@ -57,6 +57,12 @@ def parse_args():
         help=("allow timing after greedy token IDs match when expert IDs vary, "
               "but only if route-locked expert replay is exact"),
     )
+    parser.add_argument(
+        "--phase-profile",
+        action="store_true",
+        help=("run separate CUDA-event diagnostics for prefill, cached decode, "
+              "and expert-module calls; exclude these passes from timed repeats"),
+    )
     return parser.parse_args()
 
 
@@ -186,6 +192,97 @@ def timed_generate(model, inputs, tokenizer, new_tokens, repeats):
         print(f"Run {repeat}: {elapsed:.3f} s", flush=True)
     median_seconds = statistics.median(samples)
     return samples, median_seconds, torch.cuda.max_memory_allocated() / (1024**3)
+
+
+def profile_generate_phases(model, inputs, tokenizer, new_tokens, batch_size, label):
+    """Profile one separate generation pass using CUDA events and host timers."""
+    model_calls = []
+    expert_calls = []
+    active_model_calls = []
+    handles = []
+
+    def model_pre_hook(module, args, kwargs):
+        input_ids = kwargs.get("input_ids")
+        if input_ids is None and args and torch.is_tensor(args[0]):
+            input_ids = args[0]
+        sequence_length = int(input_ids.shape[-1]) if torch.is_tensor(input_ids) else -1
+        record = {
+            "phase": "prefill" if sequence_length > 1 else "decode",
+            "start": torch.cuda.Event(enable_timing=True),
+            "end": torch.cuda.Event(enable_timing=True),
+            "host_start": time.perf_counter(),
+        }
+        record["start"].record()
+        active_model_calls.append(record)
+        model_calls.append(record)
+
+    def model_post_hook(module, args, kwargs, output):
+        record = active_model_calls.pop()
+        record["end"].record()
+        record["host_ms"] = (time.perf_counter() - record["host_start"]) * 1000.0
+
+    for layer_index, layer in enumerate(model.model.layers):
+        active_expert_calls = []
+
+        def expert_pre_hook(
+            module, args, layer_index=layer_index,
+            active_expert_calls=active_expert_calls,
+        ):
+            hidden = args[0] if args else None
+            rows = int(hidden.shape[0]) if torch.is_tensor(hidden) else -1
+            record = {
+                "layer": layer_index,
+                "phase": "prefill" if rows > batch_size else "decode",
+                "start": torch.cuda.Event(enable_timing=True),
+                "end": torch.cuda.Event(enable_timing=True),
+                "host_start": time.perf_counter(),
+            }
+            record["start"].record()
+            active_expert_calls.append(record)
+            expert_calls.append(record)
+
+        def expert_post_hook(module, args, output, active_expert_calls=active_expert_calls):
+            record = active_expert_calls.pop()
+            record["end"].record()
+            record["host_ms"] = (time.perf_counter() - record["host_start"]) * 1000.0
+
+        handles.append(layer.mlp.experts.register_forward_pre_hook(expert_pre_hook))
+        handles.append(layer.mlp.experts.register_forward_hook(expert_post_hook))
+
+    handles.append(model.register_forward_pre_hook(model_pre_hook, with_kwargs=True))
+    handles.append(model.register_forward_hook(model_post_hook, with_kwargs=True))
+    wall_start = time.perf_counter()
+    try:
+        generate(model, inputs, tokenizer, new_tokens, capture_routes=False)
+        torch.cuda.synchronize()
+    finally:
+        for handle in handles:
+            handle.remove()
+    total_wall_ms = (time.perf_counter() - wall_start) * 1000.0
+
+    def event_ms(record):
+        return record["start"].elapsed_time(record["end"])
+
+    print(
+        f"Phase profile ({label}; separate diagnostic pass): "
+        f"end-to-end wall={total_wall_ms:.3f} ms; CUDA/host call sums below "
+        "are nested measurements and must not be added together",
+        flush=True,
+    )
+    for phase in ("prefill", "decode"):
+        phase_model = [record for record in model_calls if record["phase"] == phase]
+        phase_expert = [record for record in expert_calls if record["phase"] == phase]
+        model_cuda_ms = sum(event_ms(record) for record in phase_model)
+        expert_cuda_ms = sum(event_ms(record) for record in phase_expert)
+        model_host_ms = sum(record["host_ms"] for record in phase_model)
+        expert_host_ms = sum(record["host_ms"] for record in phase_expert)
+        print(
+            f"  {phase}: forwards={len(phase_model)}, model CUDA={model_cuda_ms:.3f} ms, "
+            f"expert calls={len(phase_expert)}, expert CUDA={expert_cuda_ms:.3f} ms, "
+            f"model host-call sum={model_host_ms:.3f} ms, "
+            f"expert host-call sum={expert_host_ms:.3f} ms",
+            flush=True,
+        )
 
 
 def compare_routes(reference_routes, candidate_routes):
@@ -625,6 +722,10 @@ def main():
                 args.execution,
                 args.combine_mode,
             )
+            if args.phase_profile:
+                profile_generate_phases(
+                    model, inputs, tokenizer, args.new_tokens, batch_size, "stock"
+                )
             if args.execution in ("adaptive", "adaptive-tc") and args.new_tokens > 1:
                 replay_first_decode_layer(
                     model, stock_routes, stock_trace, 0, args.combine_mode
@@ -706,6 +807,15 @@ def main():
                     f"{repeat_layer_output_message}",
                     flush=True,
                 )
+                if args.phase_profile:
+                    profile_generate_phases(
+                        model,
+                        inputs,
+                        tokenizer,
+                        args.new_tokens,
+                        batch_size,
+                        "Triton",
+                    )
                 if not output_matches:
                     raise RuntimeError(
                         "Triton generation changed output tokens; stopping before timing this batch."
