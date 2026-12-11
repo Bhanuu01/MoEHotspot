@@ -1681,3 +1681,49 @@ I added an opt-in `padded-fused` packing mode to `moe_fixed_triton_baseline.py` 
 This is intended to replace the many PyTorch GPU tensor operations in `padded-vectorized` packing with two launches. Existing `padded`, `padded-vectorized`, and `compact` modes remain available; no default was changed. The new kernels have not been executed or correctness-checked on GPU yet, so no speed or exactness claim is established.
 
 Next: transfer `moe_fixed_triton_baseline.py`, `mixtral_prefill_expert_profile.py`, and `mixtral_triton_generation_benchmark.py` to Torch. On an allocated H200, compare `padded-vectorized` and `padded-fused` using the fixed-input prefill profiler at batch 4, prompt lengths 128 and 512, tile `(32,128,64)`, and five repeats. Require exact `32/32` BF16-boundary outputs for both modes. Compare the `expert_pack` host/CUDA intervals and uninstrumented medians; if the fused mode fails parity, stop and send the first error/log before end-to-end testing. If it passes and shows a useful improvement, then run the same two modes in the full-generation benchmark on the route-stable batch-4/prompt-128 workload before testing prompt 512.
+
+## 84. Sync-free MoE decode path and CUDA-graph decode benchmark prepared (2026-12-11)
+
+Goal: remove the host overhead that makes the Triton path lose at batches 1–2 (Sections 35, 37, 74), and measure TTFT and per-token decode time (TPOT) separately against both the earlier stock baseline and a stronger, graph-safe stock baseline.
+
+Host synchronizations found in the Triton decode path and what was changed:
+
+- `make_triton_forward` ran two `torch.equal` route checks per layer per forward (64 host syncs per generated token). They now run only when `validate_routes=True` (still the default for the existing benchmark); the new benchmark turns them off. Expert IDs and gates are passed through unchanged either way, and route-locked replay in the existing benchmark remains the exactness check.
+- The small-GEMV/small-TC path returned counts from `torch.bincount`, which sizes its output from the data and synchronizes. It now uses a fixed-size `scatter_add_`, as the vectorized grouped packer already does (Section 70). Outputs are unchanged.
+- Still not graph-safe, and rejected by the new benchmark when graphs are requested: `padded`/`compact` packing (CPU count copy) and `bf16-ordered` combine (masked indexing). Use `padded-vectorized` or `padded-fused` with FP32 combine.
+
+New script `mixtral_cuda_graph_decode_benchmark.py` runs every implementation through the same greedy loop over a Transformers `StaticCache`: prefill runs eagerly (TTFT), then each decode step is either run eagerly or captured once into a CUDA graph and replayed. Implementations: `stock-default` (whatever the checkpoint loads with, matching the earlier "stock"), `stock-eager`, `stock-grouped_mm`, `stock-batched_mm` (Transformers experts implementations), and `triton`; append `+graph` to capture decode. The first one listed is the token reference, and every other implementation's greedy tokens are compared position by position. `--check-generate` also checks that the static-cache reference matches `model.generate()`. Capture time, model loading, and Triton compilation are excluded from timings and reported separately. The CSV records versions, experts implementation, tile, packing, threshold, and all samples.
+
+Local CPU check (tiny random Mixtral, Transformers 5.27.1): the static-cache loop matched `model.generate()` token for token for eager, grouped_mm, and batched_mm experts, and repeated runs after cache reset were identical. Graph capture and the Triton kernels need the H200 and have not run yet.
+
+Commands. From the Mac, copy the updated files:
+
+```bash
+cd "/Users/bhanujakarumuru/Documents/ChatGPT/Efficient AI"
+scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+  mixtral_cuda_graph_decode_benchmark.py mixtral_triton_generation_benchmark.py \
+  moe_fixed_triton_baseline.py mixtral_batch_baseline.py \
+  sa9876@dtn.torch.hpc.nyu.edu:/scratch/sa9876/moehotspot/
+```
+
+On an allocated H200:
+
+```bash
+cd /scratch/$USER/moehotspot
+source /scratch/$USER/moehotspot/venv/bin/activate
+export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
+export TRITON_DEFAULT_FP_FUSION=1
+mkdir -p logs
+
+python mixtral_cuda_graph_decode_benchmark.py \
+  --batch-sizes 1,2,4,8,16 --prompt-length 128 --new-tokens 64 --repeats 5 \
+  --check-generate 2>&1 | tee logs/cuda_graph_p128_$(date +%Y%m%d_%H%M%S).log
+
+python mixtral_cuda_graph_decode_benchmark.py \
+  --batch-sizes 1,4,8 --prompt-length 512 --new-tokens 32 --repeats 5 \
+  2>&1 | tee logs/cuda_graph_p512_$(date +%Y%m%d_%H%M%S).log
+```
+
+Defaults: implementations `stock-default,stock-grouped_mm+graph,triton,triton+graph`; Triton `adaptive-tc`, `padded-vectorized`, FP32 combine, tile `(32,128,64)`, 4 warps, threshold 12.
+
+How to read it: `triton` versus `triton+graph` isolates the host-overhead saving; `triton+graph` versus `stock-default` continues the earlier comparison; `triton+graph` versus `stock-grouped_mm+graph` is the stronger baseline a reviewer will ask for. If capture fails, the line prints `FAILED:` with the reason and the run continues with the next implementation; send that line. Expect `triton+graph` to lose to `stock-grouped_mm+graph` at the larger decode batches until the expert-grouped small-M kernel (plan step P1) replaces the per-row small-TC kernel.

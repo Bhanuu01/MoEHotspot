@@ -86,8 +86,15 @@ def parse_args():
 def make_triton_forward(
     moe, execution="grouped", combine_mode="fp32", packing="padded",
     block_m=16, block_n=64, block_k=64, num_warps=4,
-    adaptive_threshold=12,
+    adaptive_threshold=12, validate_routes=True,
 ):
+    """Build a Triton replacement for one Mixtral experts forward.
+
+    ``validate_routes`` compares the returned expert IDs and gates with the
+    router's on every call. Each comparison synchronizes with the host, so the
+    CUDA-graph benchmark disables it; the IDs and gates are passed through
+    unchanged either way.
+    """
     experts = moe.experts
     gate_up = experts.gate_up_proj
     intermediate = gate_up.shape[1] // 2
@@ -117,10 +124,11 @@ def make_triton_forward(
             num_warps=num_warps,
             adaptive_threshold=adaptive_threshold,
         )
-        if not torch.equal(used_indices, top_k_index):
-            raise RuntimeError("Triton path changed the original expert IDs.")
-        if not torch.equal(used_weights, top_k_weights):
-            raise RuntimeError("Triton path changed the original router weights.")
+        if validate_routes:
+            if not torch.equal(used_indices, top_k_index):
+                raise RuntimeError("Triton path changed the original expert IDs.")
+            if not torch.equal(used_weights, top_k_weights):
+                raise RuntimeError("Triton path changed the original router weights.")
         return result.to(hidden_states.dtype).reshape_as(hidden_states)
 
     return forward
@@ -129,7 +137,7 @@ def make_triton_forward(
 def patch_all_experts(
     model, execution="grouped", combine_mode="fp32", packing="padded",
     block_m=16, block_n=64, block_k=64, num_warps=4,
-    adaptive_threshold=12,
+    adaptive_threshold=12, validate_routes=True,
 ):
     originals = []
     for layer in model.model.layers:
@@ -145,6 +153,7 @@ def patch_all_experts(
             block_k=block_k,
             num_warps=num_warps,
             adaptive_threshold=adaptive_threshold,
+            validate_routes=validate_routes,
         )
     return originals
 

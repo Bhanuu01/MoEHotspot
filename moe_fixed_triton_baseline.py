@@ -640,9 +640,14 @@ def fixed_grouped_moe(
         )
         if stage_timings is not None:
             end_stage(stage)
-        counts = torch.bincount(
-            route_expert_ids.to(torch.long), minlength=experts
-        ).to(torch.int32)
+        # Fixed-size GPU counts: torch.bincount sizes its output from the
+        # data and synchronizes with the host, which breaks CUDA-graph capture.
+        counts = torch.zeros(experts, device=x.device, dtype=torch.int32)
+        counts.scatter_add_(
+            0,
+            route_expert_ids.to(torch.long),
+            torch.ones_like(route_expert_ids, dtype=torch.int32),
+        )
         return out, top_experts, gates, counts
 
     if execution != "grouped":

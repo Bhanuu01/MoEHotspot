@@ -1,0 +1,495 @@
+"""CUDA-graph decode benchmark for stock and Triton Mixtral expert execution.
+
+Every implementation runs the same greedy loop over a static KV cache:
+
+1. Prefill runs eagerly and produces the first output token (TTFT).
+2. Each later token comes from one decode forward. With ``+graph`` the decode
+   forward is captured once into a CUDA graph and replayed, so the host issues
+   one launch per token instead of thousands of kernel launches.
+
+Implementations (comma-separated in ``--implementations``; add ``+graph`` to
+capture decode):
+
+* ``stock-default``    whatever experts implementation the checkpoint loads
+                       with (printed at start); this matches the "stock" of
+                       the earlier log.
+* ``stock-eager``      Transformers' per-expert loop (the "stock" used in the
+                       earlier log). It synchronizes with the host, so it cannot
+                       be captured.
+* ``stock-grouped_mm`` Transformers' grouped_mm experts implementation, a
+                       stronger and graph-safe stock baseline on H200.
+* ``stock-batched_mm`` Transformers' batched_mm experts implementation.
+* ``triton``           MoEHotspot Triton experts with the selected execution,
+                       packing, tile, and threshold settings.
+
+The first implementation listed is the token reference. Every other
+implementation's greedy tokens are compared with it position by position.
+Graph capture time is reported separately and excluded from TTFT and decode
+time. Model loading and Triton compilation are excluded as well.
+"""
+
+import argparse
+import csv
+import inspect
+import os
+import statistics
+import time
+from datetime import datetime
+
+import torch
+import transformers
+import triton
+from transformers import AutoModelForCausalLM, AutoTokenizer, StaticCache
+
+from mixtral_batch_baseline import PROMPTS, exact_prompt_ids
+from mixtral_triton_generation_benchmark import patch_all_experts, restore_experts
+
+STOCK_IMPLEMENTATIONS = {
+    "stock-default": None,
+    "stock-eager": "eager",
+    "stock-grouped_mm": "grouped_mm",
+    "stock-batched_mm": "batched_mm",
+}
+
+
+def parse_args():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--model",
+        default=f"/scratch/{os.environ.get('USER', 'sa9876')}/models/Mixtral-8x7B-Instruct-v0.1",
+    )
+    parser.add_argument("--batch-sizes", default="1,2,4,8,16")
+    parser.add_argument("--prompt-length", type=int, default=128)
+    parser.add_argument("--new-tokens", type=int, default=64)
+    parser.add_argument("--repeats", type=int, default=5)
+    parser.add_argument(
+        "--implementations",
+        default="stock-default,stock-grouped_mm+graph,triton,triton+graph",
+        help="comma-separated list; the first one is the token reference",
+    )
+    parser.add_argument(
+        "--execution",
+        choices=("grouped", "small-tc", "adaptive-tc"),
+        default="adaptive-tc",
+    )
+    parser.add_argument(
+        "--packing",
+        choices=("padded", "padded-vectorized", "padded-fused", "compact"),
+        default="padded-vectorized",
+        help="grouped packing; graph capture needs padded-vectorized or padded-fused",
+    )
+    parser.add_argument("--combine-mode", choices=("fp32", "bf16-ordered"), default="fp32")
+    parser.add_argument("--block-m", type=int, default=32)
+    parser.add_argument("--block-n", type=int, default=128)
+    parser.add_argument("--block-k", type=int, default=64)
+    parser.add_argument("--num-warps", type=int, default=4)
+    parser.add_argument("--adaptive-threshold", type=int, default=12)
+    parser.add_argument(
+        "--check-generate",
+        action="store_true",
+        help=("also run model.generate() with the dynamic cache once per batch and "
+              "report whether the static-cache reference tokens match it"),
+    )
+    parser.add_argument("--output-csv", default="")
+    return parser.parse_args()
+
+
+def parse_implementations(text):
+    parsed = []
+    for item in text.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        name, _, flag = item.partition("+")
+        if flag not in ("", "graph"):
+            raise ValueError(f"Unknown suffix in {item!r}; only +graph is supported")
+        if name != "triton" and name not in STOCK_IMPLEMENTATIONS:
+            raise ValueError(f"Unknown implementation {name!r}")
+        if name == "stock-eager" and flag == "graph":
+            raise ValueError(
+                "stock-eager synchronizes with the host (nonzero/where) and cannot "
+                "be captured; use stock-grouped_mm+graph as the graph-safe stock baseline"
+            )
+        parsed.append((name, flag == "graph", item))
+    if not parsed:
+        raise ValueError("No implementations given")
+    return parsed
+
+
+def forward_kwarg_names(model):
+    params = inspect.signature(model.forward).parameters
+    cache_kw = "cache" if "cache" in params else "past_key_values"
+    has_cache_position = "cache_position" in params
+    if "logits_to_keep" in params:
+        logits_kw = "logits_to_keep"
+    elif "num_logits_to_keep" in params:
+        logits_kw = "num_logits_to_keep"
+    else:
+        logits_kw = None
+    return cache_kw, has_cache_position, logits_kw
+
+
+def make_static_cache(model, batch_size, max_cache_len):
+    try:
+        return StaticCache(config=model.config, max_cache_len=max_cache_len)
+    except TypeError:
+        # Older Transformers allocate eagerly and need the batch, device, dtype.
+        return StaticCache(
+            config=model.config,
+            max_batch_size=batch_size,
+            max_cache_len=max_cache_len,
+            device=model.device,
+            dtype=model.dtype,
+        )
+
+
+def set_stock_experts(model, implementation):
+    """Select a Transformers experts implementation; return the active name."""
+    if hasattr(model, "set_experts_implementation"):
+        model.set_experts_implementation(implementation)
+    else:
+        experts = model.model.layers[0].mlp.experts
+        if not hasattr(getattr(experts, "config", None), "_experts_implementation"):
+            raise RuntimeError(
+                f"transformers {transformers.__version__} has no experts_implementation "
+                f"switch, so {implementation!r} is unavailable"
+            )
+        for layer in model.model.layers:
+            layer.mlp.experts.config._experts_implementation = implementation
+    return getattr(model.config, "_experts_implementation", implementation)
+
+
+class GreedyStaticRunner:
+    """Greedy decoding over a static cache with optional CUDA-graph decode."""
+
+    def __init__(self, model, input_ids, new_tokens, eos_token_id):
+        self.model = model
+        self.input_ids = input_ids
+        self.new_tokens = new_tokens
+        self.eos_token_id = eos_token_id
+        batch, prompt = input_ids.shape
+        self.prompt = prompt
+        device = input_ids.device
+        self.cache_kw, self.has_cache_position, self.logits_kw = forward_kwarg_names(model)
+        # Room for prefill, all decode steps, and the warm-up steps before capture.
+        self.cache = make_static_cache(model, batch, prompt + new_tokens + 8)
+        self.prefill_pos = torch.arange(prompt, device=device).unsqueeze(0).expand(batch, -1)
+        self.prefill_cache_pos = torch.arange(prompt, device=device)
+        self.ids = torch.zeros((batch, 1), dtype=torch.long, device=device)
+        self.pos = torch.zeros((batch, 1), dtype=torch.long, device=device)
+        self.cache_pos = torch.zeros(1, dtype=torch.long, device=device)
+        self.step = torch.zeros(1, dtype=torch.long, device=device)
+        self.tokens = torch.zeros((batch, new_tokens), dtype=torch.long, device=device)
+        self.graph = None
+
+    def _next_token(self, ids, pos, cache_pos):
+        kwargs = {
+            "input_ids": ids,
+            "position_ids": pos,
+            self.cache_kw: self.cache,
+            "use_cache": True,
+        }
+        if self.has_cache_position:
+            kwargs["cache_position"] = cache_pos
+        if self.logits_kw:
+            kwargs[self.logits_kw] = 1
+        logits = self.model(**kwargs).logits[:, -1, :].float()
+        if self.eos_token_id is not None:
+            # Same effect as min_new_tokens in the earlier generate() benchmark.
+            logits[:, self.eos_token_id] = float("-inf")
+        return logits.argmax(dim=-1)
+
+    def reset(self):
+        self.cache.reset()
+
+    def prefill(self):
+        nxt = self._next_token(self.input_ids, self.prefill_pos, self.prefill_cache_pos)
+        self.tokens[:, 0] = nxt
+        self.ids.copy_(nxt.unsqueeze(1))
+        self.pos.fill_(self.prompt)
+        self.cache_pos.fill_(self.prompt)
+        self.step.fill_(1)
+
+    def decode_step(self):
+        nxt = self._next_token(self.ids, self.pos, self.cache_pos)
+        self.tokens.index_copy_(1, self.step, nxt.unsqueeze(1))
+        self.ids.copy_(nxt.unsqueeze(1))
+        self.pos.add_(1)
+        self.cache_pos.add_(1)
+        self.step.add_(1)
+
+    def capture(self, warmup_steps=2):
+        """Capture one decode step. Returns capture time in ms."""
+        start = time.perf_counter()
+        self.reset()
+        self.prefill()
+        side = torch.cuda.Stream()
+        side.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(side):
+            for _ in range(warmup_steps):
+                self.decode_step()
+        torch.cuda.current_stream().wait_stream(side)
+        graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(graph):
+            self.decode_step()
+        torch.cuda.synchronize()
+        self.graph = graph
+        return (time.perf_counter() - start) * 1000.0
+
+    def run(self):
+        """One full generation. Returns (ttft_s, decode_s, tokens on CPU)."""
+        self.reset()
+        torch.cuda.synchronize()
+        start = time.perf_counter()
+        self.prefill()
+        torch.cuda.synchronize()
+        prefill_done = time.perf_counter()
+        for _ in range(self.new_tokens - 1):
+            if self.graph is not None:
+                self.graph.replay()
+            else:
+                self.decode_step()
+        torch.cuda.synchronize()
+        end = time.perf_counter()
+        return prefill_done - start, end - prefill_done, self.tokens.cpu().clone()
+
+    def release(self):
+        self.graph = None
+        self.cache = None
+
+
+def compare_tokens(reference, candidate):
+    if reference is None:
+        return True, "reference"
+    if torch.equal(reference, candidate):
+        return True, "exact match"
+    differs = (reference != candidate)
+    first = differs.nonzero(as_tuple=False)[0].tolist()
+    return False, (
+        f"{int(differs.sum())} of {differs.numel()} tokens differ; first at "
+        f"request {first[0]}, output position {first[1]}"
+    )
+
+
+def benchmark_one(model, tokenizer, input_ids, args, name, use_graph):
+    batch = input_ids.shape[0]
+    originals = None
+    experts_impl = "triton"
+    if name == "triton":
+        if use_graph:
+            grouped_decode = args.execution == "grouped" or (
+                args.execution == "adaptive-tc" and batch > args.adaptive_threshold
+            )
+            if grouped_decode and args.packing in ("padded", "compact"):
+                raise ValueError(
+                    f"--packing {args.packing} copies expert counts to the CPU; "
+                    "use padded-vectorized or padded-fused for graph capture"
+                )
+            if args.combine_mode == "bf16-ordered":
+                raise ValueError("bf16-ordered combine uses masked indexing; use fp32 for graphs")
+        originals = patch_all_experts(
+            model,
+            execution=args.execution,
+            combine_mode=args.combine_mode,
+            packing=args.packing,
+            block_m=args.block_m,
+            block_n=args.block_n,
+            block_k=args.block_k,
+            num_warps=args.num_warps,
+            adaptive_threshold=args.adaptive_threshold,
+            validate_routes=False,
+        )
+    else:
+        requested = STOCK_IMPLEMENTATIONS[name] or args.default_experts
+        experts_impl = (
+            set_stock_experts(model, requested) if requested != "unknown" else "unknown"
+        )
+
+    runner = GreedyStaticRunner(model, input_ids, args.new_tokens, tokenizer.eos_token_id)
+    try:
+        # Untimed warm-up: compiles Triton kernels and initializes the cache.
+        runner.run()
+        capture_ms = runner.capture() if use_graph else 0.0
+        torch.cuda.reset_peak_memory_stats()
+        ttfts, decodes, totals = [], [], []
+        tokens = None
+        for repeat in range(1, args.repeats + 1):
+            ttft, decode, out = runner.run()
+            if tokens is None:
+                tokens = out
+            elif not torch.equal(tokens, out):
+                print(f"  WARNING: repeat {repeat} tokens differ from repeat 1", flush=True)
+            ttfts.append(ttft)
+            decodes.append(decode)
+            totals.append(ttft + decode)
+            print(
+                f"  run {repeat}: TTFT {ttft * 1000:.2f} ms, decode {decode * 1000:.2f} ms, "
+                f"total {(ttft + decode):.4f} s",
+                flush=True,
+            )
+        peak = torch.cuda.max_memory_allocated() / (1024 ** 3)
+    finally:
+        runner.release()
+        if originals is not None:
+            restore_experts(originals)
+        torch.cuda.empty_cache()
+
+    decode_steps = max(args.new_tokens - 1, 1)
+    total_median = statistics.median(totals)
+    return {
+        "ttft_ms": statistics.median(ttfts) * 1000.0,
+        "tpot_ms": statistics.median(decodes) * 1000.0 / decode_steps,
+        "total_s": total_median,
+        "tok_s": batch * args.new_tokens / total_median,
+        "decode_tok_s": batch * decode_steps / statistics.median(decodes),
+        "capture_ms": capture_ms,
+        "peak_gib": peak,
+        "experts_impl": experts_impl,
+        "tokens": tokens,
+        "samples_total_s": ";".join(f"{value:.5f}" for value in totals),
+    }
+
+
+def main():
+    args = parse_args()
+    implementations = parse_implementations(args.implementations)
+    batch_sizes = [int(value) for value in args.batch_sizes.split(",")]
+    if min(batch_sizes) < 1 or max(batch_sizes) > len(PROMPTS):
+        raise ValueError(f"Batch sizes must be in 1..{len(PROMPTS)}")
+    if args.new_tokens < 2 or args.repeats < 1 or args.prompt_length < 1:
+        raise ValueError("Need prompt length >= 1, new tokens >= 2, repeats >= 1")
+
+    output_csv = args.output_csv or (
+        "mixtral_cuda_graph_decode_" + datetime.now().strftime("%Y%m%d_%H%M%S") + ".csv"
+    )
+    print("GPU:", torch.cuda.get_device_name(0), flush=True)
+    print(
+        f"Versions: torch {torch.__version__}, transformers {transformers.__version__}, "
+        f"triton {triton.__version__}",
+        flush=True,
+    )
+    print(
+        f"Implementations: {[item for _, _, item in implementations]} "
+        f"(reference: {implementations[0][2]})",
+        flush=True,
+    )
+    print(
+        f"Triton settings: execution={args.execution}, packing={args.packing}, "
+        f"combine={args.combine_mode}, tile=({args.block_m},{args.block_n},{args.block_k}), "
+        f"warps={args.num_warps}, adaptive threshold={args.adaptive_threshold}",
+        flush=True,
+    )
+
+    tokenizer = AutoTokenizer.from_pretrained(args.model, local_files_only=True)
+    model = AutoModelForCausalLM.from_pretrained(
+        args.model,
+        dtype=torch.bfloat16,
+        device_map={"": 0},
+        low_cpu_mem_usage=True,
+        local_files_only=True,
+    )
+    model.eval()
+    default_experts = getattr(model.config, "_experts_implementation", "unknown")
+    print(f"Default Transformers experts implementation: {default_experts}", flush=True)
+    args.default_experts = default_experts
+
+    rows = []
+    with torch.inference_mode():
+        for batch in batch_sizes:
+            prompt_ids = [
+                exact_prompt_ids(tokenizer, prompt, args.prompt_length)
+                for prompt in PROMPTS[:batch]
+            ]
+            input_ids = torch.tensor(prompt_ids, dtype=torch.long, device="cuda:0")
+            print(
+                f"\n=== batch={batch}; prompt={args.prompt_length}; "
+                f"new tokens={args.new_tokens}; repeats={args.repeats} ===",
+                flush=True,
+            )
+            reference_tokens = None
+            reference_result = None
+            for name, use_graph, label in implementations:
+                print(f"{label}:", flush=True)
+                try:
+                    result = benchmark_one(model, tokenizer, input_ids, args, name, use_graph)
+                except Exception as error:  # report and continue with the next implementation
+                    print(f"  FAILED: {type(error).__name__}: {error}", flush=True)
+                    rows.append({"batch": batch, "implementation": label, "status": f"failed: {error}"})
+                    if name != "triton" and default_experts != "unknown":
+                        set_stock_experts(model, default_experts)
+                    continue
+                matches, message = compare_tokens(reference_tokens, result["tokens"])
+                if reference_tokens is None:
+                    reference_tokens = result["tokens"]
+                    reference_result = result
+                speedup = (
+                    reference_result["total_s"] / result["total_s"] if reference_result else 1.0
+                )
+                tpot_speedup = (
+                    reference_result["tpot_ms"] / result["tpot_ms"] if reference_result else 1.0
+                )
+                print(
+                    f"  median: TTFT {result['ttft_ms']:.2f} ms, TPOT {result['tpot_ms']:.3f} ms, "
+                    f"total {result['total_s']:.4f} s, {result['tok_s']:.2f} output tok/s; "
+                    f"capture {result['capture_ms']:.0f} ms; peak {result['peak_gib']:.2f} GiB; "
+                    f"vs reference: {speedup:.2f}x total, {tpot_speedup:.2f}x TPOT; tokens: {message}",
+                    flush=True,
+                )
+                rows.append({
+                    "batch": batch,
+                    "implementation": label,
+                    "status": "ok",
+                    "cuda_graph": use_graph,
+                    "experts_impl": result["experts_impl"],
+                    "prompt_length": args.prompt_length,
+                    "new_tokens": args.new_tokens,
+                    "repeats": args.repeats,
+                    "ttft_ms": f"{result['ttft_ms']:.3f}",
+                    "tpot_ms": f"{result['tpot_ms']:.4f}",
+                    "total_s": f"{result['total_s']:.5f}",
+                    "output_tok_s": f"{result['tok_s']:.3f}",
+                    "decode_tok_s": f"{result['decode_tok_s']:.3f}",
+                    "speedup_vs_reference": f"{speedup:.4f}",
+                    "tpot_speedup_vs_reference": f"{tpot_speedup:.4f}",
+                    "tokens_match_reference": matches,
+                    "token_comparison": message,
+                    "capture_ms": f"{result['capture_ms']:.1f}",
+                    "peak_gib": f"{result['peak_gib']:.3f}",
+                    "samples_total_s": result["samples_total_s"],
+                    "execution": args.execution if name == "triton" else "",
+                    "packing": args.packing if name == "triton" else "",
+                    "tile": f"{args.block_m}x{args.block_n}x{args.block_k}w{args.num_warps}"
+                    if name == "triton" else "",
+                    "adaptive_threshold": args.adaptive_threshold if name == "triton" else "",
+                    "torch": torch.__version__,
+                    "transformers": transformers.__version__,
+                    "triton": triton.__version__,
+                })
+            if default_experts != "unknown":
+                set_stock_experts(model, default_experts)
+            if args.check_generate and reference_tokens is not None:
+                sequences = model.generate(
+                    input_ids=input_ids,
+                    attention_mask=torch.ones_like(input_ids),
+                    max_new_tokens=args.new_tokens,
+                    min_new_tokens=args.new_tokens,
+                    do_sample=False,
+                    use_cache=True,
+                    pad_token_id=tokenizer.pad_token_id or tokenizer.eos_token_id,
+                )
+                generated = sequences[:, args.prompt_length:].cpu()
+                _, message = compare_tokens(reference_tokens, generated)
+                print(f"Static-cache reference vs model.generate(): {message}", flush=True)
+
+    fields = sorted({key for row in rows for key in row}, key=lambda key: (key != "batch", key))
+    with open(output_csv, "w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"\nSaved {output_csv}", flush=True)
+
+
+if __name__ == "__main__":
+    if not torch.cuda.is_available():
+        raise RuntimeError("This benchmark requires an allocated CUDA GPU.")
+    main()
