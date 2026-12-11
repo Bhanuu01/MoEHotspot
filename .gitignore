@@ -7,3 +7,12 @@ triton_cache/
 models/
 logs/
 *.log
+
+# Unrelated coursework kept in the same local folder
+Lab3/
+bk3170_lab_3/
+bk3170_lab_3.ipynb
+bk3170_lab_3.zip
+Efficient_AI_Lab3_completed/
+Efficient_AI_Lab3_completed.zip
+Updated_Question_1_Answers.pdf

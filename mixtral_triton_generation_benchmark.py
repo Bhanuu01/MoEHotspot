@@ -40,8 +40,8 @@ def parse_args():
         "--execution",
         choices=("grouped", "small-gemv", "small-tc", "adaptive", "adaptive-tc"),
         default="grouped",
-        help=("expert execution path; adaptive uses small-GEMV for M<=12, "
-              "adaptive-tc uses small Tensor Core GEMM for M<=12"),
+        help=("expert execution path; adaptive modes use a small-workload "
+              "kernel through --adaptive-threshold token rows"),
     )
     parser.add_argument(
         "--combine-mode",
@@ -49,6 +49,23 @@ def parse_args():
         default="fp32",
         help=("route-combine accumulation: fp32 or Transformers-like "
               "BF16 rounding and expert-order accumulation"),
+    )
+    parser.add_argument(
+        "--packing",
+        choices=("padded", "padded-vectorized", "padded-fused", "compact"),
+        default="padded",
+        help="grouped expert-row packing strategy",
+    )
+    parser.add_argument("--block-m", type=int, default=16)
+    parser.add_argument("--block-n", type=int, default=64)
+    parser.add_argument("--block-k", type=int, default=64)
+    parser.add_argument("--num-warps", type=int, default=4)
+    parser.add_argument(
+        "--adaptive-threshold",
+        type=int,
+        default=12,
+        help=("select small-GEMV/small-TC when the expert input has at most "
+              "this many token rows; used by adaptive execution modes"),
     )
     parser.add_argument("--output-csv", default="")
     parser.add_argument(
@@ -66,7 +83,11 @@ def parse_args():
     return parser.parse_args()
 
 
-def make_triton_forward(moe, execution="grouped", combine_mode="fp32"):
+def make_triton_forward(
+    moe, execution="grouped", combine_mode="fp32", packing="padded",
+    block_m=16, block_n=64, block_k=64, num_warps=4,
+    adaptive_threshold=12,
+):
     experts = moe.experts
     gate_up = experts.gate_up_proj
     intermediate = gate_up.shape[1] // 2
@@ -86,9 +107,15 @@ def make_triton_forward(moe, execution="grouped", combine_mode="fp32"):
             forced_experts=top_k_index,
             forced_gates=top_k_weights,
             w_gate_up=gate_up,
+            packing=packing,
             execution=execution,
             combine_mode=combine_mode,
             activation_mode="bf16-silu",
+            block_m=block_m,
+            block_n=block_n,
+            block_k=block_k,
+            num_warps=num_warps,
+            adaptive_threshold=adaptive_threshold,
         )
         if not torch.equal(used_indices, top_k_index):
             raise RuntimeError("Triton path changed the original expert IDs.")
@@ -99,13 +126,25 @@ def make_triton_forward(moe, execution="grouped", combine_mode="fp32"):
     return forward
 
 
-def patch_all_experts(model, execution="grouped", combine_mode="fp32"):
+def patch_all_experts(
+    model, execution="grouped", combine_mode="fp32", packing="padded",
+    block_m=16, block_n=64, block_k=64, num_warps=4,
+    adaptive_threshold=12,
+):
     originals = []
     for layer in model.model.layers:
         experts = layer.mlp.experts
         originals.append((experts, experts.forward))
         experts.forward = make_triton_forward(
-            layer.mlp, execution=execution, combine_mode=combine_mode
+            layer.mlp,
+            execution=execution,
+            combine_mode=combine_mode,
+            packing=packing,
+            block_m=block_m,
+            block_n=block_n,
+            block_k=block_k,
+            num_warps=num_warps,
+            adaptive_threshold=adaptive_threshold,
         )
     return originals
 
@@ -412,7 +451,12 @@ def compare_stage_traces(reference_trace, candidate_trace):
 
 
 def replay_first_decode_layer(
-    model, reference_routes, reference_trace, layer_index, combine_mode="fp32"
+    model,
+    reference_routes,
+    reference_trace,
+    layer_index,
+    combine_mode="fp32",
+    packing="padded",
 ):
     """Replay one stock layer's first-decode input through Triton paths."""
     route_index = 32 + layer_index  # prefill records, then first decode call
@@ -529,6 +573,7 @@ def replay_first_decode_layer(
                 forced_experts=ids,
                 forced_gates=gates,
                 w_gate_up=gate_up_weights,
+                packing=packing,
                 execution=execution,
                 combine_mode=combine_mode,
                 activation_mode="bf16-silu",
@@ -548,7 +593,17 @@ def replay_first_decode_layer(
 
 
 def replay_all_stock_expert_calls(
-    model, reference_routes, reference_trace, execution, combine_mode="fp32"
+    model,
+    reference_routes,
+    reference_trace,
+    execution,
+    combine_mode="fp32",
+    packing="padded",
+    block_m=16,
+    block_n=64,
+    block_k=64,
+    num_warps=4,
+    adaptive_threshold=12,
 ):
     """Check every expert kernel call on captured stock inputs/routes/gates."""
     total_sq = 0.0
@@ -588,9 +643,13 @@ def replay_all_stock_expert_calls(
 
         call_execution = execution
         if execution == "adaptive-tc":
-            call_execution = "small-tc" if hidden.shape[0] <= 12 else "grouped"
+            call_execution = (
+                "small-tc" if hidden.shape[0] <= adaptive_threshold else "grouped"
+            )
         elif execution == "adaptive":
-            call_execution = "small-gemv" if hidden.shape[0] <= 12 else "grouped"
+            call_execution = (
+                "small-gemv" if hidden.shape[0] <= adaptive_threshold else "grouped"
+            )
 
         with torch.inference_mode():
             actual, _, _, _ = fixed_grouped_moe(
@@ -603,9 +662,15 @@ def replay_all_stock_expert_calls(
                 forced_experts=ids,
                 forced_gates=gates,
                 w_gate_up=gate_up,
+                packing=packing,
                 execution=call_execution,
                 combine_mode=combine_mode,
                 activation_mode="bf16-silu",
+                block_m=block_m,
+                block_n=block_n,
+                block_k=block_k,
+                num_warps=num_warps,
+                adaptive_threshold=adaptive_threshold,
             )
             actual = actual.to(hidden.dtype)
 
@@ -653,7 +718,10 @@ def main():
     print("Model:", args.model, flush=True)
     print(
         f"Precision: BF16; decoding: greedy; patched scope: all 32 MoE layers; "
-        f"Triton execution: {args.execution}; combine mode: {args.combine_mode}",
+        f"Triton execution: {args.execution}; combine mode: {args.combine_mode}; "
+        f"packing: {args.packing}; GEMM tile=({args.block_m}, {args.block_n}, "
+        f"{args.block_k}); warps={args.num_warps}; "
+        f"adaptive threshold={args.adaptive_threshold} rows",
         flush=True,
     )
     print(
@@ -721,6 +789,12 @@ def main():
                 stock_trace,
                 args.execution,
                 args.combine_mode,
+                args.packing,
+                args.block_m,
+                args.block_n,
+                args.block_k,
+                args.num_warps,
+                args.adaptive_threshold,
             )
             if args.phase_profile:
                 profile_generate_phases(
@@ -728,11 +802,21 @@ def main():
                 )
             if args.execution in ("adaptive", "adaptive-tc") and args.new_tokens > 1:
                 replay_first_decode_layer(
-                    model, stock_routes, stock_trace, 0, args.combine_mode
+                    model,
+                    stock_routes,
+                    stock_trace,
+                    0,
+                    args.combine_mode,
+                    args.packing,
                 )
                 if args.prompt_length >= 512:
                     replay_first_decode_layer(
-                        model, stock_routes, stock_trace, 15, args.combine_mode
+                        model,
+                        stock_routes,
+                        stock_trace,
+                        15,
+                        args.combine_mode,
+                        args.packing,
                     )
             stock_throughput = batch_size * args.new_tokens / stock_median
             print(
@@ -757,12 +841,26 @@ def main():
                 "gate_rms_stock": 0.0,
                 "gate_relative_l2_stock": 0.0,
                 "timed_with_route_variation": False,
+                "packing": args.packing,
+                "adaptive_threshold": args.adaptive_threshold,
+                "block_m": args.block_m,
+                "block_n": args.block_n,
+                "block_k": args.block_k,
+                "num_warps": args.num_warps,
             })
 
             # Pair stock and Triton measurements at each batch size, then
             # restore stock forwards before measuring the next workload.
             originals = patch_all_experts(
-                model, execution=args.execution, combine_mode=args.combine_mode
+                model,
+                execution=args.execution,
+                combine_mode=args.combine_mode,
+                packing=args.packing,
+                block_m=args.block_m,
+                block_n=args.block_n,
+                block_k=args.block_k,
+                num_warps=args.num_warps,
+                adaptive_threshold=args.adaptive_threshold,
             )
             try:
                 print(
@@ -847,7 +945,11 @@ def main():
                     flush=True,
                 )
                 results.append({
-                    "implementation": f"triton_all_layers_{args.execution}_bf16_silu",
+                    "implementation": (
+                        f"triton_all_layers_{args.execution}_bf16_silu_"
+                    f"{args.packing}_bm{args.block_m}_bn{args.block_n}_"
+                    f"bk{args.block_k}_w{args.num_warps}_mle{args.adaptive_threshold}"
+                    ),
                     "batch_size": batch_size,
                     "prompt_tokens_per_request": args.prompt_length,
                     "new_tokens_per_request": args.new_tokens,
@@ -863,6 +965,12 @@ def main():
                     "gate_rms_stock": f"{route_metrics['gate_rms']:.9e}",
                     "gate_relative_l2_stock": f"{route_metrics['gate_relative_l2']:.9e}",
                     "timed_with_route_variation": timed_with_route_variation,
+                    "packing": args.packing,
+                    "adaptive_threshold": args.adaptive_threshold,
+                    "block_m": args.block_m,
+                    "block_n": args.block_n,
+                    "block_k": args.block_k,
+                    "num_warps": args.num_warps,
                 })
             finally:
                 restore_experts(originals)

@@ -2,16 +2,15 @@
 
 This log records the commands run, the outputs observed, the scripts created, and the current next step. One-time Microsoft device-login PINs are intentionally omitted.
 
-## Current status (updated 2026-11-10)
+## Current status (updated 2026-12-11)
 
-- The real `mistralai/Mixtral-8x7B-Instruct-v0.1` checkpoint was downloaded to `/scratch/sa9876/models/Mixtral-8x7B-Instruct-v0.1` (Hugging Face reported 190 GB reconstructed on disk).
-- Transformers, Accelerate, Hugging Face Hub, and Safetensors were installed in `/scratch/sa9876/moehotspot/venv`.
-- The model successfully loaded in BF16 on one NVIDIA H200 (`gh109`) and generated output. This is the first real-model inference result; it uses the default Transformers model path, not the custom MoEHotspot Triton kernel.
-- After a full 32-token warm-up, five batch-1 timings for a 20-token prompt and 32 generated tokens were `0.811, 0.805, 0.800, 0.774, 0.772` seconds. Median: `0.800 s`, or `40.01` generated tokens/s. Peak PyTorch allocated GPU memory was `87.65 GiB`.
-- Treat `40.01 tokens/s` as the current preliminary steady-state batch-1 Transformers baseline for this exact prompt and setup. The earlier first-run outlier is retained in Section 23. Broader prompt and batch workloads are still required before reporting a general model result.
-- A controlled five-size real-model batch sweep has now completed for 32 prompt tokens and 32 generated tokens per request. Aggregate throughput rose from `41.26 tokens/s` at batch 1 to `68.50 tokens/s` at batch 16, while batch latency increased from `0.776 s` to `7.475 s`; GPU memory rose from `87.66 GiB` to `97.62 GiB` (full table in Section 24).
+- Hardware and model: one NVIDIA H200, real `mistralai/Mixtral-8x7B-Instruct-v0.1` in BF16, Hugging Face Transformers, greedy decoding. Earlier synthetic work used an A100 (Sections 7–19).
+- Correctness: with BF16-rounded SiLU and FP32 route combine, a 512-token all-layer full forward is bit-exact versus stock (Section 55), and route-locked replay of every captured expert call matches stock exactly at the BF16 boundary (Sections 64, 73–77). Stock Transformers itself changes some expert IDs between repeated long-prompt runs (Sections 58–62), so route variation is reported against that stock-to-stock band.
+- Short prompts (32 in, 32 out): adaptive-TC/grouped Triton is faster than stock eager Transformers from batch 3 upward (20–56% lower latency at batches 3–8, 3.7–4.5x throughput at 12–16), and slower at batches 1–2 (Sections 35–44).
+- Long prompts with vectorized packing and tile (32,128,64): batch 4/prompt 128 is 27.8% faster with exact routes (reproduced, Section 76); batch 4/prompt 512 is 9.0% faster and batch 8/prompt 512 24.1% faster with route variation; batch 1/prompt 512 is 37% slower (Sections 74–77). Grouped prefill alone is still 1.3–2.1x slower than stock (Section 79).
+- Open from Section 83: the `padded-fused` packer has not been run on a GPU.
 
-**Current next step:** diagnose the one-block full-forward comparison: report gate-weight deltas, per-position next-token argmax agreement, and probability/logit metrics with a justified criterion before testing small-GEMV end-to-end. The current grouped integration did not pass the provisional full-logit assertion, despite unchanged selected expert IDs on this 8-token prompt. The A100-only synthetic crossover (`T <= 12`) remains unvalidated on H200.
+**Current next step (plan of 2026-12-11):** remove host synchronization from the Triton MoE decode path and add a CUDA-graph decode benchmark with a static KV cache, measured against stock eager and stock `grouped_mm` Transformers baselines, with TTFT and TPOT reported separately (Section 84). Later steps: an expert-grouped small-M decode kernel, prefill dispatch to cuBLAS or larger tiles, a measured dispatch policy, and the final evaluation matrix.
 
 ## 1. Connect to NYU Torch
 
@@ -1461,4 +1460,224 @@ This result confirms that the long-prompt batch-4 custom path is not currently f
 
 I added an opt-in `--phase-profile` diagnostic to the local `mixtral_triton_generation_benchmark.py`. It runs one additional generation pass for stock and one for the Triton candidate, separately from timed repeats. Forward hooks classify model calls as prompt prefill or cached decode and measure CUDA-event time plus host-call elapsed time. Expert-module hooks separately measure the same quantities for expert calls, classifying prefill versus decode by the routed row count relative to batch size. The output includes forward/call counts and total generation wall time. Expert measurements are nested inside model-forward measurements, so those times must not be added together; this is profiling evidence, not a benchmark result.
 
-The option is intended to answer whether long-prompt batch-4 latency is mainly in prefill or decode, and how much of the observed time is spent inside expert execution versus other model work. It does not yet isolate router sorting, token packing, or individual Triton kernel launch time; the expert host-call interval is only an inclusive estimate of host-side expert dispatch/launch work. The local script and this log have been updated, but the profiler has not been transferred to or run on HPC. Next copy the script to `/scratch/$USER/moehotspot/` and rerun the batch-4, prompt-512, 8-token workload with `--phase-profile --time-on-route-variation`, allowing enough allocation time for stock capture, route-locked replay, both diagnostic passes, and the timed repeats. Report any route variation separately from expert-kernel replay correctness and latency.
+
+The option is intended to answer whether long-prompt batch-4 latency is mainly in prefill or decode, and how much of the observed time is spent inside expert execution versus other model work. It does not isolate router sorting, token packing, or individual Triton kernel launch time; expert host-call time is an inclusive host-side interval, not pure dispatch time. The profiler was subsequently run on HPC; see the next entry for measurements and interpretation.
+
+## 67. Phase profile identifies long-prefill and host-side expert overhead (2026-12-07)
+
+The user ran the optional profiler on an H200 with Mixtral 8x7B, BF16, batch size 4, prompt length 512, 8 generated tokens, adaptive-TC execution, and FP32 route-combine accumulation. The same run completed five timed repeats after the diagnostic passes.
+
+Correctness evidence: stock and Triton generated identical token IDs. The stock repeat generated identical tokens but changed expert IDs on 13 routed rows relative to the first stock capture. Triton changed expert IDs on 7 rows relative to the first stock trace and 6 rows relative to the second; exact end-to-end route equality was not achieved. Against the second stock capture, the candidate's first reported router-input difference was layer 6, forward 3 (relative L2 `5.1261e-05`); stock-to-stock's first reported router-input difference was layer 15, forward 1 (relative L2 `1.7186e-04`). This shows some route drift is present even between stock runs, but does not establish exact route parity.
+
+The route-locked replay is an exact expert-kernel correctness result: all `256/256` recorded stock expert calls matched bit-for-bit after the BF16 model-boundary cast when replayed with the same inputs, expert IDs, and gates. This isolates the expert kernels from the separately observed full-generation route variation.
+
+Timed end-to-end medians were `0.5783 s` for stock (55.33 output tokens/s) and `0.6888 s` for Triton (46.46 output tokens/s). Triton was about `1.19x` stock latency, approximately 19% slower (about 16% lower aggregate output throughput). Unlike earlier incomplete runs, all five repeats completed and the result CSV was saved as `/scratch/sa9876/moehotspot/mixtral_triton_generation_20261207_001313.csv`.
+
+The separate phase-profile pass reported stock wall time `582.167 ms` and Triton wall time `713.075 ms`. Stock prefill (one model forward) used `118.978 ms` model CUDA-event time, including `92.861 ms` in expert modules; its summed expert host-call intervals were `13.536 ms`. Stock cached decode (seven forwards) used `457.921 ms` model CUDA time, including `411.543 ms` in expert modules; summed expert host-call intervals were `56.770 ms`. Triton prefill used `399.607 ms` model CUDA time, including `374.133 ms` in expert modules, with `365.518 ms` summed expert host-call time. Triton cached decode used `306.278 ms` model CUDA time, including `148.733 ms` in expert modules, with `154.399 ms` summed expert host-call time.
+
+Interpretation: the current adaptive-TC path reduces measured expert CUDA time during cached decode but spends much more host time in expert calls there. The largest standout is prefill: Triton expert CUDA time is roughly four times stock, alongside a large host-call interval. This makes the grouped prefill execution and expert-side host overhead the leading profiling targets. These hook-based phase metrics are inclusive, nested diagnostics from one pass—not exclusive components to add together, and not the official latency numbers. They do not yet separate sorting/packing from kernel launch or kernel execution. A fixed-input prefill-stage diagnostic has been prepared as described below. Do not claim a speedup for this long-prompt batch-4 workload.
+
+## 68. Fixed-input prefill profile isolates packing and grouped GEMM costs (2026-12-07)
+
+I added `mixtral_prefill_expert_profile.py` to capture one real prompt-prefill expert call from each Mixtral layer, then replay each call with the exact captured hidden state, expert IDs, and gate weights through both the original Transformers expert module and the grouped Triton path. The diagnostic reports exact output agreement, uninstrumented replay wall-time medians over a configurable number of repeats, per-layer host/CUDA-event measurements, and grouped Triton stage measurements for route sorting, expert packing, gate/up GEMM, SwiGLU, down GEMM, and route combine. It uses the same fixed inputs for both implementations, so it excludes attention and cached decoding and directly isolates the expert-prefill comparison.
+
+On H200, batch 4, prompt length 512, the profiler captured one prefill expert call for each of 32 layers. Each call had 2,048 token rows and 4,096 routed rows. All 32 Triton expert outputs matched the captured stock outputs bit-for-bit. The fixed-input, uninstrumented replay medians were `98.999 ms` for stock and `390.537 ms` for grouped Triton, a `3.945x` latency ratio. This excludes attention, KV-cache decode, and model loading; it isolates the expert path.
+
+The instrumented pass measured stock at `95.992 ms` summed CUDA-event intervals and `9.148 ms` host-call intervals. Triton grouped measured `377.129 ms` CUDA-event intervals and `366.153 ms` host-call intervals. Its stage intervals were: route sort `2.589 ms` CUDA / `5.172 ms` host; expert packing `21.863 ms` / `350.545 ms`; gate+up GEMM `220.960 ms` / `2.683 ms`; SwiGLU `4.669 ms` / `1.432 ms`; down GEMM `120.387 ms` / `1.647 ms`; combine `5.184 ms` / `2.640 ms`.
+
+Interpretation: the old packer is a major host-side cost. `_pack_expert_tiles` transfers GPU counts to CPU with `.cpu().tolist()`, then uses Python loops and per-expert indexed copies. The gate/up and down grouped GEMMs also consume about `341 ms` combined in CUDA-event intervals, so packing is not the only performance problem. CUDA-event intervals can include stream gaps while host-side work or synchronization occurs; they are not active-GPU utilization measurements and should not be added to host-call intervals. The previous statement that the profiler was only prepared is superseded by these measurements.
+
+## 69. First GPU-vectorized packing pass preserves output but does not remove host cost (2026-12-07)
+
+I added an opt-in `padded-vectorized` packing mode. It keeps expert counts and padded offsets on the GPU, computes route positions with tensor operations, and replaces the CPU count transfer and per-expert Python copy loop. The existing `padded` path remains available as the baseline. I exposed the new mode in the fixed-input prefill profiler and the generation benchmark, including the route-locked replay checks, so the same prompts, routes, and gates can be compared.
+
+The user ran the fixed-input profiler on H200 with batch 4 and prompt length 512 using `--packing padded-vectorized`. All `32/32` layer outputs remained bitwise identical to the captured stock outputs. The instrumented expert-pack host-call interval was still `347.362 ms` (versus `350.545 ms` for the old path); its CUDA-event interval decreased from `21.863 ms` to `12.002 ms`. Gate/up and down GEMM CUDA-event intervals were `225.209 ms` and `122.227 ms`. The uninstrumented fixed-input medians were `108.970 ms` for stock and `380.189 ms` for Triton, a `3.489x` ratio. The old-path run had medians `98.999 ms` stock and `390.537 ms` Triton, so these noisy measurements do not demonstrate a meaningful performance improvement; the custom path remains much slower.
+
+The vectorized path removed the Python per-expert loop and variable-sized CPU copy of counts, but `expert_pack` host time remains almost unchanged. The helper still computes counts with `torch.bincount` before branching; that operation is now a likely synchronization candidate because the count-vector length is data-dependent. This is a hypothesis from code and timing, not yet confirmed. Next replace that count operation only in the vectorized path with a fixed-size GPU `scatter_add_`, then rerun the exact same fixed-input profile. Preserve the old padded path as the baseline and require `32/32` exact outputs. Only pursue a full-generation timing if the fixed-input measurements show a clear improvement.
+
+## 70. Fixed-size GPU route counts reduce pack interval but grouped path remains slow (2026-12-07)
+
+The user ran the fixed-input profiler again after I replaced vectorized-path `torch.bincount` with fixed-size GPU `scatter_add_`. All `32/32` prefill expert outputs remained bitwise identical to stock. The Triton expert-pack host-call interval fell from `347.362 ms` to `192.686 ms` across all layers (about a 45% decrease), and its CUDA-event interval fell from `12.002 ms` to `6.554 ms`. This supports the suspicion that the prior count construction caused substantial synchronization, though the remaining pack host interval is still large.
+
+The gate/up and down GEMM CUDA-event intervals remained `224.539 ms` and `122.328 ms`, about `346.9 ms` combined. In the uninstrumented fixed-input replay, stock median was `105.954 ms` and Triton median was `384.872 ms`, or `3.632x` the stock latency. This does not establish an overall performance gain; run-to-run stock timing varied, and the Triton result remains substantially slower. The optional vectorized packing path is numerically correct but not yet a performance win.
+
+Next tune grouped GEMM tile sizes against these same captured prefill inputs/routes/gates. Compare the current `(BLOCK_M=16, BLOCK_N=64, BLOCK_K=64)` setting with a small set of larger tile configurations, including correctness and uninstrumented fixed-input timings. Keep vectorized packing enabled to avoid returning to the known CPU count-copy/loop cost. Then validate the best configuration in the full generation benchmark and report its long-context latency separately from route parity.
+
+## 71. Fixed-input grouped GEMM tile tuning prepared (2026-12-07)
+
+I exposed `BLOCK_M`, `BLOCK_N`, `BLOCK_K`, and Triton `num_warps` parameters through `fixed_grouped_moe` and the fixed-input prefill profiler. The profiler keeps the same captured stock hidden states, routes, and gates for every tile configuration; it prints route-locked output parity, per-stage event/host diagnostics, and uninstrumented fixed-input medians. Default settings remain `(16,64,64)` with 4 warps. The profiler has not yet been run with alternate tiles, and the generation benchmark is not yet wired to select a non-default tile configuration.
+
+Next transfer `moe_fixed_triton_baseline.py` and `mixtral_prefill_expert_profile.py` to HPC. Compare the default to `(16,128,64,4)`, `(32,128,64,4)`, and `(32,128,128,4)` using `--packing padded-vectorized`, batch 4, prompt length 512, and five repeats. Keep only configurations that preserve exact `32/32` outputs; select by uninstrumented fixed-input median, not event intervals alone. If one improves materially, expose that tile choice through the full generation benchmark and validate full-generation latency and route behavior before claiming a speedup.
+
+## 72. H200 grouped-GEMM tile sweep complete; best tile wired locally (2026-12-07)
+
+The first SSH attempt timed out, but the retry succeeded after connecting through the NYU network/VPN and completing MFA. The user received a new H200 allocation on `gh109` and completed all four fixed-input profiler configurations. Each configuration used batch 4, prompt length 512, padded-vectorized packing, five uninstrumented repeats, and the same captured routes, gates, and hidden inputs. All four preserved exact BF16-boundary outputs for all 32 Mixtral layers (`exact=32/32`, max absolute error `0`, aggregate relative L2 `0`).
+
+| GEMM tile (BM, BN, BK; warps=4) | Stock median | Triton median | Triton / stock |
+| --- | ---: | ---: | ---: |
+| (16, 64, 64) | 107.688 ms | 379.226 ms | 3.522x |
+| (16, 128, 64) | 98.305 ms | 315.974 ms | 3.214x |
+| (32, 128, 64) | 101.941 ms | 215.389 ms | 2.113x |
+| (32, 128, 128) | 99.348 ms | 220.501 ms | 2.219x |
+
+`(32,128,64,4)` is the best tested configuration. Its fixed-input Triton median is about 43% lower than the default tile's result, but it remains about 2.11x the stock expert-path median. The stock timings vary across repeated model reloads, so the table is preliminary; importantly, these are route-locked expert-prefill replay timings only, not end-to-end generation results or a claimed model speedup.
+
+I added `--block-m`, `--block-n`, `--block-k`, and `--num-warps` to the local `mixtral_triton_generation_benchmark.py`. The selected tile values now flow through full-model expert patching and route-locked all-call replay, and the tile configuration is included in console output and CSV rows. This benchmark edit has not yet been executed or transferred to Torch.
+
+Next: copy the updated generation benchmark and its current dependencies to Torch. First run a short, controlled full-generation comparison at batch 4, prompt length 512, and 8 new tokens with `--execution adaptive-tc --packing padded-vectorized --block-m 32 --block-n 128 --block-k 64 --num-warps 4 --time-on-route-variation`. Require the route-locked replay to remain exact and generated token IDs to match. Compare against the prior stock result, report route variation separately, then run repeated timings. If the run is slower or not repeatable, inspect decode and host-side packing overhead before making further kernel changes.
+
+## 73. Tuned tile gives first full-generation win on batch-4 long prompt (2026-12-07)
+
+The user transferred the tile-configurable `mixtral_triton_generation_benchmark.py` and ran it on one H200 for batch 4, 512 prompt tokens per request, 8 generated tokens, BF16, greedy decoding, `adaptive-tc`, FP32 route-combine, and `padded-vectorized` packing. The selected grouped GEMM tile was `(BLOCK_M=32, BLOCK_N=128, BLOCK_K=64)` with 4 warps. Three timed repeats completed after stock/candidate validation passes.
+
+Correctness and routes: greedy output token IDs matched stock. The candidate's expert IDs matched the first stock capture on all 256 records (zero changed routed rows). Stock versus its own second capture differed on 12 routed token rows; candidate versus the second capture also differed on 12, showing stock route instability on this workload. Gate tensors were not bitwise equal to the first stock trace (relative L2 `7.044435e-05`, first difference layer 22, forward 6). All 256 captured expert calls replayed with the same stock input/routes/gates matched the candidate at the BF16 module boundary exactly (`256/256`, max abs `0`, aggregate relative L2 `0`). Thus expert-kernel correctness is exact for fixed inputs/routes; full-model gate/router internals have small numerical differences, while chosen experts and output tokens matched the primary stock capture.
+
+| Implementation | Median batch latency | Aggregate output throughput | Peak PyTorch GPU allocation |
+| --- | ---: | ---: | ---: |
+| Stock Transformers | 0.5794 s | 55.23 tokens/s | 89.87 GiB |
+| Adaptive-TC, tile `(32,128,64)`, padded-vectorized | 0.5243 s | 61.04 tokens/s | 87.91 GiB |
+
+For this single workload, tuned adaptive-TC was about 9.5% lower in median batch latency and about 10.5% higher in aggregate output throughput than stock. Timed samples were stable across the three repeats: stock `0.579, 0.580, 0.579 s`; Triton `0.524, 0.524, 0.532 s`. The command used `--time-on-route-variation`, but the candidate matched the primary stock capture's expert IDs, so this timing does not depend on accepting candidate-vs-primary route variation. The second stock capture did exhibit route differences, which remains a reproducibility caveat.
+
+This is the first end-to-end performance win in the log, but it is limited to batch 4, 512-token prompts, 8 generated tokens, one H200, and this exact configuration. It does not establish a general speedup. The earlier untuned batch-4/512/8 run was slower than stock; the tuned tile plus vectorized packing changed that result, but the comparison is across runs and should not be used to attribute all improvement to the tile alone.
+
+Next: repeat this tuned full-generation workload in a fresh process/session, then test a small adjacent matrix (for example batch 1 and batch 8 at prompt length 512, and batch 4 at a shorter prompt) with identical stock/candidate validation and the same tile. Report median and dispersion, token IDs, route comparisons against repeated stock captures, exact route-locked replay, and peak memory. Retain the result as workload-specific unless the gains reproduce; keep the default kernel settings unchanged until the broader comparison supports a dispatch policy.
+
+## 74. Tuned generation matrix shows workload-dependent results (2026-12-07)
+
+The user ran the adjacent workload matrix on one H200 using Mixtral 8x7B Instruct in BF16, greedy decoding, adaptive-TC, FP32 route-combine, vectorized padded packing, and GEMM tile `(32,128,64)` with 4 warps. Each workload had five timed repeats. Across all four workloads, generated token IDs matched stock and the route-locked replay matched all `256/256` expert calls exactly at the BF16 boundary. Route parity varied by workload as detailed below.
+
+| Batch | Prompt tokens/request | New tokens/request | Stock median | Triton median | Latency change vs stock | Stock throughput | Triton throughput | Route result |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | 512 | 8 | 0.2326 s | 0.3187 s | 37.0% slower | 34.40 tok/s | 25.10 tok/s | Candidate changed expert IDs on 7 rows vs stock capture 1 and 5 vs capture 2; stock-to-stock changed 2 rows. Timed with route variation. |
+| 4 | 512 | 8 | 0.5791 s | 0.5323 s | 8.1% faster | 55.26 tok/s | 60.12 tok/s | Candidate changed 9 rows vs each stock trace; stock captures matched routes exactly. Timed with route variation. |
+| 8 | 512 | 8 | 1.0772 s | 0.8171 s | 24.1% faster | 59.41 tok/s | 78.32 tok/s | Candidate changed 31 rows vs stock capture 1 and 24 vs capture 2; stock-to-stock changed 13 rows. Timed with route variation. |
+| 4 | 128 | 8 | 0.5142 s | 0.3644 s | 29.1% faster | 62.23 tok/s | 87.82 tok/s | Exact expert IDs, gates, and captured tensors matched both stock captures; no route variation. |
+
+Peak PyTorch allocated GPU memory (stock/Triton) was `87.76/87.24 GiB` at batch 1, `89.87/87.91 GiB` at batch 4/prompt 512, `92.75/88.80 GiB` at batch 8, and `89.70/87.24 GiB` at batch 4/prompt 128. Timed samples were close within each case (stock/Triton: 0.232–0.233/0.318–0.319 s; 0.579–0.580/0.527–0.535 s; 1.074–1.078/0.813–0.822 s; 0.514–0.515/0.364–0.371 s, respectively).
+
+Interpretation: the model-level gain is workload-dependent. Batch 4 at prompt 128 is the strongest result and also has exact route and tensor agreement. Batch 4 and batch 8 at prompt 512 have lower latency and higher throughput, but their candidate expert routes differ from both stock traces, so label those timings as route-variation measurements rather than strict end-to-end route-parity wins. Batch 1 at prompt 512 is clearly slower. In all cases the route-locked replay says the custom expert kernels reproduce stock expert outputs exactly when provided identical inputs, IDs, and gates; full-generation route drift is a separate numerical-stability issue.
+
+The results support a promising, workload-specific optimization for the tested tile/packing/adaptive-TC setup, not a universal speedup. Next repeat the exact route-stable batch-4/prompt-128 case and at least one long-prompt batch-4 case in a fresh session. Keep route-variation cases separately labeled, and compare a stock repeatability control before making any broader claim. Preserve the selected tile only as an opt-in candidate until the broader evidence is stable.
+
+## 75. Review of pasted tuned-generation repeat log (2026-12-07)
+
+The user provided `mixtral_tuned_repeat_20261207_115719.log`, showing the H200 Mixtral 8x7B BF16 matrix at batch 1/4/8 with 512-token prompts and batch 4 with 128-token prompts, using adaptive-TC, padded-vectorized packing, and GEMM tile `(32,128,64)`. All workloads completed five stock and five Triton timed repeats. Generated token IDs matched stock in all four cases, and the route-locked replay matched all `256/256` calls exactly at the BF16 boundary.
+
+The pasted medians and route diagnostics reproduce the values already recorded in Section 74 exactly: Triton was 37.0% slower at batch 1/prompt 512; 8.1% faster at batch 4/prompt 512; 24.1% faster at batch 8/prompt 512; and 29.1% faster at batch 4/prompt 128. Route IDs were exact only for batch 4/prompt 128; the longer-prompt batch 4 and batch 8 cases had candidate-vs-stock route differences, while batch 1 also had stock-to-stock variation. Since the pasted output is numerically identical to the Section 74 record, treat it as the same recorded evidence unless a separate run with distinct timing samples/log is confirmed; do not count it as an independent replication based on the filename alone.
+
+Next: obtain a separately distinguishable fresh-process repeat of batch 4/prompt 128 (route-stable operating point) and batch 4/prompt 512 (long-context point), preserving stock repeatability captures, token-ID checks, route-locked replay, five timed repeats, and peak memory. If batch 4/prompt 128 reproduces exact routes and a similar gain, use it as the primary model-level result. Keep the long-prompt case explicitly route-variable until route parity and repeatability are stronger.
+
+## 76. Fresh-process repeat confirms batch-4, prompt-128 model-level gain (2026-12-07)
+
+The user completed a separately distinguishable fresh-process repeat on one H200 using Mixtral 8x7B Instruct, BF16 greedy decoding, batch 4, 128 prompt tokens, and 8 generated tokens. The candidate used adaptive-TC, FP32 combine, padded-vectorized packing, tile `(32,128,64)`, and 4 warps, with five timed repeats.
+
+Correctness and route results were exact in this run: greedy generated token IDs matched stock; candidate routes, gates, router inputs, expert outputs, attention outputs, and transformer-layer outputs matched both stock captures across all 256 records; and route-locked expert replay matched `256/256` calls exactly at the BF16 boundary.
+
+| Implementation | Median batch latency | Aggregate output throughput | Peak PyTorch allocated GPU memory |
+| --- | ---: | ---: | ---: |
+| Stock Transformers | 0.5162 s | 61.99 tokens/s | 89.72 GiB |
+| Adaptive-TC Triton | 0.3726 s | 85.88 tokens/s | 87.24 GiB |
+
+The Triton median is `27.8%` lower in latency than stock (about `1.39x` throughput). Its five samples were `0.372–0.376 s`, versus stock `0.516–0.517 s`. This independently reproduces the earlier batch-4/prompt-128 improvement (Section 74: 0.5142 s stock, 0.3644 s Triton, exact route/tensor match), strengthening the project's main end-to-end result for this operating point. This remains a workload-specific result; it does not establish a universal speedup or a dispatch threshold.
+
+The first pasted output ended after saving the prompt-128 CSV. The user subsequently provided the prompt-512 half of the same fresh-process comparison; see Section 77. The paired prompt-length comparison is now complete. Next, use these matched short/long prompt results and decode/prefill overhead measurements to design and measure the project's dispatch criterion.
+
+## 77. Fresh-process batch-4 prompt-512 repeat completes the paired comparison (2026-12-07)
+
+The user provided the second half of the fresh-process batch-4 repeat, for Mixtral 8x7B Instruct on one H200, BF16 greedy decoding, 512 prompt tokens, and 8 generated tokens. It used adaptive-TC, FP32 combine, padded-vectorized packing, tile `(32,128,64)`, and 4 warps, with five timed repeats.
+
+| Implementation | Median batch latency | Aggregate output throughput | Peak PyTorch allocated GPU memory |
+| --- | ---: | ---: | ---: |
+| Stock Transformers | 0.5787 s | 55.30 tokens/s | 89.87 GiB |
+| Adaptive-TC Triton | 0.5268 s | 60.75 tokens/s | 87.91 GiB |
+
+Triton was `9.0%` lower in median latency (about `1.10x` aggregate throughput). The five stock samples were `0.578–0.581 s`, and Triton samples were `0.526–0.532 s`. This independently reproduces the direction and approximate magnitude of the earlier batch-4/prompt-512 result (Section 74: 8.1% lower latency), though it remains a route-variation timing.
+
+Correctness: generated token IDs matched stock, and all `256/256` route-locked expert calls matched exactly at the BF16 boundary. However, the two stock captures themselves changed expert IDs on 4 token rows; candidate routes differed on 10 rows versus stock capture 1 and 12 rows versus capture 2. Gate tensors also differed slightly. Therefore report this as a model-level timing with route variation, not a strict expert-route-parity speedup. The stock capture's own route changes reinforce the need to present route stability separately from fixed-route kernel correctness.
+
+Together with Section 76, the fresh-process batch-4 comparison now has both prompt lengths: at 128 tokens, Triton was 27.8% faster with exact route/tensor agreement; at 512 tokens, it was 9.0% faster with route variation. Both runs matched generated token IDs and exact route-locked expert outputs. This is solid evidence for a workload-specific end-to-end gain, but still not enough to finalize a dispatch rule: measure the policy and its packing/dispatch overhead against stock across these prompt sizes and additional batch sizes, and continue labeling route-variable results explicitly.
+
+## 78. Adaptive threshold is now configurable for workload-specific measurement (2026-12-07)
+
+The local `moe_fixed_triton_baseline.py` and `mixtral_triton_generation_benchmark.py` now accept `--adaptive-threshold` (default `12`). For `adaptive`/`adaptive-tc`, the selected small-GEMV/small-TC path is used when the expert input has at most that many token rows; larger calls use grouped GEMM. The threshold flows through full-model expert patching and stock-route replay, and is recorded in console output and CSV metadata. The default remains 12 until H200 workload measurements justify a change.
+
+The H200 prompt-32/output-32 sweep already suggests a decode crossover near batches 7–8: small-TC is consistently better at batch 6, results at 7 are near/noisy, and grouped is slightly better at 8. The latest Mixtral model-level results show adaptive-TC works at batch 4 with prompts 128 and 512, but do not compare it against a different decode threshold. The grouped prefill profiler already reports separate route-sort, expert-pack, GEMM, activation, and combine host/CUDA timings; use it to quantify the packing and dispatch costs at representative prompt lengths.
+
+Next experiment: transfer the two updated Python files to Torch. First run the existing grouped prefill profiler at batch 4, prompt lengths 128 and 512, with `padded-vectorized` and tile `(32,128,64)`. Then compare adaptive-TC thresholds 7 and 12 at batches 4, 7, and 8, using prompt length 128 and 32 generated tokens to expose decode differences; follow with batch 4 and 8 at prompt length 512 and 8 generated tokens to check whether the long-prefill case changes the crossover. Preserve stock/token/route-locked checks and report route variation separately. Keep threshold 12 as the default until measurements support a replacement.
+
+## 79. H200 prefill profiler quantifies grouped packing overhead (2026-12-07)
+
+The user ran `mixtral_prefill_expert_profile.py` on an H200 with Mixtral 8x7B, batch 4, `padded-vectorized` packing, GEMM tile `(32,128,64)`, four warps, and five uninstrumented fixed-input replay repeats. The stock and grouped Triton paths received identical real-model prefill inputs, routes, and gates. Both prompt lengths preserved exact output parity for all 32 layers (`32/32`, zero max absolute error).
+
+| Prompt tokens | Stock expert replay median | Grouped Triton median | Triton / stock | Triton route-sort host time | Triton expert-pack host time | Expert-pack CUDA-event time |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 128 | 47.809 ms | 63.340 ms | 1.325x | 4.876 ms | 21.920 ms | 3.890 ms |
+| 512 | 101.420 ms | 212.453 ms | 2.095x | 4.907 ms | 103.665 ms | 6.751 ms |
+
+For prompt 128, grouped Triton prefill expert replay is about 32.5% slower than stock. For prompt 512, it is about 109.5% slower. In the instrumented stage pass, expert packing accounts for most of the Triton expert-call host interval: `21.920/36.171 ms` at prompt 128 and `103.665/118.650 ms` at prompt 512. The corresponding CUDA-event intervals are much smaller (`3.890` and `6.751 ms`), indicating substantial CPU/API-side work or launch overhead around the vectorized packing operations. Treat host timings as inclusive stage intervals from the diagnostic pass, not pure CPU compute time; the uninstrumented replay medians are the performance comparison.
+
+This explains why end-to-end generation results need phase-aware interpretation: the current threshold sends long prefill calls to grouped GEMM, which is slower on fixed-input prefill, while small-TC is used for low-row-count decode calls. The measured end-to-end gains at batch 4 may come from decode savings outweighing prefill/packing cost, but the profiler does not itself attribute full-generation speedup. Packing overhead is now a primary optimization target alongside selecting the decode crossover.
+
+Next: transfer the local threshold-configurable benchmark and MoE source to Torch, then run the threshold-7 versus threshold-12 model-level comparison previously outlined. Compare batches 4, 7, and 8 at prompt 128 with 32 generated tokens, followed by batches 4 and 8 at prompt 512 with 8 generated tokens. Preserve route/token checks and collect route-variation status, latency samples, and memory. Use these results together with this fixed-input prefill profile; keep the default threshold unchanged until the comparison supports a change. After establishing the dispatch result, reduce expert-pack host time and remeasure the same fixed prefill cases before claiming improvement.
+
+## 80. Follow-up transcript confirms allocation, but adds no new profile sample (2026-12-07)
+
+The user first invoked the GPU-only profiler on `torch-login-b-6`, where both prompt cases stopped with `This diagnostic requires an allocated CUDA GPU.` They then requested H200 job `25918834`; the same p128 and p512 profiling commands completed on `gh109` and preserved exact `32/32` route-locked outputs. The displayed stage values, five-repeat samples, and medians are identical to Section 79, so this transcript confirms the successful allocated-node workflow but is not counted as an independent timing repeat. The connection closed after the profiler finished. No adaptive-threshold comparison appears in this transcript.
+
+Next: reconnect, request a fresh H200 allocation, ensure the threshold-configurable `mixtral_triton_generation_benchmark.py` and `moe_fixed_triton_baseline.py` are present in `/scratch/$USER/moehotspot`, then run the threshold-7 versus threshold-12 comparisons from Section 78. The profiler need not be repeated unless collecting a genuinely new profile sample.
+
+## 81. H200 threshold sweep: threshold 7 is incomplete at batch 7 (2026-12-07)
+
+The updated benchmark and dependency were present on Torch (`--adaptive-threshold` and `adaptive_threshold=12` confirmed). The user received H200 job `25922167` on `gh111` and ran the requested sweep with adaptive-TC, BF16 greedy Mixtral 8x7B, FP32 combine, `padded-vectorized`, tile `(32,128,64)`, and five timed repeats.
+
+### Prompt 128, 32 generated tokens
+
+| Threshold | Batch | Stock median | Triton median | Correctness / route note |
+| ---: | ---: | ---: | ---: | --- |
+| 7 | 4 | 2.1094 s | 1.4062 s | Generated tokens and all 1,024 route/tensor records matched stock exactly; route-locked replay exact. |
+| 7 | 7 | 3.4936 s | Not timed | Generated token IDs differed from stock, so benchmark correctly aborted before timing. Route-locked replay was exact, but candidate expert routes differed (57 rows vs first stock capture; 60 vs second). |
+| 7 | 8 | — | Not run | The threshold-7 Python invocation stopped at batch 7, so it never reached batch 8. |
+| 12 | 4 | 2.1023 s | 1.3985 s | Generated tokens and all 1,024 route/tensor records matched both stock captures exactly; route-locked replay exact. |
+| 12 | 7 | 3.4893 s | 1.6464 s | Generated tokens matched; route variation observed (38 rows vs first stock capture, 20 vs second; stock captures differed on 32 rows). Route-locked replay exact. |
+| 12 | 8 | 3.9005 s | 1.7080 s | Generated tokens matched; route variation observed (28 rows vs first stock capture, 21 vs second; stock captures differed on 25 rows). Route-locked replay exact. |
+
+At batch 4, threshold 7 and threshold 12 select the same small-TC path and yielded nearly identical timings. At batch 7, both thresholds should also select small-TC (`7 <= threshold`), so the one threshold-7 token mismatch is not evidence that the threshold itself changed the selected kernel; it is a route/numerical stability failure in that run. Since it aborted before timing, threshold 7 has no valid batch-7 timing. Threshold 12 completed all three batches.
+
+### Prompt 512, 8 generated tokens
+
+| Threshold | Batch | Stock median | Triton median | Correctness / route note |
+| ---: | ---: | ---: | ---: | --- |
+| 7 | 4 | 0.5767 s | 0.5263 s | Generated tokens matched; route variation (13 rows vs first stock capture, 8 vs second; stock captures differed on 5 rows). Route-locked replay exact. |
+| 7 | 8 | 1.0729 s | 0.7829 s | Generated tokens matched; route variation (25 rows vs first stock capture, 36 vs second; stock captures differed on 22 rows). Route-locked replay exact. |
+| 12 | 4 | 0.5768 s | 0.5252 s | Generated tokens matched; route variation (14 rows vs first stock capture, 9 vs second; stock captures differed on 7 rows). Route-locked replay exact. |
+| 12 | 8 | 1.0721 s | 0.8034 s | Generated tokens matched; route variation (9 rows vs first stock capture, 23 vs second; stock captures differed on 24 rows). Route-locked replay exact. |
+
+At prompt 512/batch 8, threshold 7 chooses grouped decode while threshold 12 chooses small-TC; threshold 7 was about `2.6%` lower latency (`0.7829` vs `0.8034 s`) in this one paired-by-workload but separate-process comparison. Both had route variation, and the gain is modest, so repeat before choosing a threshold. At batch 4 both choose small-TC and are essentially tied.
+
+Interpretation: threshold 7 is not validated across the planned matrix: prompt-128/batch-7 aborted without a timing, and prompt-128/batch-8 was skipped. Threshold 12 completed and matched generated tokens in the prompt-128 run, though routes varied at batches 7 and 8. Do not change the default yet. The prompt-512 results suggest grouped decode at batch 8 may be slightly faster, while the prompt-128 batch-8 direct comparison is still missing.
+
+Next: while on an allocated node, run prompt-128/batch-8 with thresholds 7 and 12 as separate benchmark invocations and retain strict token checks; then repeat prompt-128/batch-7 under threshold 7 to establish whether the token mismatch recurs. If batch 7 again changes generated tokens, exclude that operating point from a performance claim and diagnose accumulated route/numerical drift. Repeat prompt-512/batch-8 threshold 7 vs 12 before using its 2.6% difference to set policy. Keep threshold 12 as default until exactness and timing support a change.
+
+## 82. Repeated batch-8 threshold comparison: long-prompt grouped path modestly faster (2026-12-07)
+
+The user ran the targeted batch-8 repeat on H200 with Mixtral 8x7B, BF16 greedy decoding, FP32 combine, padded-vectorized packing, tile `(32,128,64)`, and five timed repeats at each threshold. Route-locked replay was exact in every workload that reached it.
+
+| Prompt / output | Threshold 7: stock / Triton median | Threshold 12: stock / Triton median | Finding |
+| --- | ---: | ---: | --- |
+| 128 / 32 tokens | 3.8994 s / not timed | 3.8965 s / 1.7087 s | Threshold-7 candidate did not match the first stock output; stock's two captures themselves generated different token IDs. Candidate matched the second stock capture. Strict benchmark correctly stopped timing. Threshold-12 candidate matched both stock outputs and was timed. |
+| 512 / 8 tokens | 1.0725 s / 0.7811 s | 1.0757 s / 0.8095 s | Both thresholds matched generated token IDs, but both showed route variation. Threshold 7 was `3.5%` lower latency than threshold 12 in this repeat. |
+
+The prompt-512 result reproduces the previous direction: threshold 7 was `0.7829 s` versus `0.8034 s` for threshold 12 in the first batch-8 run (Section 81), and `0.7811 s` versus `0.8095 s` in this repeat. That is a consistent, modest `2.6–3.5%` timing advantage for the grouped decode selected by threshold 7 at batch 8, but both runs had route variation; treat it as a candidate operating-point improvement, not strict route-parity evidence or a general policy.
+
+At prompt 128/batch 8, the threshold-7 run cannot be compared on latency: stock's two generated outputs disagreed, candidate matched only the second, and the benchmark stopped before timing against the first. This exposes full-generation output instability at this workload. Threshold 12 did match both stock token outputs and reproduced its prior latency (`1.7087 s` vs `1.7080 s` in Section 81), with route variation relative to stock traces.
+
+Next: keep default threshold 12. If time remains, repeat prompt-128/batch-7 under thresholds 7 and 12 separately to understand whether the earlier token mismatch recurs; both should select small-TC at M=7. For any threshold decision, prefer the prompt-512/batch-8 result only as a candidate gain under route variation, and gather another repetition or another workload with stable stock/candidate token outputs before changing the default.
+
+## 83. Experimental two-launch Triton expert packer added locally (2026-12-07)
+
+I added an opt-in `padded-fused` packing mode to `moe_fixed_triton_baseline.py` and exposed it in the fixed-input prefill profiler and full-generation benchmark. The packer assumes the route expert IDs are already sorted (as they are in `fixed_grouped_moe`), then uses one Triton kernel to find expert segment boundaries and create padded offsets/tile metadata, followed by one Triton kernel to gather routed hidden rows into their padded segments. The latter handles four routes by 256 hidden features per program tile and writes the valid output positions used by the existing combine path.
+
+This is intended to replace the many PyTorch GPU tensor operations in `padded-vectorized` packing with two launches. Existing `padded`, `padded-vectorized`, and `compact` modes remain available; no default was changed. The new kernels have not been executed or correctness-checked on GPU yet, so no speed or exactness claim is established.
+
+Next: transfer `moe_fixed_triton_baseline.py`, `mixtral_prefill_expert_profile.py`, and `mixtral_triton_generation_benchmark.py` to Torch. On an allocated H200, compare `padded-vectorized` and `padded-fused` using the fixed-input prefill profiler at batch 4, prompt lengths 128 and 512, tile `(32,128,64)`, and five repeats. Require exact `32/32` BF16-boundary outputs for both modes. Compare the `expert_pack` host/CUDA intervals and uninstrumented medians; if the fused mode fails parity, stop and send the first error/log before end-to-end testing. If it passes and shows a useful improvement, then run the same two modes in the full-generation benchmark on the route-stable batch-4/prompt-128 workload before testing prompt 512.

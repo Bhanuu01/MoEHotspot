@@ -6,6 +6,7 @@ MoEHotspot studies adaptive GPU execution for the expert layers in Mixtral 8x7B.
 
 - `moe_fixed_triton_baseline.py` — Triton expert execution paths and route-combine implementations.
 - `mixtral_triton_generation_benchmark.py` — stock-versus-Triton generation benchmark, route and output tracing, and route-locked expert replay.
+- `mixtral_prefill_expert_profile.py` — fixed-input prefill replay profiler for comparing stock and grouped Triton expert execution, packing modes, and GEMM tile configurations.
 - `mixtral_one_block_forward_check.py` — full-model forward comparison with one or all MoE layers patched.
 - `mixtral_stage_parity_check.py` — stage-by-stage numerical comparison for a real Mixtral layer.
 - `mixtral_real_layer_triton_check.py`, `moe_mixtral_layer_correctness.py`, `moe_correctness_smoke.py` — focused layer and correctness diagnostics.
