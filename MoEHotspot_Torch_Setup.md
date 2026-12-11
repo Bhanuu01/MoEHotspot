@@ -1805,3 +1805,20 @@ Job `26340527` (`tandon_advanced`, `gh133`, H200; 23m54s, no failures; files `re
 | 512 | 16 | 41.89 | 39.66 / 1.05x | 32.45 / 1.24x | **30.01 / 1.32x** |
 
 Prompt 512 tokens were exact versus stock in every row; prompt 128 batches 8 and 16 differ for every implementation including stock+graph (reference nondeterminism, Section 85). The kernel sweep and the model agree: per-row small-tc is better at 1–2 rows, grouped-small from 4 rows. This motivated `adaptive-mix` (small-tc up to `SMALL_TC_MAX_ROWS = 4`, grouped-small up to the threshold, grouped above), timed in Section 89.
+
+## 89. Decode launch sweep, `adaptive-mix`, and teacher-forced quality check (2026-12-11)
+
+**Launch sweep** (job `26341265`, `gh117`, 10m41s; `moe_small_m_tune.py`, `run_small_m_tune.sbatch`; files `results/tune_26341265/`). For `small-tc` and `grouped-small`, 108 configs each (BLOCK_N and BLOCK_K in {32, 64, 128}, warps in {2, 4, 8}, stages in {default, 2, 3, 4}) on Mixtral shapes with 1, 2, 4, 8, 12, 16 tokens, CUDA-graph timed gate+up plus down projections. All 1296 config/size combinations were bitwise equal to the original 64x64, 4-warp launch (BLOCK_K changes do not alter the result because each `tl.dot` accumulates its K sub-steps into the FP32 accumulator in order). Best configs over the relevant sizes: small-tc `(BLOCK_N 32, BLOCK_K 128, 2 warps, default stages)`, 1.09x summed over 1–16 tokens (1 token 212 → 179 us, 2 tokens 350 → 317 us); grouped-small `(128, 128, 2 warps, 4 stages)`, 1.06x (4 tokens 433 → 401 us, 16 tokens 649 → 623 us). Two warps won throughout: these launches are weight-bandwidth bound with tiny M. The tuned configs are now the defaults (`SMALL_M_CONFIGS`; `MOE_SMALL_TC_CONFIG` / `MOE_GROUPED_SMALL_CONFIG="64,64,4,0"` restores the original launch). With tuned launches, grouped-small is behind small-tc only at 1–2 tokens, so `SMALL_TC_MAX_ROWS` is now 2.
+
+**adaptive-mix, untuned launches, crossover 4** (same job, prompt 128, 64 tokens, five repeats; end-to-end speedup vs stock and TPOT): batch 1 2.78x / 11.40 ms, batch 2 2.07x / 15.63 ms, batch 4 1.58x / 20.35 ms, batch 8 1.54x / 24.63 ms, batch 16 1.49x / 27.99 ms. It matched the better of adaptive-tc (batches 1–2) and adaptive-gs (batches 8–16), but at batch 4 it took the small-tc path (20.35 ms versus 19.94 ms for adaptive-gs), which is why the crossover moved to 2.
+
+**Quality** (job `26340614`, `gh126`; `mixtral_decode_quality_check.py`, `run_decode_quality.sbatch`; `results/quality_26340614/`). 16 prompts × 512 tokens; the last 64 tokens are teacher-forced one at a time through the KV cache, so every compared step runs the decode expert path. A = stock, B = stock again, C = hybrid (stock prefill, Triton decode):
+
+| Decode path | Batch | top-1 agreement C vs A | mean KL(A‖C) | mean KL(A‖B), stock noise | perplexity A / C |
+| --- | ---: | ---: | ---: | ---: | --- |
+| adaptive-tc/12 | 4 | 100.00% | 2.94e-5 | 1.70e-5 | 1.0127 / 1.0129 |
+| adaptive-tc/12 | 16 | 100.00% | 3.03e-5 | 2.14e-5 | 1.0128 / 1.0129 |
+| adaptive-gs/16 | 4 | 100.00% | 2.55e-5 | 3.24e-5 | 1.0129 / 1.0127 |
+| adaptive-gs/16 | 16 | 100.00% | 1.99e-5 | 2.06e-5 | 1.0128 / 1.0127 |
+
+The Triton decode path is indistinguishable from stock run-to-run noise: identical top-1 predictions everywhere and KL of the same order as stock against itself. (Perplexity near 1 reflects the repetitive filler text of the fixed prompts; the point is the A/B/C comparison, not the absolute value.)
