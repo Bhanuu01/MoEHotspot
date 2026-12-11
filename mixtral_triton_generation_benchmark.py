@@ -19,6 +19,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from mixtral_batch_baseline import PROMPTS, exact_prompt_ids
 from moe_fixed_triton_baseline import (
+    SMALL_TC_MAX_ROWS,
     fixed_grouped_moe,
     small_m_gemv,
     small_m_tc,
@@ -39,7 +40,7 @@ def parse_args():
     parser.add_argument(
         "--execution",
         choices=("grouped", "small-gemv", "small-tc", "grouped-small",
-                 "adaptive", "adaptive-tc", "adaptive-gs"),
+                 "adaptive", "adaptive-tc", "adaptive-gs", "adaptive-mix"),
         default="grouped",
         help=("expert execution path; adaptive modes use a small-workload "
               "kernel through --adaptive-threshold token rows"),
@@ -664,6 +665,12 @@ def replay_all_stock_expert_calls(
             call_execution = (
                 "grouped-small" if hidden.shape[0] <= adaptive_threshold else "grouped"
             )
+        elif execution == "adaptive-mix":
+            call_execution = (
+                "small-tc" if hidden.shape[0] <= SMALL_TC_MAX_ROWS
+                else "grouped-small" if hidden.shape[0] <= adaptive_threshold
+                else "grouped"
+            )
 
         with torch.inference_mode():
             actual, _, _, _ = fixed_grouped_moe(
@@ -814,7 +821,7 @@ def main():
                 profile_generate_phases(
                     model, inputs, tokenizer, args.new_tokens, batch_size, "stock"
                 )
-            if args.execution in ("adaptive", "adaptive-tc", "adaptive-gs") and args.new_tokens > 1:
+            if args.execution in ("adaptive", "adaptive-tc", "adaptive-gs", "adaptive-mix") and args.new_tokens > 1:
                 replay_first_decode_layer(
                     model,
                     stock_routes,

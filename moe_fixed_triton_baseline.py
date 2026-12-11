@@ -10,6 +10,7 @@ Run on a CUDA GPU:
 
 import argparse
 import math
+import os
 import statistics
 import time
 
@@ -492,9 +493,34 @@ def small_m_tc_kernel(
     tl.store(Y + route * N + cols, result, mask=cols < N)
 
 
+def _small_m_config():
+    """Decode-kernel launch config (BLOCK_N, BLOCK_K, warps, stages).
+
+    Defaults reproduce the validated 16x64x64, 4-warp launch. Override with
+    MOE_SMALL_CONFIG="block_n,block_k,num_warps,num_stages" (Section 88 sweep).
+    """
+    text = os.environ.get("MOE_SMALL_CONFIG", "")
+    if not text:
+        return 64, 64, 4, None
+    block_n, block_k, warps, stages = (int(v) for v in text.split(","))
+    return block_n, block_k, warps, (stages or None)
+
+
+def _launch_options(num_warps, num_stages):
+    options = {"num_warps": num_warps}
+    if num_stages:
+        options["num_stages"] = num_stages
+    return options
+
+
 def small_m_tc(x, weights, token_ids, expert_ids,
-               block_m=16, block_n=64, block_k=64):
+               block_m=16, block_n=None, block_k=None, num_warps=None, num_stages=None):
     """Tensor Core small-M path using the same dot tile as grouped_mm."""
+    cfg_n, cfg_k, cfg_w, cfg_s = _small_m_config()
+    block_n = block_n or cfg_n
+    block_k = block_k or cfg_k
+    num_warps = num_warps or cfg_w
+    num_stages = num_stages if num_stages is not None else cfg_s
     routes = token_ids.numel()
     experts, n, k = weights.shape
     y = torch.empty((routes, n), device=x.device, dtype=x.dtype)
@@ -502,7 +528,7 @@ def small_m_tc(x, weights, token_ids, expert_ids,
     small_m_tc_kernel[grid](
         x, weights, y, token_ids, expert_ids,
         n, k, block_m, block_n, block_k,
-        num_warps=4,
+        **_launch_options(num_warps, num_stages),
     )
     return y
 
@@ -569,8 +595,13 @@ def expert_route_order(expert_ids, experts):
 
 
 def grouped_small(x, weights, token_ids, route_order,
-                  block_m=16, block_n=64, block_k=64, num_warps=4):
+                  block_m=16, block_n=None, block_k=None, num_warps=None, num_stages=None):
     """Expert-grouped small-M path; same output layout as small_m_tc."""
+    cfg_n, cfg_k, cfg_w, cfg_s = _small_m_config()
+    block_n = block_n or cfg_n
+    block_k = block_k or cfg_k
+    num_warps = num_warps or cfg_w
+    num_stages = num_stages if num_stages is not None else cfg_s
     sorted_routes, counts, offsets = route_order
     routes = token_ids.numel()
     experts, n, k = weights.shape
@@ -579,9 +610,12 @@ def grouped_small(x, weights, token_ids, route_order,
     grouped_small_kernel[grid](
         x, weights, y, token_ids, sorted_routes, counts, offsets,
         n, k, block_m, block_n, block_k,
-        num_warps=num_warps,
+        **_launch_options(num_warps, num_stages),
     )
     return y
+
+
+SMALL_TC_MAX_ROWS = 4
 
 
 def fixed_grouped_moe(
@@ -671,6 +705,15 @@ def fixed_grouped_moe(
         execution = "small-tc" if tokens <= adaptive_threshold else "grouped"
     elif execution == "adaptive-gs":
         execution = "grouped-small" if tokens <= adaptive_threshold else "grouped"
+    elif execution == "adaptive-mix":
+        # Per-row small-TC wins for 1-2 tokens; the expert-grouped kernel wins
+        # from about 8 tokens (Section 88 synthetic sweep on H200).
+        if tokens <= SMALL_TC_MAX_ROWS:
+            execution = "small-tc"
+        elif tokens <= adaptive_threshold:
+            execution = "grouped-small"
+        else:
+            execution = "grouped"
 
     if forced_experts is None:
         logits = x @ router.T

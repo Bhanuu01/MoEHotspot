@@ -108,7 +108,9 @@ def parse_args():
     return parser.parse_args()
 
 
-EXECUTIONS = ("grouped", "small-tc", "grouped-small", "adaptive-tc", "adaptive-gs")
+EXECUTIONS = (
+    "grouped", "small-tc", "grouped-small", "adaptive-tc", "adaptive-gs", "adaptive-mix",
+)
 
 
 def parse_implementations(text):
@@ -322,7 +324,7 @@ def benchmark_one(model, tokenizer, input_ids, args, name, use_graph, override=(
             )
         if use_graph:
             grouped_decode = execution == "grouped" or (
-                execution in ("adaptive-tc", "adaptive-gs")
+                execution in ("adaptive-tc", "adaptive-gs", "adaptive-mix")
                 and batch > threshold
             )
             if grouped_decode and args.packing in ("padded", "compact"):
