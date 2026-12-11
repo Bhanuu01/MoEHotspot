@@ -21,6 +21,11 @@ capture decode):
 * ``stock-batched_mm`` Transformers' batched_mm experts implementation.
 * ``triton``           MoEHotspot Triton experts with the selected execution,
                        packing, tile, and threshold settings.
+* ``hybrid``           stock experts (the checkpoint default) for expert calls
+                       with more than ``--hybrid-max-rows`` token rows, which is
+                       prefill, and Triton experts for smaller calls, which is
+                       decode. Prefill keeps the stock TTFT; decode gets the
+                       Triton kernels (and the CUDA graph with ``+graph``).
 
 The first implementation listed is the token reference. Every other
 implementation's greedy tokens are compared with it position by position.
@@ -85,6 +90,12 @@ def parse_args():
     parser.add_argument("--num-warps", type=int, default=4)
     parser.add_argument("--adaptive-threshold", type=int, default=12)
     parser.add_argument(
+        "--hybrid-max-rows",
+        type=int,
+        default=64,
+        help="hybrid: expert calls with at most this many token rows use Triton",
+    )
+    parser.add_argument(
         "--check-generate",
         action="store_true",
         help=("also run model.generate() with the dynamic cache once per batch and "
@@ -103,7 +114,7 @@ def parse_implementations(text):
         name, _, flag = item.partition("+")
         if flag not in ("", "graph"):
             raise ValueError(f"Unknown suffix in {item!r}; only +graph is supported")
-        if name != "triton" and name not in STOCK_IMPLEMENTATIONS:
+        if name not in ("triton", "hybrid") and name not in STOCK_IMPLEMENTATIONS:
             raise ValueError(f"Unknown implementation {name!r}")
         if name == "stock-eager" and flag == "graph":
             raise ValueError(
@@ -258,6 +269,18 @@ class GreedyStaticRunner:
         self.cache = None
 
 
+def make_hybrid_forward(stock_forward, triton_forward, max_rows):
+    """Dispatch on the static token-row count, so CUDA-graph capture sees one path."""
+
+    def forward(hidden_states, top_k_index, top_k_weights):
+        rows = hidden_states.numel() // hidden_states.shape[-1]
+        if rows <= max_rows:
+            return triton_forward(hidden_states, top_k_index, top_k_weights)
+        return stock_forward(hidden_states, top_k_index, top_k_weights)
+
+    return forward
+
+
 def compare_tokens(reference, candidate):
     if reference is None:
         return True, "reference"
@@ -275,7 +298,12 @@ def benchmark_one(model, tokenizer, input_ids, args, name, use_graph):
     batch = input_ids.shape[0]
     originals = None
     experts_impl = "triton"
-    if name == "triton":
+    if name in ("triton", "hybrid"):
+        if name == "hybrid" and args.default_experts in ("unknown", "eager"):
+            raise ValueError(
+                f"hybrid needs a stock experts implementation for prefill; the checkpoint "
+                f"default is {args.default_experts!r}"
+            )
         if use_graph:
             grouped_decode = args.execution == "grouped" or (
                 args.execution == "adaptive-tc" and batch > args.adaptive_threshold
@@ -299,6 +327,12 @@ def benchmark_one(model, tokenizer, input_ids, args, name, use_graph):
             adaptive_threshold=args.adaptive_threshold,
             validate_routes=False,
         )
+        if name == "hybrid":
+            experts_impl = f"{args.default_experts}-prefill+triton-decode"
+            for experts, stock_forward in originals:
+                experts.forward = make_hybrid_forward(
+                    stock_forward, experts.forward, args.hybrid_max_rows
+                )
     else:
         requested = STOCK_IMPLEMENTATIONS[name] or args.default_experts
         experts_impl = (
@@ -415,7 +449,7 @@ def main():
                 except Exception as error:  # report and continue with the next implementation
                     print(f"  FAILED: {type(error).__name__}: {error}", flush=True)
                     rows.append({"batch": batch, "implementation": label, "status": f"failed: {error}"})
-                    if name != "triton" and default_experts != "unknown":
+                    if name not in ("triton", "hybrid") and default_experts != "unknown":
                         set_stock_experts(model, default_experts)
                     continue
                 matches, message = compare_tokens(reference_tokens, result["tokens"])
@@ -456,11 +490,11 @@ def main():
                     "capture_ms": f"{result['capture_ms']:.1f}",
                     "peak_gib": f"{result['peak_gib']:.3f}",
                     "samples_total_s": result["samples_total_s"],
-                    "execution": args.execution if name == "triton" else "",
-                    "packing": args.packing if name == "triton" else "",
+                    "execution": args.execution if name in ("triton", "hybrid") else "",
+                    "packing": args.packing if name in ("triton", "hybrid") else "",
                     "tile": f"{args.block_m}x{args.block_n}x{args.block_k}w{args.num_warps}"
-                    if name == "triton" else "",
-                    "adaptive_threshold": args.adaptive_threshold if name == "triton" else "",
+                    if name in ("triton", "hybrid") else "",
+                    "adaptive_threshold": args.adaptive_threshold if name in ("triton", "hybrid") else "",
                     "torch": torch.__version__,
                     "transformers": transformers.__version__,
                     "triton": triton.__version__,

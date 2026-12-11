@@ -1727,3 +1727,41 @@ python mixtral_cuda_graph_decode_benchmark.py \
 Defaults: implementations `stock-default,stock-grouped_mm+graph,triton,triton+graph`; Triton `adaptive-tc`, `padded-vectorized`, FP32 combine, tile `(32,128,64)`, 4 warps, threshold 12.
 
 How to read it: `triton` versus `triton+graph` isolates the host-overhead saving; `triton+graph` versus `stock-default` continues the earlier comparison; `triton+graph` versus `stock-grouped_mm+graph` is the stronger baseline a reviewer will ask for. If capture fails, the line prints `FAILED:` with the reason and the run continues with the next implementation; send that line. Expect `triton+graph` to lose to `stock-grouped_mm+graph` at the larger decode batches until the expert-grouped small-M kernel (plan step P1) replaces the per-row small-TC kernel.
+
+## 85. CUDA-graph decode: Triton beats graph-captured stock at every tested decode point (2026-12-11)
+
+Job `26337754` (account `torch_pr_1048_tandon_advanced`, node `gh117`, H200 143771 MiB; torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0) ran Section 84 in 22m48s with no failures. Job `26329390` on `tandon_priority` sat pending for 2 hours with `QOSMaxGRESPerUser` and was cancelled. The cluster's Transformers loads Mixtral with the `grouped_mm` experts implementation by default, so earlier "stock" results used grouped_mm (without CUDA graphs), not the eager per-expert loop. Triton settings: adaptive-tc, padded-vectorized, FP32 combine, tile (32,128,64), 4 warps, threshold 12. Files: `results/cuda_graph_26337754/`.
+
+Prompt 128, 64 output tokens, five repeats (TPOT = median decode time per output token):
+
+| Batch | stock (no graph) TPOT / total | stock grouped_mm + graph TPOT / total | Triton + graph TPOT / total | Triton+graph vs stock+graph (TPOT, total) | Tokens vs stock |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | 31.50 ms / 2.028 s | 14.62 ms / 0.965 s | 11.40 ms / 0.766 s | 1.28x, 1.26x | exact |
+| 2 | 32.68 ms / 2.103 s | 21.13 ms / 1.376 s | 15.62 ms / 1.034 s | 1.35x, 1.33x | exact |
+| 4 | 32.82 ms / 2.126 s | 28.44 ms / 1.850 s | 20.42 ms / 1.361 s | 1.39x, 1.36x | exact |
+| 8 | 38.93 ms / 2.523 s | 35.37 ms / 2.300 s | 29.35 ms / 1.972 s | 1.20x, 1.17x | differ (stock itself varied) |
+| 16 | 42.72 ms / 2.808 s | 39.83 ms / 2.627 s | 29.97 ms / 2.114 s | 1.33x, 1.24x | differ (stock itself varied) |
+
+Prompt 512, 32 output tokens: Triton+graph TPOT beat stock+graph by 1.20x (batch 1), 1.31x (batch 4), and 1.11x (batch 8), with exact tokens. End to end it won at batches 1 and 4 (1.13x, 1.10x) but lost at batch 8 (0.90x) because Triton prefill TTFT was 447 ms versus 214 ms.
+
+Without graphs, Triton was within a few percent of stock at batches 1–4, so the batch-1/2 losses in earlier sections were host launch overhead, now removed. At batches 8 and 16, prompt 128, stock's own repeated runs printed token differences and the static-cache reference differed from `model.generate()`, so those token differences are BF16 nondeterminism in the reference rather than evidence against the Triton kernels; earlier route-locked replay remains the kernel exactness check. Remaining weakness: grouped Triton prefill is about 2x stock from batch 4 upward.
+
+## 86. Hybrid dispatch (stock prefill, Triton + CUDA-graph decode) wins end to end at every tested point (2026-12-11)
+
+`mixtral_cuda_graph_decode_benchmark.py` gained a `hybrid` implementation (`--hybrid-max-rows`, default 64). Each layer's experts forward dispatches on the static token-row count: calls with more rows (prompt prefill) run the original Transformers experts forward (grouped_mm here); calls with at most 64 rows (decode, up to batch 16) run the Triton adaptive-tc path. Because the choice depends only on shape, the decode CUDA graph captures the Triton path alone. Batch script: `run_hybrid_decode.sbatch`.
+
+Job `26339474` (`tandon_advanced`, node `gh127`, H200; same versions and Triton settings as Section 85) ran with no failures. Files: `results/hybrid_26339474/`. Speedups are end-to-end total time versus stock (no graph) and, in brackets, versus stock grouped_mm + graph.
+
+| Prompt / new tokens | Batch | stock total | stock+graph total | Triton+graph total | hybrid+graph total (TTFT) | hybrid vs stock [vs stock+graph] | Tokens |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| 128 / 64 | 1 | 2.110 s | 0.964 s | 0.773 s | 0.768 s (43.5 ms) | 2.75x [1.26x] | exact |
+| 128 / 64 | 2 | 2.106 s | 1.419 s | 1.051 s | 1.044 s (44.3 ms) | 2.02x [1.36x] | exact |
+| 128 / 64 | 4 | 2.093 s | 1.826 s | 1.372 s | 1.355 s (58.3 ms) | 1.54x [1.35x] | exact |
+| 128 / 64 | 8 | 2.481 s | 2.335 s | 2.010 s | 1.955 s (74.8 ms) | 1.27x [1.19x] | differ (stock+graph differs too) |
+| 128 / 64 | 16 | 2.785 s | 2.637 s | 2.163 s | 2.049 s (121.2 ms) | 1.36x [1.29x] | differ (stock+graph differs too) |
+| 512 / 32 | 1 | 1.080 s | 0.498 s | 0.442 s | 0.426 s (58.3 ms) | 2.53x [1.17x] | exact |
+| 512 / 32 | 4 | 1.147 s | 0.941 s | 0.868 s | 0.754 s (120.6 ms) | 1.52x [1.25x] | exact |
+| 512 / 32 | 8 | 1.347 s | 1.255 s | 1.430 s | 1.173 s (232.1 ms) | 1.15x [1.07x] | exact |
+| 512 / 32 | 16 | 1.713 s | 1.652 s | 1.943 s | 1.418 s (421.9 ms) | 1.21x [1.17x] | exact |
+
+The hybrid keeps stock TTFT (within 1–6%) and Triton decode TPOT, fixing the batch-8/16 long-prompt losses of Triton+graph (0.94x and 0.88x versus stock) and making it the fastest configuration in every row. Next: a longer sweep (prompt 512 with 64 new tokens; prompt 2048 at batches 1 and 4) via `run_hybrid_long_prompt.sbatch`.
