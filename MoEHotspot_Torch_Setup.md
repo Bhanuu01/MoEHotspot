@@ -1765,3 +1765,18 @@ Job `26339474` (`tandon_advanced`, node `gh127`, H200; same versions and Triton 
 | 512 / 32 | 16 | 1.713 s | 1.652 s | 1.943 s | 1.418 s (421.9 ms) | 1.21x [1.17x] | exact |
 
 The hybrid keeps stock TTFT (within 1–6%) and Triton decode TPOT, fixing the batch-8/16 long-prompt losses of Triton+graph (0.94x and 0.88x versus stock) and making it the fastest configuration in every row. Next: a longer sweep (prompt 512 with 64 new tokens; prompt 2048 at batches 1 and 4) via `run_hybrid_long_prompt.sbatch`.
+
+## 87. Hybrid holds at longer outputs and 2048-token prompts (2026-12-11)
+
+Job `26340300` (`tandon_advanced`, `gh117`, H200; `run_hybrid_long_prompt.sbatch`; 8m17s, no failures; files `results/hybrid_long_26340300/`). All rows have 64 output tokens and exact greedy tokens versus stock in every implementation. Speedups are end-to-end total time.
+
+| Prompt | Batch | stock total (TTFT) | stock+graph total | Triton+graph total (TTFT) | hybrid+graph total (TTFT) | hybrid vs stock [vs stock+graph] | hybrid TPOT vs stock TPOT |
+| ---: | ---: | --- | --- | --- | --- | --- | --- |
+| 512 | 1 | 2.160 s (58 ms) | 0.954 s | 0.818 s (74 ms) | 0.802 s (59 ms) | 2.69x [1.19x] | 11.78 vs 33.36 ms |
+| 512 | 4 | 2.174 s (118 ms) | 1.790 s | 1.507 s (230 ms) | 1.395 s (119 ms) | 1.56x [1.28x] | 20.26 vs 32.64 ms |
+| 512 | 8 | 2.519 s (215 ms) | 2.334 s | 2.375 s (469 ms) | 2.122 s (219 ms) | 1.19x [1.10x] | 30.20 vs 36.57 ms |
+| 512 | 16 | 3.077 s (415 ms) | 2.945 s | 2.928 s (912 ms) | 2.429 s (415 ms) | 1.27x [1.21x] | 31.96 vs 42.25 ms |
+| 2048 | 1 | 2.184 s (119 ms) | 1.126 s | 1.045 s (229 ms) | 0.936 s (121 ms) | 2.33x [1.20x] | 12.94 vs 32.56 ms |
+| 2048 | 4 | 2.489 s (420 ms) | 2.377 s | 2.461 s (919 ms) | 1.960 s (420 ms) | 1.27x [1.21x] | 24.38 vs 32.86 ms |
+
+Prompt 2048 used three repeats. The pattern from Section 86 holds: hybrid TTFT equals stock TTFT, decode TPOT equals Triton's, and the gap to plain Triton+graph widens with prompt length because grouped Triton prefill costs about 2.2x stock.
