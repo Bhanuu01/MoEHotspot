@@ -493,16 +493,23 @@ def small_m_tc_kernel(
     tl.store(Y + route * N + cols, result, mask=cols < N)
 
 
-def _small_m_config():
-    """Decode-kernel launch config (BLOCK_N, BLOCK_K, warps, stages).
+# Decode-kernel launch configs (BLOCK_N, BLOCK_K, warps, stages; stages 0 =
+# Triton default), from the Section 89 H200 sweep. Every swept config was
+# bitwise equal to the original (64, 64, 4 warps) launch on Mixtral shapes.
+# Override with MOE_SMALL_TC_CONFIG / MOE_GROUPED_SMALL_CONFIG="n,k,warps,stages";
+# "64,64,4,0" restores the original launch.
+SMALL_M_CONFIGS = {
+    "small-tc": (32, 128, 2, 0),
+    "grouped-small": (128, 128, 2, 4),
+}
 
-    Defaults reproduce the validated 16x64x64, 4-warp launch. Override with
-    MOE_SMALL_CONFIG="block_n,block_k,num_warps,num_stages" (Section 88 sweep).
-    """
-    text = os.environ.get("MOE_SMALL_CONFIG", "")
-    if not text:
-        return 64, 64, 4, None
-    block_n, block_k, warps, stages = (int(v) for v in text.split(","))
+
+def _small_m_config(kernel):
+    env = "MOE_SMALL_TC_CONFIG" if kernel == "small-tc" else "MOE_GROUPED_SMALL_CONFIG"
+    text = os.environ.get(env, "")
+    block_n, block_k, warps, stages = (
+        (int(v) for v in text.split(",")) if text else SMALL_M_CONFIGS[kernel]
+    )
     return block_n, block_k, warps, (stages or None)
 
 
@@ -516,7 +523,7 @@ def _launch_options(num_warps, num_stages):
 def small_m_tc(x, weights, token_ids, expert_ids,
                block_m=16, block_n=None, block_k=None, num_warps=None, num_stages=None):
     """Tensor Core small-M path using the same dot tile as grouped_mm."""
-    cfg_n, cfg_k, cfg_w, cfg_s = _small_m_config()
+    cfg_n, cfg_k, cfg_w, cfg_s = _small_m_config("small-tc")
     block_n = block_n or cfg_n
     block_k = block_k or cfg_k
     num_warps = num_warps or cfg_w
@@ -597,7 +604,7 @@ def expert_route_order(expert_ids, experts):
 def grouped_small(x, weights, token_ids, route_order,
                   block_m=16, block_n=None, block_k=None, num_warps=None, num_stages=None):
     """Expert-grouped small-M path; same output layout as small_m_tc."""
-    cfg_n, cfg_k, cfg_w, cfg_s = _small_m_config()
+    cfg_n, cfg_k, cfg_w, cfg_s = _small_m_config("grouped-small")
     block_n = block_n or cfg_n
     block_k = block_k or cfg_k
     num_warps = num_warps or cfg_w
@@ -615,7 +622,7 @@ def grouped_small(x, weights, token_ids, route_order,
     return y
 
 
-SMALL_TC_MAX_ROWS = 4
+SMALL_TC_MAX_ROWS = 2
 
 
 def fixed_grouped_moe(
@@ -707,7 +714,7 @@ def fixed_grouped_moe(
         execution = "grouped-small" if tokens <= adaptive_threshold else "grouped"
     elif execution == "adaptive-mix":
         # Per-row small-TC wins for 1-2 tokens; the expert-grouped kernel wins
-        # from about 8 tokens (Section 88 synthetic sweep on H200).
+        # from 4 tokens (Sections 88-89 on H200).
         if tokens <= SMALL_TC_MAX_ROWS:
             execution = "small-tc"
         elif tokens <= adaptive_threshold:
