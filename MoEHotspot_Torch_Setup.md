@@ -1780,3 +1780,28 @@ Job `26340300` (`tandon_advanced`, `gh117`, H200; `run_hybrid_long_prompt.sbatch
 | 2048 | 4 | 2.489 s (420 ms) | 2.377 s | 2.461 s (919 ms) | 1.960 s (420 ms) | 1.27x [1.21x] | 24.38 vs 32.86 ms |
 
 Prompt 2048 used three repeats. The pattern from Section 86 holds: hybrid TTFT equals stock TTFT, decode TPOT equals Triton's, and the gap to plain Triton+graph widens with prompt length because grouped Triton prefill costs about 2.2x stock.
+
+## 88. Expert-grouped small-M decode kernel (`grouped-small`, `adaptive-gs`) is exact and wins from batch 4 up (2026-12-11)
+
+New kernel `grouped_small_kernel` in `moe_fixed_triton_baseline.py`: routes are sorted by expert on the GPU without host syncs (`argsort` + fixed-size `scatter_add_` counts + `cumsum` offsets, `expert_route_order`), and a grid of (8 experts, N tiles) lets each program gather up to 16 of its expert's routed rows and run the same 16x64x64 `tl.dot` tile and K order as `small_m_tc_kernel`. Each expert weight tile is therefore read once per call instead of once per routed row; experts with no routes exit immediately. Execution modes: `grouped-small`, and `adaptive-gs` (grouped-small up to `--adaptive-threshold` token rows, grouped above). Wired into `fixed_grouped_moe`, the generation benchmark (including route-locked replay and the first-decode diagnostic), and the CUDA-graph benchmark, which now also accepts per-entry overrides such as `hybrid@adaptive-gs/16+graph`. Check script: `moe_grouped_small_check.py`; batch script: `run_grouped_small.sbatch`.
+
+Job `26340527` (`tandon_advanced`, `gh133`, H200; 23m54s, no failures; files `results/gsmall_26340527/`):
+
+1. Synthetic Mixtral shapes, CUDA-graph-timed gate+up plus down projections: outputs bitwise equal to `small-tc` for 1, 2, 4, 8, 12, 16 tokens. Time small-tc → grouped-small: 1 token 215 → 264 us (0.81x), 2: 361 → 392 (0.92x), 4: 467 → 466 (1.00x), 8: 745 → 620 (1.20x), 12: 1023 → 691 (1.48x), 16: 1431 → 692 us (2.07x).
+2. Full generation, `--execution adaptive-gs --adaptive-threshold 16`, prompt 128, 8 tokens: route-locked all-layer replay exact `256/256` (max abs 0) at batch 4 and at batch 16. Batch 4: greedy IDs, expert IDs, gates, and every router/attention/expert/layer output matched stock exactly. Batch 16: greedy IDs matched stock; 8 routed rows differed from stock, while stock differed from its own second capture on 15 rows.
+3. CUDA-graph timing, 64 output tokens, five repeats, hybrid prefill in both Triton rows (TPOT ms / end-to-end speedup vs stock):
+
+| Prompt | Batch | stock TPOT | stock+graph | hybrid adaptive-tc/12 | hybrid adaptive-gs/16 |
+| ---: | ---: | --- | --- | --- | --- |
+| 128 | 1 | 33.96 | 14.60 / 2.26x | **11.52 / 2.84x** | 12.75 / 2.58x |
+| 128 | 2 | 34.09 | 21.81 / 1.54x | **15.89 / 2.10x** | 16.28 / 2.05x |
+| 128 | 4 | 32.25 | 28.06 / 1.14x | 20.58 / 1.54x | **20.35 / 1.56x** |
+| 128 | 8 | 38.32 | 35.91 / 1.06x | 29.61 / 1.28x | **25.18 / 1.50x** |
+| 128 | 16 | 42.43 | 39.90 / 1.06x | 30.58 / 1.36x | **28.56 / 1.46x** |
+| 512 | 1 | 32.09 | 14.18 / 2.19x | **11.89 / 2.58x** | 13.14 / 2.36x |
+| 512 | 2 | 33.05 | 22.23 / 1.46x | **16.50 / 1.94x** | 16.87 / 1.90x |
+| 512 | 4 | 32.61 | 26.47 / 1.22x | 20.43 / 1.54x | **20.00 / 1.57x** |
+| 512 | 8 | 36.20 | 33.57 / 1.07x | 30.30 / 1.17x | **24.77 / 1.40x** |
+| 512 | 16 | 41.89 | 39.66 / 1.05x | 32.45 / 1.24x | **30.01 / 1.32x** |
+
+Prompt 512 tokens were exact versus stock in every row; prompt 128 batches 8 and 16 differ for every implementation including stock+graph (reference nondeterminism, Section 85). The kernel sweep and the model agree: per-row small-tc is better at 1–2 rows, grouped-small from 4 rows. This motivated `adaptive-mix` (small-tc up to `SMALL_TC_MAX_ROWS = 4`, grouped-small up to the threshold, grouped above), timed in Section 89.
