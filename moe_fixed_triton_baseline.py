@@ -507,6 +507,83 @@ def small_m_tc(x, weights, token_ids, expert_ids,
     return y
 
 
+@triton.jit
+def grouped_small_kernel(
+    X, W, Y, TokenIds, SortedRoutes, Counts, Offsets,
+    N: tl.constexpr, K: tl.constexpr,
+    BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
+):
+    """Tensor Core projection for all routes of one expert per program.
+
+    Routes are sorted by expert on the GPU. Program (expert, n-tile) gathers
+    up to BLOCK_M of that expert's routed rows and runs the same K loop and
+    dot tile as small_m_tc_kernel, so each expert weight tile is read once per
+    call instead of once per routed row. Experts with no routes exit at once.
+    Output rows are written back in the original route order.
+    """
+    expert = tl.program_id(0)
+    pid_n = tl.program_id(1)
+    count = tl.load(Counts + expert)
+    if count == 0:
+        return
+    start = tl.load(Offsets + expert)
+    cols = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
+    ks = tl.arange(0, BLOCK_K)
+    for m_start in range(0, count, BLOCK_M):
+        local = m_start + tl.arange(0, BLOCK_M)
+        valid = local < count
+        route = tl.load(SortedRoutes + start + local, mask=valid, other=0)
+        token = tl.load(TokenIds + route, mask=valid, other=0)
+        acc = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.float32)
+        for k_start in range(tl.cdiv(K, BLOCK_K)):
+            k = k_start * BLOCK_K + ks
+            a = tl.load(
+                X + token[:, None] * K + k[None, :],
+                mask=valid[:, None] & (k[None, :] < K),
+                other=0,
+            )
+            b = tl.load(
+                W + expert * N * K + k[:, None] + cols[None, :] * K,
+                mask=(k[:, None] < K) & (cols[None, :] < N),
+                other=0,
+            )
+            acc += tl.dot(a, b)
+        tl.store(
+            Y + route[:, None] * N + cols[None, :],
+            acc,
+            mask=valid[:, None] & (cols[None, :] < N),
+        )
+
+
+def expert_route_order(expert_ids, experts):
+    """Sync-free sort of routes by expert: (sorted route ids, counts, offsets)."""
+    sorted_routes = expert_ids.argsort(stable=True).to(torch.int32)
+    counts = torch.zeros(experts, device=expert_ids.device, dtype=torch.int32)
+    counts.scatter_add_(
+        0,
+        expert_ids.to(torch.long),
+        torch.ones_like(expert_ids, dtype=torch.int32),
+    )
+    offsets = (torch.cumsum(counts, 0) - counts).to(torch.int32)
+    return sorted_routes, counts, offsets
+
+
+def grouped_small(x, weights, token_ids, route_order,
+                  block_m=16, block_n=64, block_k=64, num_warps=4):
+    """Expert-grouped small-M path; same output layout as small_m_tc."""
+    sorted_routes, counts, offsets = route_order
+    routes = token_ids.numel()
+    experts, n, k = weights.shape
+    y = torch.empty((routes, n), device=x.device, dtype=x.dtype)
+    grid = (experts, triton.cdiv(n, block_n))
+    grouped_small_kernel[grid](
+        x, weights, y, token_ids, sorted_routes, counts, offsets,
+        n, k, block_m, block_n, block_k,
+        num_warps=num_warps,
+    )
+    return y
+
+
 def fixed_grouped_moe(
     x, router, w_gate, w_up, w_down, top_k=2,
     forced_experts=None, forced_gates=None, w_gate_up=None, packing="padded",
@@ -592,6 +669,8 @@ def fixed_grouped_moe(
         execution = "small-gemv" if tokens <= adaptive_threshold else "grouped"
     elif execution == "adaptive-tc":
         execution = "small-tc" if tokens <= adaptive_threshold else "grouped"
+    elif execution == "adaptive-gs":
+        execution = "grouped-small" if tokens <= adaptive_threshold else "grouped"
 
     if forced_experts is None:
         logits = x @ router.T
@@ -601,7 +680,7 @@ def fixed_grouped_moe(
         top_experts = forced_experts
         gates = forced_gates
 
-    if execution in ("small-gemv", "small-tc"):
+    if execution in ("small-gemv", "small-tc", "grouped-small"):
         stage = begin_stage("route_sort") if stage_timings is not None else None
         route_token_ids = torch.arange(tokens, device=x.device).repeat_interleave(top_k)
         route_expert_ids = top_experts.reshape(-1).to(torch.int32)
@@ -611,7 +690,15 @@ def fixed_grouped_moe(
         if stage_timings is not None:
             end_stage(stage)
 
-        projection = small_m_gemv if execution == "small-gemv" else small_m_tc
+        if execution == "grouped-small":
+            # Same dot tile and K order as small-tc (16x64x64); only the
+            # number of times each expert's weights are read changes.
+            route_order = expert_route_order(route_expert_ids, experts)
+
+            def projection(inputs, weights, row_ids, _expert_ids):
+                return grouped_small(inputs, weights, row_ids, route_order)
+        else:
+            projection = small_m_gemv if execution == "small-gemv" else small_m_tc
         stage = begin_stage("gate_up_gemm") if stage_timings is not None else None
         gate_up = projection(x, w_gate_up, route_token_ids, route_expert_ids)
         if stage_timings is not None:

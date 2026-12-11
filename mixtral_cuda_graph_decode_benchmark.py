@@ -21,6 +21,9 @@ capture decode):
 * ``stock-batched_mm`` Transformers' batched_mm experts implementation.
 * ``triton``           MoEHotspot Triton experts with the selected execution,
                        packing, tile, and threshold settings.
+Triton and hybrid entries may override the execution mode and adaptive
+threshold, e.g. ``hybrid@adaptive-gs/16+graph``.
+
 * ``hybrid``           stock experts (the checkpoint default) for expert calls
                        with more than ``--hybrid-max-rows`` token rows, which is
                        prefill, and Triton experts for smaller calls, which is
@@ -74,7 +77,7 @@ def parse_args():
     )
     parser.add_argument(
         "--execution",
-        choices=("grouped", "small-tc", "adaptive-tc"),
+        choices=EXECUTIONS,
         default="adaptive-tc",
     )
     parser.add_argument(
@@ -105,6 +108,9 @@ def parse_args():
     return parser.parse_args()
 
 
+EXECUTIONS = ("grouped", "small-tc", "grouped-small", "adaptive-tc", "adaptive-gs")
+
+
 def parse_implementations(text):
     parsed = []
     for item in text.split(","):
@@ -112,6 +118,14 @@ def parse_implementations(text):
         if not item:
             continue
         name, _, flag = item.partition("+")
+        name, _, execution = name.partition("@")
+        execution, _, threshold = execution.partition("/")
+        execution = execution or None
+        threshold = int(threshold) if threshold else None
+        if execution and name not in ("triton", "hybrid"):
+            raise ValueError(f"@execution only applies to triton/hybrid: {item!r}")
+        if execution and execution not in EXECUTIONS:
+            raise ValueError(f"Unknown execution in {item!r}")
         if flag not in ("", "graph"):
             raise ValueError(f"Unknown suffix in {item!r}; only +graph is supported")
         if name not in ("triton", "hybrid") and name not in STOCK_IMPLEMENTATIONS:
@@ -121,7 +135,7 @@ def parse_implementations(text):
                 "stock-eager synchronizes with the host (nonzero/where) and cannot "
                 "be captured; use stock-grouped_mm+graph as the graph-safe stock baseline"
             )
-        parsed.append((name, flag == "graph", item))
+        parsed.append((name, flag == "graph", item, (execution, threshold)))
     if not parsed:
         raise ValueError("No implementations given")
     return parsed
@@ -294,7 +308,9 @@ def compare_tokens(reference, candidate):
     )
 
 
-def benchmark_one(model, tokenizer, input_ids, args, name, use_graph):
+def benchmark_one(model, tokenizer, input_ids, args, name, use_graph, override=(None, None)):
+    execution = override[0] or args.execution
+    threshold = override[1] or args.adaptive_threshold
     batch = input_ids.shape[0]
     originals = None
     experts_impl = "triton"
@@ -305,8 +321,9 @@ def benchmark_one(model, tokenizer, input_ids, args, name, use_graph):
                 f"default is {args.default_experts!r}"
             )
         if use_graph:
-            grouped_decode = args.execution == "grouped" or (
-                args.execution == "adaptive-tc" and batch > args.adaptive_threshold
+            grouped_decode = execution == "grouped" or (
+                execution in ("adaptive-tc", "adaptive-gs")
+                and batch > threshold
             )
             if grouped_decode and args.packing in ("padded", "compact"):
                 raise ValueError(
@@ -317,14 +334,14 @@ def benchmark_one(model, tokenizer, input_ids, args, name, use_graph):
                 raise ValueError("bf16-ordered combine uses masked indexing; use fp32 for graphs")
         originals = patch_all_experts(
             model,
-            execution=args.execution,
+            execution=execution,
             combine_mode=args.combine_mode,
             packing=args.packing,
             block_m=args.block_m,
             block_n=args.block_n,
             block_k=args.block_k,
             num_warps=args.num_warps,
-            adaptive_threshold=args.adaptive_threshold,
+            adaptive_threshold=threshold,
             validate_routes=False,
         )
         if name == "hybrid":
@@ -403,7 +420,7 @@ def main():
         flush=True,
     )
     print(
-        f"Implementations: {[item for _, _, item in implementations]} "
+        f"Implementations: {[item for _, _, item, _ in implementations]} "
         f"(reference: {implementations[0][2]})",
         flush=True,
     )
@@ -442,10 +459,12 @@ def main():
             )
             reference_tokens = None
             reference_result = None
-            for name, use_graph, label in implementations:
+            for name, use_graph, label, override in implementations:
                 print(f"{label}:", flush=True)
                 try:
-                    result = benchmark_one(model, tokenizer, input_ids, args, name, use_graph)
+                    result = benchmark_one(
+                        model, tokenizer, input_ids, args, name, use_graph, override
+                    )
                 except Exception as error:  # report and continue with the next implementation
                     print(f"  FAILED: {type(error).__name__}: {error}", flush=True)
                     rows.append({"batch": batch, "implementation": label, "status": f"failed: {error}"})
@@ -490,11 +509,12 @@ def main():
                     "capture_ms": f"{result['capture_ms']:.1f}",
                     "peak_gib": f"{result['peak_gib']:.3f}",
                     "samples_total_s": result["samples_total_s"],
-                    "execution": args.execution if name in ("triton", "hybrid") else "",
+                    "execution": (override[0] or args.execution) if name in ("triton", "hybrid") else "",
                     "packing": args.packing if name in ("triton", "hybrid") else "",
                     "tile": f"{args.block_m}x{args.block_n}x{args.block_k}w{args.num_warps}"
                     if name in ("triton", "hybrid") else "",
-                    "adaptive_threshold": args.adaptive_threshold if name in ("triton", "hybrid") else "",
+                    "adaptive_threshold": (override[1] or args.adaptive_threshold)
+                    if name in ("triton", "hybrid") else "",
                     "torch": torch.__version__,
                     "transformers": transformers.__version__,
                     "triton": triton.__version__,
