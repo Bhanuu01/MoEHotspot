@@ -1876,3 +1876,33 @@ ESTIMATE, not a measurement (`roofline_estimate.py`). Decode at batch ≤16 is b
 | 2048 | 8 | 7.20 | 86.3 | 17.98 | stock 44.26 (41%); stock+graph 41.58 (43%); hybrid-tc 38.37 (47%); final 31.95 (56%) |
 
 The final configuration reaches roughly 45–74% of the bandwidth floor (51% at batch 1, about 70% at batches 4–16 for prompts up to 512). Graph-captured stock reaches 36–53% and stock 16–48%. Remaining headroom is largest at batch 1 (attention and non-expert kernels plus per-layer launch gaps inside the graph) and at prompt 2048 (KV-cache reads are counted but attention is stock).
+
+## 92. Per-layer comparison with vLLM's fused MoE kernel: vLLM is 0–9% faster, MoEHotspot is bit-exact (2026-12-12)
+
+Scripts: `moe_layer_capture_bench.py` (main venv: capture real decode expert calls, time stock and MoEHotspot), `moe_layer_vllm_bench.py` (separate `venv_vllm`: time vLLM on the same saved calls), `run_vllm_layer_bench.sbatch`. For each batch, a 128-token prompt is prefilled with stock and one decode step is run; for layers 0, 15, and 31 the experts-module inputs (hidden rows, top-2 expert IDs, gates) and stock output are captured. Each implementation is then timed on exactly those inputs inside a CUDA graph (median of five trials of 200 replays) and compared with the captured stock output. Implementations: stock Transformers experts (grouped_mm); MoEHotspot final decode path (`adaptive-mix`, threshold 16, tuned launches, FP32 combine); vLLM `fused_experts(hidden, w13, w2, topk_weights, topk_ids)` with Transformers' `gate_up_proj` as `w13` (gate rows first) and `down_proj` as `w2`, BF16, SiLU-and-mul, vLLM's default kernel configuration.
+
+vLLM environment: separate venv `/scratch/sa9876/moehotspot/venv_vllm` (vllm 0.35.0, torch 2.14.0+cu130, triton 3.8.0, transformers 5.25.1; main venv unchanged: torch 2.15.0+cu134, triton 3.9.0). Installing on the login node was killed (exit 137, `results/vllm_install/`), so the job installs it on the compute node. Job `26355237` (40m27s) measured stock and MoEHotspot but every vLLM call failed with `TypeError: fused_experts() got an unexpected keyword argument 'inplace'` (the benchmark passed an argument removed in vLLM 0.35); fixed and rerun as job `26358473` (`gh117`, 4m59s, exit 0). Files: `results/vllm_layer_26355237/`, `results/vllm_layer_26358473/`.
+
+Job `26358473`, microseconds per expert-layer call:
+
+| Batch | Layer | stock | MoEHotspot | vLLM | MoEHotspot vs stock | vLLM vs stock | vLLM time / MoEHotspot time | MoEHotspot vs stock output | vLLM vs stock output (max abs, rel L2) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| 1 | 0 | 348.3 | 193.2 | 180.3 | 1.80x | 1.93x | 0.93 | exact | 9.8e-4, 3.0e-3 |
+| 1 | 15 | 349.9 | 194.2 | 180.3 | 1.80x | 1.94x | 0.93 | exact | 1.6e-2, 3.3e-3 |
+| 1 | 31 | 344.3 | 194.4 | 182.2 | 1.77x | 1.89x | 0.94 | exact | 2.5e-1, 2.1e-3 |
+| 2 | 0 | 492.0 | 273.4 | 274.4 | 1.80x | 1.79x | 1.00 | exact | 9.8e-4, 3.0e-3 |
+| 2 | 15 | 614.7 | 336.0 | 335.7 | 1.83x | 1.83x | 1.00 | exact | 1.6e-2, 3.2e-3 |
+| 2 | 31 | 614.7 | 337.9 | 336.3 | 1.82x | 1.83x | 1.00 | exact | 1.3e-1, 2.9e-3 |
+| 4 | 0 | 603.7 | 366.6 | 333.7 | 1.65x | 1.81x | 0.91 | exact | 2.0e-3, 3.1e-3 |
+| 4 | 15 | 738.5 | 441.4 | 425.8 | 1.67x | 1.73x | 0.96 | exact | 1.6e-2, 3.2e-3 |
+| 4 | 31 | 736.6 | 443.7 | 424.6 | 1.66x | 1.74x | 0.96 | exact | 5.0e-1, 3.0e-3 |
+| 8 | 0 | 1034.1 | 590.9 | 568.5 | 1.75x | 1.82x | 0.96 | exact | 2.0e-3, 3.0e-3 |
+| 8 | 15 | 954.9 | 594.3 | 569.1 | 1.61x | 1.68x | 0.96 | exact | 1.6e-2, 3.3e-3 |
+| 8 | 31 | 856.1 | 518.2 | 498.3 | 1.65x | 1.72x | 0.96 | exact | 1.0e+0, 3.2e-3 |
+| 16 | 0 | 958.6 | 596.3 | 572.6 | 1.61x | 1.67x | 0.96 | exact | 2.0e-3, 3.1e-3 |
+| 16 | 15 | 989.5 | 597.7 | 569.6 | 1.66x | 1.74x | 0.95 | exact | 1.6e-2, 3.2e-3 |
+| 16 | 31 | 873.9 | 522.7 | 497.4 | 1.67x | 1.76x | 0.95 | exact | 1.0e+0, 3.0e-3 |
+
+Findings. (1) MoEHotspot's decode expert layer is 1.61–1.83x faster than stock grouped_mm under the same CUDA graph and bit-exact in all 15 captured calls (job `26355237` reproduced these within 3%). (2) vLLM's fused MoE kernel is faster still, by 0% at batch 2 and 4–9% elsewhere (median about 5%). (3) vLLM is not exact versus stock: relative L2 2–3e-3 in every call and max abs up to 1.0 on layer 31 (whose outputs are large), i.e. ordinary BF16 rounding differences from fusing SiLU-and-mul and the router-weighted reduction differently; MoEHotspot has zero difference. This was measured at the module boundary only; the effect of vLLM's differences on generated tokens was not measured here.
+
+Honest framing: MoEHotspot does not beat the state-of-the-art fused MoE kernel in speed. It reaches 91–100% of vLLM's per-layer speed while remaining bit-identical to Transformers, which vLLM is not. Caveats: vLLM ran in its own process with torch 2.14/triton 3.8 versus torch 2.15/triton 3.9 for the other two (same node, same inputs, same timing method); vLLM's default kernel configs were used (no vLLM-side tuning); three layers and one decode step per batch; end-to-end vLLM serving (its attention, scheduler, and graphs) was not compared.
