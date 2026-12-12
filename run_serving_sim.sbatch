@@ -14,6 +14,7 @@ cd /scratch/$USER/moehotspot
 nvidia-smi --query-gpu=name,memory.total --format=csv
 J=${SLURM_JOB_ID}
 source venv/bin/activate
+export TRITON_DEFAULT_FP_FUSION=1
 export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
 [ -f logs/fused_best.env ] && source logs/fused_best.env
 echo "Fused configs: ${MOE_FUSED_GATE_UP_CONFIG:-default} / ${MOE_FUSED_DOWN_CONFIG:-default}"
