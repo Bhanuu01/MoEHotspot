@@ -748,9 +748,12 @@ def fused_down_combine_kernel(
                       mask=valid[:, None] & (cols[None, :] < N))
 
 
+# (BLOCK_N, BLOCK_K, warps, stages; 0 = Triton default). Best bit-exact configs of the
+# H200 sweep in Section 94 (job 26360965). The untuned launch used before that is
+# MOE_FUSED_GATE_UP_CONFIG=64,128,2,4 with MOE_FUSED_DOWN_CONFIG=128,128,2,4.
 FUSED_CONFIGS = {
-    "gate_up": (64, 128, 2, 4),
-    "down": (128, 128, 2, 4),
+    "gate_up": (32, 256, 4, 4),
+    "down": (128, 128, 4, 0),
 }
 
 

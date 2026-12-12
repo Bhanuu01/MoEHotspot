@@ -16,7 +16,7 @@ nvidia-smi --query-gpu=name,memory.total --format=csv
 J=${SLURM_JOB_ID}
 source venv/bin/activate
 export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
-source logs/fused_best.env
+[ -f logs/fused_best.env ] && source logs/fused_best.env
 IMPLS=stock-default,stock-grouped_mm+graph,hybrid@adaptive-mix-fused/16+graph
 for R in 1 2 3 4 5; do
   echo "### Process repeat $R"

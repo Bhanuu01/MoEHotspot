@@ -16,7 +16,7 @@ nvidia-smi --query-gpu=name,memory.total --format=csv
 J=${SLURM_JOB_ID}
 source venv/bin/activate
 export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
-source logs/fused_best.env
+[ -f logs/fused_best.env ] && source logs/fused_best.env
 env | grep '^MOE_' | sort
 
 echo "### Gate 1: synthetic bitwise check"

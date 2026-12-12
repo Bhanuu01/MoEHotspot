@@ -16,7 +16,7 @@ import os
 
 import torch
 
-from moe_fixed_triton_baseline import fixed_grouped_moe
+from moe_fixed_triton_baseline import FUSED_CONFIGS, fixed_grouped_moe
 from moe_grouped_small_check import time_graph
 
 
@@ -73,7 +73,7 @@ def main():
         print(f"{stage}: best exact {best[0]} total {best[1]:.1f} us "
               f"({', '.join(f'{t:.1f}' for t in best[2])} for tokens {args.tokens})", flush=True)
         default = next(r for r in rows if r["stage"] == stage and r.get("status") == "ok"
-                       and r["config"] == ((64, 128, 2, 4) if stage == "gate_up" else (128, 128, 2, 4)))
+                       and r["config"] == FUSED_CONFIGS[stage])
         print(f"{stage}: default total {default['total_us']} us; exact configs "
               f"{sum(1 for r in rows if r['stage'] == stage and r.get('exact') is True)}/{len(grid)}",
               flush=True)
