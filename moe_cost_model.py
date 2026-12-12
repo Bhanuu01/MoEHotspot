@@ -8,11 +8,14 @@ bytes_p(n) is the expected expert-weight traffic, from the routing structure onl
 (Monte Carlo over random distinct top-2 routes, 4000 draws):
     stock (grouped_mm)          W * active_experts(n)
     small-tc (per route)        W * routes(n)               (each route streams its expert)
-    grouped-small / fused       W * sum_e ceil(count_e / BLOCK_M)   (BLOCK_M as in the code)
-    grouped (large-M kernel)    W * sum_e ceil(count_e / 32)
+    grouped-small / fused /     W * active_experts(n)       (each weight tile is fetched from
+    grouped                                                  HBM once; further row tiles of the
+                                                             same expert reuse it from L2)
 where W = 3 * hidden * intermediate * 2 bytes is one expert's BF16 weights.
 a_p is an effective inverse bandwidth, c0_p a fixed per-layer cost (launches, sort,
-combine) and c1_p a per-route cost. The three coefficients per path are fitted by
+combine) and c1_p a per-route cost (row tiles, activation, combine). For small-tc,
+bytes are exactly proportional to routes, so the per-route term is dropped
+(the two columns would be collinear). The three coefficients per path are fitted by
 non-negative least squares on --train token counts only; every other measured count
 is held out. Reported: per-path fit, held-out error, predicted vs measured switch
 points, and the per-layer time of three policies over the held-out counts: the
@@ -48,17 +51,17 @@ def expected_bytes(n, draws=4000, seed=0):
         active = int((counts > 0).sum())
         totals["stock"] += W * active
         totals["small-tc"] += W * routes
-        totals["grouped-small"] += W * sum(math.ceil(c / 16) for c in counts)
-        bm = fused_block_m(routes)
-        totals["grouped-small-fused"] += W * sum(math.ceil(c / bm) for c in counts)
-        totals["grouped"] += W * sum(math.ceil(c / 32) for c in counts)
+        totals["grouped-small"] += W * active
+        totals["grouped-small-fused"] += W * active
+        totals["grouped"] += W * active
     return {p: v / draws for p, v in totals.items()}
 
 
 def features(path, n, cache):
     if n not in cache:
         cache[n] = expected_bytes(n)
-    return np.array([cache[n][path] / 1e9, 1.0, TOP_K * n])  # GB, 1, routes
+    per_route = 0.0 if path == "small-tc" else TOP_K * n
+    return np.array([cache[n][path] / 1e9, 1.0, per_route])  # GB, 1, routes
 
 
 def main():
@@ -123,7 +126,8 @@ def main():
         print(f"  {name}: {total:.1f} us ({total / totals['oracle']:.3f}x oracle)")
 
     print("\nSwitch points (smallest token count where the second path becomes faster):")
-    grid = range(1, 129)
+    max_n = max(max(v) for v in measured.values())
+    grid = range(1, max_n + 1)
     for a_path, b_path in (("small-tc", "grouped-small-fused"), ("grouped-small-fused", "grouped"),
                            ("small-tc", "grouped-small"), ("grouped-small", "grouped")):
         if a_path not in coef or b_path not in coef:
@@ -133,21 +137,35 @@ def main():
         meas = next((n for n in common if measured[b_path][n] < measured[a_path][n]), None)
         print(f"  {a_path} -> {b_path}: model {pred}, measured {meas} (measured grid {common})")
 
+    # Hybrid switch: smallest row count where stock beats the best of our paths that
+    # supports that count (small-tc and fused are limited to 128 tokens).
+    def ours_at(n):
+        return [p for p in coef if p != "stock" and
+                not (p in ("small-tc", "grouped-small-fused") and n > 128)]
+    pred = next((n for n in grid if predicted("stock", n) < min(predicted(p, n) for p in ours_at(n))), None)
+    meas_grid = sorted(measured["stock"])
+    meas = next((n for n in meas_grid if measured["stock"][n] <
+                 min(measured[p][n] for p in ours_at(n) if n in measured[p])), None)
+    print(f"  best of ours -> stock (hybrid switch): model {pred}, measured {meas} "
+          f"(measured grid {meas_grid})")
+
     if args.plot:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
         fig, ax = plt.subplots(figsize=(7, 4.5))
         colors = dict(zip(PATHS, ("#888888", "#1b9e77", "#7570b3", "#d95f02", "#e7298a")))
-        dense = np.arange(1, 129)
+        dense = np.unique(np.round(np.logspace(0, math.log2(max_n), 200, base=2)).astype(int))
         for path in coef:
-            ax.plot(dense, [predicted(path, n) for n in dense], color=colors[path], lw=1.2,
+            xs = [n for n in dense if n in range(1, 129) or path not in ("small-tc", "grouped-small-fused")]
+            ax.plot(xs, [predicted(path, n) for n in xs], color=colors[path], lw=1.2,
                     label=f"{path} (model)")
             ns = sorted(measured[path])
             ax.scatter(ns, [measured[path][n] for n in ns], color=colors[path], s=18,
                        marker="o", edgecolors=["k" if n in train else "none" for n in ns])
         ax.set_xscale("log", base=2)
-        ax.set_xlabel("decode tokens in the MoE call (batch size)")
+        ax.set_yscale("log")
+        ax.set_xlabel("token rows in the MoE call (decode batch size)")
         ax.set_ylabel("MoE layer time (us, CUDA graph)")
         ax.set_title("Cost model (lines) vs measured (dots; outlined = training points), H200")
         ax.legend(fontsize=7, ncol=2)

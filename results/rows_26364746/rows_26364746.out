@@ -1,0 +1,32 @@
+GPU NVIDIA H200; experts impl grouped_mm
+tokens | stock us | small-tc us | grouped-small us | grouped-small-fused us | grouped us | our paths bitwise equal
+1 | 342.6 | 196.8 | 232.3 | 202.1 | 450.8 | True
+2 | 493.0 | 276.9 | 293.1 | 263.8 | 446.5 | True
+4 | 878.0 | 528.4 | 522.0 | 482.2 | 623.2 | True
+8 | 1002.5 | 771.6 | 604.4 | 560.6 | 691.9 | True
+16 | 953.9 | 1343.7 | 611.5 | 564.3 | 697.1 | True
+32 | 1049.2 | 2541.6 | 683.1 | 644.2 | 778.3 | True
+64 | 1060.1 | 5023.5 | 950.5 | 804.7 | 813.0 | True
+128 | 1038.5 | 9845.9 | 1631.1 | 854.2 | 911.8 | True
+256 | 1045.0 | nan | 3019.6 | nan | 1266.4 | True
+512 | 1505.5 | nan | 5648.9 | nan | 2035.6 | True
+1024 | 2081.4 | nan | 11104.7 | nan | 3571.9 | True
+2048 | 3268.7 | nan | 21947.9 | nan | 7016.1 | True
+all our paths bitwise equal at every token count: True
+Saved calls to /scratch/sa9876/moehotspot/rows_calls_26364746.pt
+Saved logs/rows_26364746.csv
+vllm 0.35.0, torch 2.14.0+cu130, GPU NVIDIA H200
+fused_experts signature: (hidden_states: torch.Tensor, w1: torch.Tensor, w2: torch.Tensor, topk_weights: torch.Tensor, topk_ids: torch.Tensor, activation: vllm.model_executor.layers.fused_moe.activation.MoEActivation = <MoEActivation.SILU: 'silu'>, apply_router_weight_on_input: bool = False, global_num_experts: int = -1, expert_map: torch.Tensor | None = None, quant_config: vllm.model_executor.layers.fused_moe.config.FusedMoEQuantConfig | None = None) -> torch.Tensor
+| batch | layer | stock us | ours us | fused us | vLLM us | vLLM/stock | vLLM time / fused time | vLLM exact | vLLM max abs | vLLM rel L2 |
+| 1 | 0 | 342.6 | 196.8 | 202.1 | 183.7 | 1.87x | 0.91 | False | 6.250e-02 | 3.411e-03 |
+| 2 | 0 | 493.0 | 263.8 | 263.8 | 277.5 | 1.78x | 1.05 | False | 6.250e-02 | 3.124e-03 |
+| 4 | 0 | 878.0 | 482.2 | 482.2 | 495.9 | 1.77x | 1.03 | False | 6.250e-02 | 3.136e-03 |
+| 8 | 0 | 1002.5 | 560.6 | 560.6 | 576.8 | 1.74x | 1.03 | False | 6.250e-02 | 3.282e-03 |
+| 16 | 0 | 953.9 | 564.3 | 564.3 | 583.6 | 1.63x | 1.03 | False | 6.250e-02 | 2.981e-03 |
+| 32 | 0 | 1049.2 | 644.2 | 644.2 | 686.7 | 1.53x | 1.07 | False | 6.250e-02 | 3.117e-03 |
+| 64 | 0 | 1060.1 | 804.7 | 804.7 | 666.3 | 1.59x | 0.83 | False | 1.250e-01 | 3.172e-03 |
+| 128 | 0 | 1038.5 | 854.2 | 854.2 | 693.7 | 1.50x | 0.81 | False | 6.250e-02 | 3.130e-03 |
+| 256 | 0 | 1045.0 | 1266.4 | nan | 787.3 | 1.33x | nan | False | 6.250e-02 | 3.137e-03 |
+| 512 | 0 | 1505.5 | 2035.6 | nan | 1156.9 | 1.30x | nan | False | 6.250e-02 | 3.160e-03 |
+| 1024 | 0 | 2081.4 | 3571.9 | nan | 1918.3 | 1.08x | nan | False | 1.250e-01 | 3.148e-03 |
+| 2048 | 0 | 3268.7 | 7016.1 | nan | 3282.6 | 1.00x | nan | False | 9.375e-02 | 3.153e-03 |

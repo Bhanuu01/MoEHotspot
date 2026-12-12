@@ -1,0 +1,11 @@
+implementation,batch_size,prompt_tokens_per_request,new_tokens_per_request,repeats,run_seconds,median_batch_latency_seconds,aggregate_output_tokens_per_second,peak_pytorch_gpu_memory_gib,generation_ids_match_stock,expert_ids_match_stock,gate_weights_exact_stock,gate_max_abs_stock,gate_rms_stock,gate_relative_l2_stock,timed_with_route_variation,packing,adaptive_threshold,block_m,block_n,block_k,num_warps
+transformers,1,128,8,1,0.211128,0.211128,37.891635,87.663809,True,True,True,0.0,0.0,0.0,False,padded-vectorized,16,32,128,64,4
+triton_all_layers_adaptive-mix-fused_bf16_silu_padded-vectorized_bm32_bn128_bk64_w4_mle16,1,128,8,1,0.254818,0.254818,31.394924,87.070256,True,True,True,0.000000000e+00,0.000000000e+00,0.000000000e+00,False,padded-vectorized,16,32,128,64,4
+transformers,2,128,8,1,0.317628,0.317628,50.373390,88.336881,True,True,True,0.0,0.0,0.0,False,padded-vectorized,16,32,128,64,4
+triton_all_layers_adaptive-mix-fused_bf16_silu_padded-vectorized_bm32_bn128_bk64_w4_mle16,2,128,8,1,0.254628,0.254628,62.836864,87.125943,True,True,True,0.000000000e+00,0.000000000e+00,0.000000000e+00,False,padded-vectorized,16,32,128,64,4
+transformers,4,128,8,1,0.518178,0.518178,61.754832,89.725720,True,True,True,0.0,0.0,0.0,False,padded-vectorized,16,32,128,64,4
+triton_all_layers_adaptive-mix-fused_bf16_silu_padded-vectorized_bm32_bn128_bk64_w4_mle16,4,128,8,1,0.245934,0.245934,130.116190,87.237378,True,True,True,0.000000000e+00,0.000000000e+00,0.000000000e+00,False,padded-vectorized,16,32,128,64,4
+transformers,8,128,8,1,0.938318,0.938318,68.207179,92.375895,True,True,True,0.0,0.0,0.0,False,padded-vectorized,16,32,128,64,4
+triton_all_layers_adaptive-mix-fused_bf16_silu_padded-vectorized_bm32_bn128_bk64_w4_mle16,8,128,8,1,0.298192,0.298192,214.627094,87.460370,True,False,False,6.968355179e-02,6.560550562e-04,1.212575035e-03,True,padded-vectorized,16,32,128,64,4
+transformers,16,128,8,1,1.783330,1.783330,71.775830,97.759895,True,True,True,0.0,0.0,0.0,False,padded-vectorized,16,32,128,64,4
+triton_all_layers_adaptive-mix-fused_bf16_silu_padded-vectorized_bm32_bn128_bk64_w4_mle16,16,128,8,1,0.409489,0.409489,312.584974,87.906354,True,False,False,1.282256842e-02,2.242949350e-04,4.147696630e-04,True,padded-vectorized,16,32,128,64,4

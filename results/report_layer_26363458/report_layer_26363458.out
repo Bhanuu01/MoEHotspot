@@ -1,0 +1,259 @@
+name, memory.total [MiB]
+NVIDIA H200, 143771 MiB
+MOE_FUSED_DOWN_CONFIG=128,128,4,0
+MOE_FUSED_GATE_UP_CONFIG=32,256,4,4
+### Gate 1: synthetic bitwise check
+/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+tokens  exact_vs_grouped_small  grouped-small us  adaptive-mix us  fused us  fused speedup vs adaptive-mix
+     1                    True             236.1            199.0     205.0    0.97x
+     2                    True             373.1            342.2     333.4    1.03x
+     4                    True             449.4            449.6     407.4    1.10x
+     8                    True             606.1            605.8     564.8    1.07x
+    12                    True             687.2            686.9     640.7    1.07x
+    16                    True             689.5            689.4     641.1    1.08x
+fused bitwise equal to grouped-small for all cases: True
+### Gate 2: route-locked replay, adaptive-mix-fused
+GPU: NVIDIA H200
+Model: /scratch/sa9876/models/Mixtral-8x7B-Instruct-v0.1
+Precision: BF16; decoding: greedy; patched scope: all 32 MoE layers; Triton execution: adaptive-mix-fused; combine mode: fp32; packing: padded-vectorized; GEMM tile=(32, 128, 64); warps=4; adaptive threshold=16 rows
+Workloads: batches=[1, 2, 4, 8, 16], prompt_tokens=128, new_tokens=8, timed_repeats=1
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:50,  5.74it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 15.84it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.49it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.87it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.37it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.32it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 23.24it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:10, 22.43it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.72it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:09, 22.86it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 22.79it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 23.58it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.51it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.16it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.22it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.24it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:06, 22.73it/s]Loading weights:  54%|█████▎    | 156/291 [00:07<00:05, 22.99it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.71it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.83it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.66it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 22.91it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 23.02it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.46it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 24.27it/s]Loading weights:  78%|███████▊  | 228/291 [00:10<00:02, 24.10it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 24.07it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.09it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.08it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.51it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 23.85it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.15it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.78it/s]
+
+=== batch=1; prompt length=128; new tokens/request=8 ===
+Benchmarking stock Transformers...
+Run 1: 0.211 s
+Stock repeatability: generated IDs same=True; 256 records; expert IDs same=True (changed token rows=0); gate tensors exact=True; gate max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00; first router-input difference: all 256 records match exactly; first expert-output difference: all 256 records match exactly; first attention-output difference: all 256 records match exactly; first transformer-layer-output difference: all 256 records match exactly
+/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+Route-locked all-layer replay (adaptive-mix-fused): 256 stock expert calls; exact BF16-boundary outputs=256/256; max abs=0.000000e+00; aggregate relative L2=0.000000e+00
+Small-M stage small-gemv gate+up projection: max abs=1.953125e-03, RMS=2.037205e-05, relative L2=1.361329e-04
+Small-M stage small-gemv SwiGLU: max abs=1.831055e-04, RMS=2.420589e-06, relative L2=1.500624e-04
+Small-M stage small-gemv down projection: max abs=4.882812e-04, RMS=1.590868e-05, relative L2=5.507181e-04
+Small-M stage small-gemv weighted combine (BF16 boundary): max abs=2.441406e-04, RMS=1.526563e-05, relative L2=5.337617e-04
+Small-M stage small-tc gate+up projection: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc SwiGLU: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc down projection: max abs=2.441406e-04, RMS=5.105505e-06, relative L2=1.767396e-04
+Small-M stage small-tc weighted combine (BF16 boundary): max abs=2.441406e-04, RMS=5.902083e-06, relative L2=2.063659e-04
+Replay stock layer-0 first-decode input, grouped: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, small-gemv: max abs=2.441406e-04, RMS=1.543288e-05, relative L2=5.396131e-04
+Replay stock layer-0 first-decode input, small-tc: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small-fused: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Stock median=0.2111s; aggregate throughput=37.89 tokens/s; peak=87.66 GiB
+Patched expert execution in all 32 layers (adaptive-mix-fused, bf16-silu).
+Greedy generated IDs match stock: True; router comparison: 256 records; expert IDs same=True (changed token rows=0); gate tensors exact=True; gate max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+first router-input difference: all 256 records match exactly
+first expert-output difference: all 256 records match exactly
+first attention-output difference: all 256 records match exactly
+first transformer-layer-output difference: all 256 records match exactly
+Candidate vs second stock capture: generated IDs same=True; 256 records; expert IDs same=True (changed token rows=0); gate tensors exact=True; gate max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00; first router-input difference: all 256 records match exactly; first expert-output difference: all 256 records match exactly; first attention-output difference: all 256 records match exactly; first transformer-layer-output difference: all 256 records match exactly
+Benchmarking all-layer Triton...
+Run 1: 0.255 s
+Triton median=0.2548s; aggregate throughput=31.39 tokens/s; peak=87.07 GiB
+
+=== batch=2; prompt length=128; new tokens/request=8 ===
+Benchmarking stock Transformers...
+Run 1: 0.318 s
+Stock repeatability: generated IDs same=True; 256 records; expert IDs same=True (changed token rows=0); gate tensors exact=True; gate max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00; first router-input difference: all 256 records match exactly; first expert-output difference: all 256 records match exactly; first attention-output difference: all 256 records match exactly; first transformer-layer-output difference: all 256 records match exactly
+Route-locked all-layer replay (adaptive-mix-fused): 256 stock expert calls; exact BF16-boundary outputs=256/256; max abs=0.000000e+00; aggregate relative L2=0.000000e+00
+Small-M stage small-gemv gate+up projection: max abs=1.953125e-03, RMS=2.270417e-05, relative L2=1.619607e-04
+Small-M stage small-gemv SwiGLU: max abs=4.882812e-04, RMS=3.420245e-06, relative L2=2.187325e-04
+Small-M stage small-gemv down projection: max abs=4.882812e-04, RMS=1.960214e-05, relative L2=7.117120e-04
+Small-M stage small-gemv weighted combine (BF16 boundary): max abs=4.882812e-04, RMS=1.820673e-05, relative L2=7.157117e-04
+Small-M stage small-tc gate+up projection: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc SwiGLU: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc down projection: max abs=2.441406e-04, RMS=5.430403e-06, relative L2=1.971664e-04
+Small-M stage small-tc weighted combine (BF16 boundary): max abs=2.441406e-04, RMS=4.872443e-06, relative L2=1.915371e-04
+Replay stock layer-0 first-decode input, grouped: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, small-gemv: max abs=4.882812e-04, RMS=1.821364e-05, relative L2=7.159872e-04
+Replay stock layer-0 first-decode input, small-tc: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small-fused: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Stock median=0.3176s; aggregate throughput=50.37 tokens/s; peak=88.34 GiB
+Patched expert execution in all 32 layers (adaptive-mix-fused, bf16-silu).
+Greedy generated IDs match stock: True; router comparison: 256 records; expert IDs same=True (changed token rows=0); gate tensors exact=True; gate max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+first router-input difference: all 256 records match exactly
+first expert-output difference: all 256 records match exactly
+first attention-output difference: all 256 records match exactly
+first transformer-layer-output difference: all 256 records match exactly
+Candidate vs second stock capture: generated IDs same=True; 256 records; expert IDs same=True (changed token rows=0); gate tensors exact=True; gate max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00; first router-input difference: all 256 records match exactly; first expert-output difference: all 256 records match exactly; first attention-output difference: all 256 records match exactly; first transformer-layer-output difference: all 256 records match exactly
+Benchmarking all-layer Triton...
+Run 1: 0.255 s
+Triton median=0.2546s; aggregate throughput=62.84 tokens/s; peak=87.13 GiB
+
+=== batch=4; prompt length=128; new tokens/request=8 ===
+Benchmarking stock Transformers...
+Run 1: 0.518 s
+Stock repeatability: generated IDs same=True; 256 records; expert IDs same=True (changed token rows=0); gate tensors exact=True; gate max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00; first router-input difference: all 256 records match exactly; first expert-output difference: all 256 records match exactly; first attention-output difference: all 256 records match exactly; first transformer-layer-output difference: all 256 records match exactly
+Route-locked all-layer replay (adaptive-mix-fused): 256 stock expert calls; exact BF16-boundary outputs=256/256; max abs=0.000000e+00; aggregate relative L2=0.000000e+00
+Small-M stage small-gemv gate+up projection: max abs=1.953125e-03, RMS=1.944043e-05, relative L2=1.674677e-04
+Small-M stage small-gemv SwiGLU: max abs=4.882812e-04, RMS=2.743427e-06, relative L2=2.326100e-04
+Small-M stage small-gemv down projection: max abs=9.765625e-04, RMS=1.609997e-05, relative L2=7.643134e-04
+Small-M stage small-gemv weighted combine (BF16 boundary): max abs=4.882812e-04, RMS=1.481734e-05, relative L2=7.388448e-04
+Small-M stage small-tc gate+up projection: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc SwiGLU: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc down projection: max abs=2.441406e-04, RMS=4.203559e-06, relative L2=1.995554e-04
+Small-M stage small-tc weighted combine (BF16 boundary): max abs=2.441406e-04, RMS=4.046308e-06, relative L2=2.017633e-04
+Replay stock layer-0 first-decode input, grouped: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, small-gemv: max abs=4.882812e-04, RMS=1.485920e-05, relative L2=7.409367e-04
+Replay stock layer-0 first-decode input, small-tc: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small-fused: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Stock median=0.5182s; aggregate throughput=61.75 tokens/s; peak=89.73 GiB
+Patched expert execution in all 32 layers (adaptive-mix-fused, bf16-silu).
+Greedy generated IDs match stock: True; router comparison: 256 records; expert IDs same=True (changed token rows=0); gate tensors exact=True; gate max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+first router-input difference: all 256 records match exactly
+first expert-output difference: all 256 records match exactly
+first attention-output difference: all 256 records match exactly
+first transformer-layer-output difference: all 256 records match exactly
+Candidate vs second stock capture: generated IDs same=True; 256 records; expert IDs same=True (changed token rows=0); gate tensors exact=True; gate max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00; first router-input difference: all 256 records match exactly; first expert-output difference: all 256 records match exactly; first attention-output difference: all 256 records match exactly; first transformer-layer-output difference: all 256 records match exactly
+Benchmarking all-layer Triton...
+Run 1: 0.246 s
+Triton median=0.2459s; aggregate throughput=130.12 tokens/s; peak=87.24 GiB
+
+=== batch=8; prompt length=128; new tokens/request=8 ===
+Benchmarking stock Transformers...
+Run 1: 0.938 s
+Stock repeatability: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=6); gate tensors exact=False; gate max abs=6.968355e-02, RMS=5.696258e-04, relative L2=1.052829e-03; first gate difference: layer 17, forward 2; first expert-ID difference: layer 24, forward 2, token row 7: [6, 5] vs [6, 3]; first router-input difference: layer 16, forward 2; max abs=3.906250e-03, RMS=4.139430e-05, relative L2=4.024378e-05; first expert-output difference: layer 16, forward 2; max abs=7.812500e-03, RMS=2.145296e-04, relative L2=5.893068e-04; first attention-output difference: layer 15, forward 1; max abs=1.525879e-05, RMS=1.192384e-07, relative L2=3.922535e-07; first transformer-layer-output difference: layer 16, forward 2; max abs=1.562500e-02, RMS=3.680388e-04, relative L2=1.976719e-04
+Route-locked all-layer replay (adaptive-mix-fused): 256 stock expert calls; exact BF16-boundary outputs=256/256; max abs=0.000000e+00; aggregate relative L2=0.000000e+00
+Small-M stage small-gemv gate+up projection: max abs=7.812500e-03, RMS=2.088086e-05, relative L2=1.800430e-04
+Small-M stage small-gemv SwiGLU: max abs=1.562500e-02, RMS=3.267710e-05, relative L2=2.702250e-03
+Small-M stage small-gemv down projection: max abs=9.765625e-04, RMS=4.494199e-05, relative L2=2.081523e-03
+Small-M stage small-gemv weighted combine (BF16 boundary): max abs=7.324219e-04, RMS=4.421586e-05, relative L2=2.159564e-03
+Small-M stage small-tc gate+up projection: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc SwiGLU: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc down projection: max abs=2.441406e-04, RMS=4.180226e-06, relative L2=1.936104e-04
+Small-M stage small-tc weighted combine (BF16 boundary): max abs=2.441406e-04, RMS=4.567495e-06, relative L2=2.230828e-04
+Replay stock layer-0 first-decode input, grouped: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, small-gemv: max abs=7.324219e-04, RMS=4.421486e-05, relative L2=2.159532e-03
+Replay stock layer-0 first-decode input, small-tc: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small-fused: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Stock median=0.9383s; aggregate throughput=68.21 tokens/s; peak=92.38 GiB
+Patched expert execution in all 32 layers (adaptive-mix-fused, bf16-silu).
+Greedy generated IDs match stock: True; router comparison: 256 records; expert IDs same=False (changed token rows=6); gate tensors exact=False; gate max abs=6.968355e-02, RMS=6.560551e-04, relative L2=1.212575e-03; first gate difference: layer 17, forward 3; first expert-ID difference: layer 24, forward 4, token row 5: [0, 4] vs [0, 2]
+first router-input difference: layer 16, forward 3; max abs=7.812500e-03, RMS=4.961398e-05, relative L2=4.763565e-05
+first expert-output difference: layer 16, forward 3; max abs=7.812500e-03, RMS=2.079760e-04, relative L2=5.194557e-04
+first attention-output difference: layer 15, forward 1; max abs=1.525879e-05, RMS=1.192384e-07, relative L2=3.922535e-07
+first transformer-layer-output difference: layer 16, forward 3; max abs=3.125000e-02, RMS=3.955102e-04, relative L2=2.123215e-04
+Candidate vs second stock capture: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=2); gate tensors exact=False; gate max abs=4.723155e-02, RMS=4.801135e-04, relative L2=8.873854e-04; first gate difference: layer 17, forward 2; first expert-ID difference: layer 24, forward 2, token row 7: [6, 3] vs [6, 5]; first router-input difference: layer 16, forward 2; max abs=3.906250e-03, RMS=4.139430e-05, relative L2=4.024379e-05; first expert-output difference: layer 16, forward 2; max abs=7.812500e-03, RMS=2.145296e-04, relative L2=5.893073e-04; first attention-output difference: layer 26, forward 1; max abs=9.765625e-04, RMS=5.395631e-06, relative L2=8.001338e-06; first transformer-layer-output difference: layer 16, forward 2; max abs=1.562500e-02, RMS=3.680388e-04, relative L2=1.976718e-04
+WARNING: expert IDs vary from the stock capture; route-locked expert replay is exact. Timing will be reported separately from strict route parity.
+Benchmarking all-layer Triton...
+Run 1: 0.298 s
+Triton median=0.2982s; aggregate throughput=214.63 tokens/s; peak=87.46 GiB
+
+=== batch=16; prompt length=128; new tokens/request=8 ===
+Benchmarking stock Transformers...
+Run 1: 1.783 s
+Stock repeatability: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=1); gate tensors exact=False; gate max abs=1.215938e-02, RMS=1.854507e-04, relative L2=3.429384e-04; first gate difference: layer 12, forward 2; first expert-ID difference: layer 21, forward 2, token row 15: [3, 7] vs [7, 3]; first router-input difference: layer 11, forward 2; max abs=7.812500e-03, RMS=6.510814e-05, relative L2=9.042684e-05; first expert-output difference: layer 11, forward 2; max abs=1.953125e-03, RMS=1.115683e-04, relative L2=5.701871e-04; first attention-output difference: layer 11, forward 2; max abs=1.953125e-03, RMS=2.553472e-05, relative L2=1.190880e-04; first transformer-layer-output difference: layer 11, forward 2; max abs=7.812500e-03, RMS=1.684385e-04, relative L2=1.860929e-04
+Route-locked all-layer replay (adaptive-mix-fused): 256 stock expert calls; exact BF16-boundary outputs=256/256; max abs=0.000000e+00; aggregate relative L2=0.000000e+00
+Small-M stage small-gemv gate+up projection: max abs=7.812500e-03, RMS=1.976174e-05, relative L2=1.693894e-04
+Small-M stage small-gemv SwiGLU: max abs=1.562500e-02, RMS=2.315932e-05, relative L2=1.896532e-03
+Small-M stage small-gemv down projection: max abs=9.765625e-04, RMS=3.324496e-05, relative L2=1.510826e-03
+Small-M stage small-gemv weighted combine (BF16 boundary): max abs=7.324219e-04, RMS=3.249935e-05, relative L2=1.549308e-03
+Small-M stage small-tc gate+up projection: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc SwiGLU: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc down projection: max abs=4.882812e-04, RMS=4.268096e-06, relative L2=1.939648e-04
+Small-M stage small-tc weighted combine (BF16 boundary): max abs=2.441406e-04, RMS=4.106285e-06, relative L2=1.957547e-04
+Replay stock layer-0 first-decode input, grouped: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, small-gemv: max abs=7.324219e-04, RMS=3.254782e-05, relative L2=1.551628e-03
+Replay stock layer-0 first-decode input, small-tc: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small-fused: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Stock median=1.7833s; aggregate throughput=71.78 tokens/s; peak=97.76 GiB
+Patched expert execution in all 32 layers (adaptive-mix-fused, bf16-silu).
+Greedy generated IDs match stock: True; router comparison: 256 records; expert IDs same=False (changed token rows=4); gate tensors exact=False; gate max abs=1.282257e-02, RMS=2.242949e-04, relative L2=4.147697e-04; first gate difference: layer 12, forward 2; first expert-ID difference: layer 26, forward 3, token row 12: [6, 1] vs [6, 4]
+first router-input difference: layer 11, forward 2; max abs=7.812500e-03, RMS=9.955435e-05, relative L2=1.382682e-04
+first expert-output difference: layer 11, forward 2; max abs=3.906250e-03, RMS=1.194316e-04, relative L2=6.103737e-04
+first attention-output difference: layer 11, forward 2; max abs=3.906250e-03, RMS=2.948524e-05, relative L2=1.375123e-04
+first transformer-layer-output difference: layer 11, forward 2; max abs=1.562500e-02, RMS=1.856955e-04, relative L2=2.051586e-04
+Candidate vs second stock capture: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=5); gate tensors exact=False; gate max abs=1.282257e-02, RMS=2.569523e-04, relative L2=4.751602e-04; first gate difference: layer 12, forward 2; first expert-ID difference: layer 21, forward 2, token row 15: [7, 3] vs [3, 7]; first router-input difference: layer 11, forward 2; max abs=7.812500e-03, RMS=1.189544e-04, relative L2=1.652123e-04; first expert-output difference: layer 11, forward 2; max abs=3.906250e-03, RMS=1.634361e-04, relative L2=8.352632e-04; first attention-output difference: layer 11, forward 2; max abs=3.906250e-03, RMS=3.900515e-05, relative L2=1.819110e-04; first transformer-layer-output difference: layer 11, forward 2; max abs=1.562500e-02, RMS=2.507077e-04, relative L2=2.769848e-04
+WARNING: expert IDs vary from the stock capture; route-locked expert replay is exact. Timing will be reported separately from strict route parity.
+Benchmarking all-layer Triton...
+Run 1: 0.409 s
+Triton median=0.4095s; aggregate throughput=312.58 tokens/s; peak=87.91 GiB
+
+Saved results to: /scratch/sa9876/moehotspot/logs/report_validate_26363458.csv
+Exactness gate: 5/5 batches passed
+### Quality: teacher-forced, adaptive-mix-fused
+### quality adaptive-mix-fused/16, batch 1
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:52,  5.52it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.24it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:14, 18.09it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 21.53it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.53it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.47it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.70it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.00it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.08it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.26it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.46it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 23.64it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 22.88it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.73it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 24.09it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.50it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.25it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 24.41it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 24.22it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.61it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.76it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 24.19it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.19it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.23it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 24.18it/s]Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 24.69it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.69it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.44it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.03it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 22.95it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.50it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.72it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 24.06it/s]
+Prompts: 16, length 512, teacher-forced decode tokens 64, batch 1; Triton execution adaptive-mix-fused (threshold 16), hybrid max rows 64
+/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+A stock: mean NLL 0.012802, perplexity 1.0129
+B stock repeat: mean NLL 0.012679, perplexity 1.0128; vs A: top-1 agreement 100.00%, mean KL 1.613e-05, max KL 1.724e-03, max |logit diff| 8.6250, NLL diff -1.230e-04
+C hybrid: mean NLL 0.012818, perplexity 1.0129; vs A: top-1 agreement 100.00%, mean KL 1.646e-05, max KL 1.523e-03, max |logit diff| 5.7500, NLL diff +1.568e-05
+### quality adaptive-mix-fused/16, batch 4
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:51,  5.63it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.02it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:14, 19.25it/s]Loading weights:  10%|█         | 30/291 [00:01<00:13, 20.00it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.65it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.68it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 21.56it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 22.79it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.45it/s]Loading weights:  29%|██▉       | 84/291 [00:04<00:09, 22.72it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 22.99it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 23.55it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.10it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.28it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.77it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.85it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.92it/s]Loading weights:  54%|█████▎    | 156/291 [00:07<00:05, 23.85it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 24.10it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.84it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.89it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.96it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.03it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.08it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 24.02it/s]Loading weights:  78%|███████▊  | 228/291 [00:10<00:02, 23.66it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 24.66it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 23.95it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.00it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.02it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.07it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.38it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.85it/s]
+Prompts: 16, length 512, teacher-forced decode tokens 64, batch 4; Triton execution adaptive-mix-fused (threshold 16), hybrid max rows 64
+/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+A stock: mean NLL 0.012709, perplexity 1.0128
+B stock repeat: mean NLL 0.012735, perplexity 1.0128; vs A: top-1 agreement 100.00%, mean KL 2.056e-05, max KL 4.983e-03, max |logit diff| 8.2500, NLL diff +2.636e-05
+C hybrid: mean NLL 0.012535, perplexity 1.0126; vs A: top-1 agreement 100.00%, mean KL 1.769e-05, max KL 1.737e-03, max |logit diff| 8.2500, NLL diff -1.733e-04
+### quality adaptive-mix-fused/16, batch 16
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:50,  5.73it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 15.78it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:14, 19.04it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 21.54it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.49it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 22.07it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.12it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 22.54it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.04it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.21it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.43it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 23.57it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.68it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.67it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.76it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.83it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.92it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 23.56it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.65it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 24.37it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.98it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.97it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.04it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 23.78it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 23.52it/s]Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 24.22it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.90it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 23.71it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.45it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 23.76it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.47it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.70it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.99it/s]
+Prompts: 16, length 512, teacher-forced decode tokens 64, batch 16; Triton execution adaptive-mix-fused (threshold 16), hybrid max rows 64
+/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+A stock: mean NLL 0.012682, perplexity 1.0128
+B stock repeat: mean NLL 0.012570, perplexity 1.0126; vs A: top-1 agreement 100.00%, mean KL 1.542e-05, max KL 1.570e-03, max |logit diff| 15.6250, NLL diff -1.118e-04
+C hybrid: mean NLL 0.012731, perplexity 1.0128; vs A: top-1 agreement 100.00%, mean KL 2.501e-05, max KL 1.877e-03, max |logit diff| 16.3750, NLL diff +4.937e-05
+### Per-layer comparison, 5 independent captures each
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:51,  5.55it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.33it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.45it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.80it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.03it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.93it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.94it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:10, 22.26it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.35it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:09, 22.65it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 22.15it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 23.48it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.66it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.69it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.52it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.96it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.02it/s]Loading weights:  54%|█████▎    | 156/291 [00:07<00:05, 23.95it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.90it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 24.00it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.75it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 24.12it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.13it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.08it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 24.06it/s]Loading weights:  78%|███████▊  | 228/291 [00:10<00:02, 23.72it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.85it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.26it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.52it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.07it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.11it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.38it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.91it/s]
+Experts implementation: grouped_mm
+/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+| batch | layer | stock us | ours us | fused us | ours/stock | fused/stock | ours exact | fused exact | fused==ours | max abs |
+| 1 | 0 | 349.8 | 196.8 | 196.9 | 1.78x | 1.78x | True | True | True | 0.000e+00 |
+| 1 | 15 | 348.4 | 195.8 | 195.7 | 1.78x | 1.78x | True | True | True | 0.000e+00 |
+| 1 | 31 | 345.9 | 197.6 | 197.9 | 1.75x | 1.75x | True | True | True | 0.000e+00 |
+| 2 | 0 | 489.8 | 275.7 | 275.8 | 1.78x | 1.78x | True | True | True | 0.000e+00 |
+| 2 | 15 | 613.8 | 343.8 | 344.0 | 1.79x | 1.78x | True | True | True | 0.000e+00 |
+| 2 | 31 | 615.1 | 341.8 | 341.9 | 1.80x | 1.80x | True | True | True | 0.000e+00 |
+| 4 | 0 | 604.7 | 371.1 | 334.0 | 1.63x | 1.81x | True | True | True | 0.000e+00 |
+| 4 | 15 | 738.1 | 452.7 | 409.1 | 1.63x | 1.80x | True | True | True | 0.000e+00 |
+| 4 | 31 | 739.0 | 451.8 | 407.2 | 1.64x | 1.81x | True | True | True | 0.000e+00 |
+| 8 | 0 | 1035.4 | 603.8 | 565.0 | 1.72x | 1.83x | True | True | True | 0.000e+00 |
+| 8 | 15 | 953.1 | 608.4 | 565.8 | 1.57x | 1.68x | True | True | True | 0.000e+00 |
+| 8 | 31 | 853.6 | 526.6 | 485.5 | 1.62x | 1.76x | True | True | True | 0.000e+00 |
+| 16 | 0 | 956.4 | 607.2 | 568.0 | 1.57x | 1.68x | True | True | True | 0.000e+00 |
+| 16 | 15 | 991.1 | 612.3 | 568.7 | 1.62x | 1.74x | True | True | True | 0.000e+00 |
+| 16 | 31 | 869.8 | 530.4 | 487.7 | 1.64x | 1.78x | True | True | True | 0.000e+00 |
+Saved /scratch/sa9876/moehotspot/report_capture_26363458.pt
+VERSIONS vllm 0.35.0 torch 2.14.0+cu130 triton 3.8.0
+vllm 0.35.0, torch 2.14.0+cu130, GPU NVIDIA H200
+fused_experts signature: (hidden_states: torch.Tensor, w1: torch.Tensor, w2: torch.Tensor, topk_weights: torch.Tensor, topk_ids: torch.Tensor, activation: vllm.model_executor.layers.fused_moe.activation.MoEActivation = <MoEActivation.SILU: 'silu'>, apply_router_weight_on_input: bool = False, global_num_experts: int = -1, expert_map: torch.Tensor | None = None, quant_config: vllm.model_executor.layers.fused_moe.config.FusedMoEQuantConfig | None = None) -> torch.Tensor
+| batch | layer | stock us | ours us | fused us | vLLM us | vLLM/stock | vLLM time / fused time | vLLM exact | vLLM max abs | vLLM rel L2 |
+| 1 | 0 | 349.8 | 196.8 | 196.9 | 183.0 | 1.91x | 0.93 | False | 9.766e-04 | 3.009e-03 |
+|   | 0 ranges over 5 captures: fused 196.8-197.1, vLLM 182.7-183.2, ours 196.7-196.9; fused/vLLM ranges overlap: False |
+| 1 | 15 | 348.4 | 195.8 | 195.7 | 183.3 | 1.90x | 0.94 | False | 1.562e-02 | 3.325e-03 |
+|   | 15 ranges over 5 captures: fused 195.5-196.1, vLLM 183.1-183.4, ours 195.7-195.9; fused/vLLM ranges overlap: False |
+| 1 | 31 | 345.9 | 197.6 | 197.9 | 185.0 | 1.87x | 0.93 | False | 2.500e-01 | 2.059e-03 |
+|   | 31 ranges over 5 captures: fused 197.5-198.1, vLLM 184.8-185.1, ours 197.2-198.0; fused/vLLM ranges overlap: False |
+| 2 | 0 | 489.8 | 275.7 | 275.8 | 276.1 | 1.77x | 1.00 | False | 9.766e-04 | 2.966e-03 |
+|   | 0 ranges over 5 captures: fused 275.4-275.9, vLLM 275.7-276.1, ours 275.5-275.9; fused/vLLM ranges overlap: True |
+| 2 | 15 | 613.8 | 343.8 | 344.0 | 344.9 | 1.78x | 1.00 | False | 1.562e-02 | 3.195e-03 |
+|   | 15 ranges over 5 captures: fused 343.9-344.1, vLLM 342.8-346.1, ours 343.8-343.9; fused/vLLM ranges overlap: True |
+| 2 | 31 | 615.1 | 341.8 | 341.9 | 345.1 | 1.78x | 1.01 | False | 1.250e-01 | 2.852e-03 |
+|   | 31 ranges over 5 captures: fused 341.9-342.0, vLLM 344.5-346.1, ours 341.7-342.0; fused/vLLM ranges overlap: False |
+| 4 | 0 | 604.7 | 371.1 | 334.0 | 342.3 | 1.77x | 1.02 | False | 1.953e-03 | 3.079e-03 |
+|   | 0 ranges over 5 captures: fused 333.9-334.1, vLLM 341.9-343.0, ours 370.9-371.5; fused/vLLM ranges overlap: False |
+| 4 | 15 | 738.1 | 452.7 | 409.1 | 433.9 | 1.70x | 1.06 | False | 1.562e-02 | 3.173e-03 |
+|   | 15 ranges over 5 captures: fused 409.0-409.2, vLLM 433.6-434.2, ours 452.6-452.8; fused/vLLM ranges overlap: False |
+| 4 | 31 | 739.0 | 451.8 | 407.2 | 433.5 | 1.70x | 1.06 | False | 5.000e-01 | 2.968e-03 |
+|   | 31 ranges over 5 captures: fused 407.1-407.3, vLLM 433.4-434.0, ours 451.5-451.8; fused/vLLM ranges overlap: False |
+| 8 | 0 | 1035.4 | 603.8 | 565.0 | 577.4 | 1.79x | 1.02 | False | 1.953e-03 | 3.037e-03 |
+|   | 0 ranges over 5 captures: fused 564.8-565.0, vLLM 577.2-577.6, ours 603.4-604.0; fused/vLLM ranges overlap: False |
+| 8 | 15 | 953.1 | 608.4 | 565.8 | 579.3 | 1.65x | 1.02 | False | 1.562e-02 | 3.258e-03 |
+|   | 15 ranges over 5 captures: fused 565.5-565.8, vLLM 579.0-579.4, ours 608.3-608.5; fused/vLLM ranges overlap: False |
+| 8 | 31 | 853.6 | 526.6 | 485.5 | 505.5 | 1.69x | 1.04 | False | 1.000e+00 | 3.193e-03 |
+|   | 31 ranges over 5 captures: fused 485.4-485.5, vLLM 505.4-505.6, ours 526.4-526.9; fused/vLLM ranges overlap: False |
+| 16 | 0 | 956.4 | 607.2 | 568.0 | 582.7 | 1.64x | 1.03 | False | 1.953e-03 | 3.125e-03 |
+|   | 0 ranges over 5 captures: fused 567.7-568.1, vLLM 581.8-584.8, ours 607.0-607.3; fused/vLLM ranges overlap: False |
+| 16 | 15 | 991.1 | 612.3 | 568.7 | 581.7 | 1.70x | 1.02 | False | 1.562e-02 | 3.215e-03 |
+|   | 15 ranges over 5 captures: fused 568.5-568.8, vLLM 581.2-582.3, ours 612.1-612.4; fused/vLLM ranges overlap: False |
+| 16 | 31 | 869.8 | 530.4 | 487.7 | 508.2 | 1.71x | 1.04 | False | 1.000e+00 | 3.031e-03 |
+|   | 31 ranges over 5 captures: fused 487.6-487.8, vLLM 507.1-508.4, ours 530.3-530.5; fused/vLLM ranges overlap: False |

@@ -1,0 +1,35 @@
+Expert weights W = 352.3 MB; training token counts [1, 4, 16, 64, 1024]; all other measured counts are held out.
+
+| path | a (us/GB) -> eff. GB/s | c0 us | c1 us/route | train MAPE | held-out MAPE | held-out max err |
+|---|---|---|---|---|---|---|
+| stock | 289.7 -> 3452 | 189.8 | 0.52 | 7.5% | 8.1% | 22.0% |
+| small-tc | 107.8 -> 9280 | 159.5 | 0.00 | 8.6% | 3.8% | 12.4% |
+| grouped-small | 60.3 -> 16578 | 234.5 | 5.22 | 13.7% | 7.7% | 22.1% |
+| grouped-small-fused | 153.3 -> 6524 | 113.8 | 1.97 | 7.9% | 12.4% | 22.9% |
+| grouped | 89.8 -> 11132 | 400.7 | 1.42 | 2.5% | 8.3% | 15.7% |
+
+| tokens | held out | measured fastest | model picks | measured us of pick | oracle us | regret |
+|---|---|---|---|---|---|---|
+| 1 | no | small-tc | grouped-small-fused | 202.1 | 196.8 | 2.7% |
+| 2 | yes | grouped-small-fused | grouped-small-fused | 263.8 | 263.8 | 0.0% |
+| 4 | no | grouped-small-fused | grouped-small | 522.0 | 482.1 | 8.3% |
+| 8 | yes | grouped-small-fused | grouped-small | 604.4 | 560.6 | 7.8% |
+| 16 | no | grouped-small-fused | grouped-small | 611.5 | 564.3 | 8.4% |
+| 32 | yes | grouped-small-fused | grouped-small-fused | 644.2 | 644.2 | 0.0% |
+| 64 | no | grouped-small-fused | grouped-small-fused | 804.6 | 804.6 | 0.0% |
+| 128 | yes | grouped-small-fused | grouped | 911.8 | 854.2 | 6.7% |
+
+Summed per-layer time over held-out counts [2, 8, 32, 128]:
+  model policy: 2424.1 us (1.044x oracle)
+  oracle: 2322.8 us (1.000x oracle)
+  best fixed (grouped-small-fused): 2322.8 us (1.000x oracle)
+  stock: 3583.2 us (1.543x oracle)
+
+Switch points (smallest token count where the second path becomes faster):
+  small-tc -> grouped-small-fused: model 1, measured 2 (measured grid [1, 2, 4, 8, 16, 32, 64, 128])
+  grouped-small-fused -> grouped: model 100, measured None (measured grid [1, 2, 4, 8, 16, 32, 64, 128])
+  small-tc -> grouped-small: model 3, measured 4 (measured grid [1, 2, 4, 8, 16, 32, 64, 128])
+  grouped-small -> grouped: model 33, measured 64 (measured grid [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048])
+  best of ours -> stock (hybrid switch): model 196, measured 256 (measured grid [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048])
+
+Saved results/plots/cost_model_rows_train1024_h200.png

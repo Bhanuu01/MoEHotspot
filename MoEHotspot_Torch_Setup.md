@@ -2010,3 +2010,34 @@ p99 end-to-end latency, ours vs stock+graph / stock: 3.53 vs 5.20 / 11.94 s (0.5
 Correctness. (a) In the serving runs, per-request tokens vs the stock-default run differ for 13/14/17/6 of 64 requests (stock+graph) and 17/14/19/11 (ours) at the four rates. A faster server forms different batches (for example 62 batches of ~1 vs 42 of ~1.5 at 0.5 req/s), so the same request runs at a different batch size and stock Transformers is not batch-invariant; this comparison therefore mixes batching with kernel effects. (b) Batch-1 spot check (job 26363376): the first 16 requests of the trace, each run alone through the same server code, for stock-default twice, stock+graph, and ours twice. stock-default vs stock-default: 12/16 identical. Every pair of runs, including ours vs stock+graph (10/16 and 13/16) and ours vs ours (12/16), agrees on 10-13 of 16. All differing requests have 128-token prompts and first diverge at generated token 21-108; all 512- and 2048-token requests are identical in every pair. So the token differences are explained by stock's own run-to-run variation in this setting; ours differs from stock no more than stock differs from itself. The kernel-level exactness evidence remains the route-locked replay (256/256, sections 93-94), which removes this variation by feeding identical expert inputs.
 
 Caveats. Static batching only (no continuous batching, no preemption); same-length batching (no padding masks); a single GPU; synthetic arrivals and prompts; 64 requests per rate, so p99 rests on very few requests; virtual clock (host overhead between batches is not counted). The root cause of stock's run-to-run token variation at batch 1 with 128-token prompts over up to 128 generated tokens was not isolated; earlier repeatability checks used 8-64 generated tokens and did not show it.
+
+## 97. Analytical cost model for the decode paths (H200)
+
+Script `moe_cost_model.py`; inputs are the synthetic per-path layer timings of job 26363430 (dense decode grid, 1-128 tokens; `results/paths_26363430/`) and job 26364746 (1-2048 rows; `results/rows_26364746/`). Outputs: `results/paths_26363430/cost_model_train64.txt`, `results/rows_26364746/cost_model_train{256,1024}.txt`, figures `results/plots/cost_model_h200.png` and `results/plots/cost_model_rows_train{256,1024}_h200.png`.
+
+Model. For path p and n token rows (top-2 of 8 experts), T_p(n) = a_p * bytes_p(n) + c0_p + c1_p * 2n. bytes_p(n) is the expected expert-weight traffic from routing alone (Monte Carlo, 4000 random top-2 draws): W * active_experts(n) for stock and the grouped paths (each expert's weights read once), W * 2n for small-tc (each route streams its expert; per-route term dropped as collinear). W = 352.3 MB, one expert's BF16 weights. Three non-negative coefficients per path are fitted by NNLS on the training counts only; every other measured count is held out.
+
+Fit on the dense decode grid (train 1, 4, 16, 64; held out 2, 3, 6, 8, 12, 24, 32, 48, 96, 128):
+
+| path | c0 (us) | c1 (us/route) | train MAPE | held-out MAPE | held-out max error |
+|---|---|---|---|---|---|
+| stock | 90.2 | 0.21 | 2.1% | 5.3% | 16.6% |
+| small-tc | 147.1 | 0.00 | 4.7% | 4.2% | 13.0% |
+| grouped-small | 101.9 | 2.90 | 0.8% | 12.4% | 25.4% |
+| fused (grouped-small-fused) | 64.0 | 1.92 | 2.7% | 9.6% | 23.9% |
+| grouped | 340.2 | 0.43 | 0.4% | 5.6% | 17.7% |
+
+Policy check on the 10 held-out counts (sum of measured per-layer time of the path each policy picks): model argmin 6312.3 us = 1.036x oracle (measured fastest path); best single fixed path (fused) 6197.5 us = 1.017x; stock 9699.1 us = 1.592x. The model picks the oracle path at 7 of 10 held-out counts; its largest miss is 48 tokens (picks fused, 793.9 us, vs grouped-small 689.4 us, +15.2%), where the fused kernel's measured time jumps because its row tile switches from 16 to 32 rows at 64 routes; the model has no tile-size term.
+
+Switch points, model vs measured (first count on the measured grid where the second path is faster):
+
+| switch | model | measured |
+|---|---|---|
+| small-tc -> fused | 1 | 2 |
+| small-tc -> grouped-small | 5 | 4 |
+| grouped-small -> grouped | 35 | 64 |
+| fused -> grouped | 64 | 64 (811.7 vs 812.6 us, a tie; fused is faster again at 96 and 128) |
+
+Hybrid switch to stock (rows sweep, 1-2048). Trained on 1, 4, 16, 64, 256 the model puts the point where stock beats the best of our paths at 161 rows; trained on 1, 4, 16, 64, 1024 at 196 rows. Measured: our best is faster at 128 rows (854.2 vs 1038.5 us) and stock is faster at 256 (1045.0 vs 1266.4 us), so the measured crossover lies in 129-256 and both predictions fall inside it. With 1024 in the training set the stock path's held-out MAPE is 8.1% (max 22.0%); with training up to 256 only it is 23.5% (max 67.4%), because stock is flat at ~1050 us up to 256 rows and the fit cannot see its compute-bound growth beyond. Consequence for the system: the hybrid row limit (Triton for calls with at most this many rows, stock above) should be 128, not the earlier 64; decode batches up to 128 stay on our kernels, every prefill call of 256+ rows goes to stock.
+
+Caveats. The fitted a_p imply "effective bandwidths" of 2.9-9.2 TB/s, some above the H200's HBM peak (4.8 TB/s), so a_p is an empirical coefficient, not a bandwidth: the fixed and per-route terms absorb part of the cost and the bytes term is an expectation over random routes, not the routes actually timed. Synthetic inputs with uniformly random routing; one GPU; one timing run per point (graph replay medians). The model reproduces the measured switch points within one grid step and its policy is within 3.6% of the oracle, but it does not beat the simple measured rule (best fixed fused path for 2-128 rows, 1.017x oracle); its value is explaining why the switches sit where they do (fixed launch cost vs weight traffic vs per-row work) and predicting the stock crossover between grid points.
