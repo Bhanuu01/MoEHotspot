@@ -63,6 +63,9 @@ def parse_args():
     parser.add_argument("--max-out", type=int, default=128)
     parser.add_argument("--max-batch", type=int, default=16)
     parser.add_argument("--buckets", default="1,2,4,8,16")
+    parser.add_argument("--long-prompt", type=int, default=2048,
+                        help="prompts at least this long are batched at most --long-max-batch")
+    parser.add_argument("--long-max-batch", type=int, default=8)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--packing", default="padded-vectorized")
     parser.add_argument("--output-csv", default="serving_sim.csv")
@@ -90,7 +93,7 @@ def make_trace(args, rate, seed):
 class Server:
     """Static-cache runners (one per bucket x prompt length), optional CUDA graphs."""
 
-    def __init__(self, model, tokenizer, use_graph, buckets, prompt_lens, max_out):
+    def __init__(self, model, tokenizer, use_graph, buckets, prompt_lens, max_out, cap):
         self.model, self.tokenizer, self.use_graph = model, tokenizer, use_graph
         self.buckets = buckets
         self.runners = {}
@@ -100,7 +103,7 @@ class Server:
         }
         start = time.perf_counter()
         for p in prompt_lens:
-            for b in buckets:
+            for b in (b for b in buckets if b <= cap(p)):
                 ids = torch.tensor(self.prompt_ids[p][:1] * b, dtype=torch.long, device="cuda:0")
                 runner = GreedyStaticRunner(model, ids, max_out, tokenizer.eos_token_id)
                 runner.run_steps = None
@@ -143,7 +146,7 @@ class Server:
         return cumulative, tokens, bucket
 
 
-def simulate(server, trace, max_batch):
+def simulate(server, trace, cap):
     pending = sorted(trace, key=lambda r: r["arrival"])
     queue, results = [], {}
     clock, index = 0.0, 0
@@ -156,7 +159,7 @@ def simulate(server, trace, max_batch):
             clock = pending[index]["arrival"]
             continue
         head = queue[0]
-        batch = [r for r in queue if r["prompt_len"] == head["prompt_len"]][:max_batch]
+        batch = [r for r in queue if r["prompt_len"] == head["prompt_len"]][:cap(head["prompt_len"])]
         for r in batch:
             queue.remove(r)
         cumulative, tokens, bucket = server.run_batch(batch)
@@ -190,6 +193,9 @@ def main():
     implementations = parse_implementations(args.implementations)
     rates = [float(v) for v in args.rates.split(",")]
     buckets = [int(v) for v in args.buckets.split(",")]
+    def cap(prompt_len):
+        return min(args.max_batch, args.long_max_batch) if prompt_len >= args.long_prompt else args.max_batch
+
     prompt_lens = sorted({int(item.split(":")[0]) for item in args.prompt_mix.split(",")})
     tokenizer = AutoTokenizer.from_pretrained(args.model, local_files_only=True)
     model = AutoModelForCausalLM.from_pretrained(
@@ -202,7 +208,8 @@ def main():
           f"{transformers.__version__}; default experts {default_experts}", flush=True)
     print(f"Trace: {args.requests} requests per rate, prompt mix {args.prompt_mix}, output "
           f"{args.min_out}-{args.max_out} tokens, static batching max {args.max_batch}, "
-          f"buckets {buckets}, seed {args.seed}", flush=True)
+          f"(prompts >= {args.long_prompt} at most {args.long_max_batch}), buckets {buckets}, "
+          f"seed {args.seed}", flush=True)
 
     rows = []
     reference_tokens = {}
@@ -221,12 +228,12 @@ def main():
             else:
                 set_stock_experts(model, STOCK_IMPLEMENTATIONS[name] or default_experts)
             try:
-                server = Server(model, tokenizer, use_graph, buckets, prompt_lens, args.max_out)
+                server = Server(model, tokenizer, use_graph, buckets, prompt_lens, args.max_out, cap)
                 print(f"\n{label}: setup (cache allocation, warm-up, graph capture) "
                       f"{server.setup_s:.1f} s, excluded from latencies", flush=True)
                 for rate in rates:
                     trace = make_trace(args, rate, args.seed + int(rate * 1000))
-                    results, makespan, batches = simulate(server, trace, args.max_batch)
+                    results, makespan, batches = simulate(server, trace, cap)
                     key = rate
                     mismatched = 0
                     if key not in reference_tokens:
