@@ -1906,3 +1906,47 @@ Job `26358473`, microseconds per expert-layer call:
 Findings. (1) MoEHotspot's decode expert layer is 1.61–1.83x faster than stock grouped_mm under the same CUDA graph and bit-exact in all 15 captured calls (job `26355237` reproduced these within 3%). (2) vLLM's fused MoE kernel is faster still, by 0% at batch 2 and 4–9% elsewhere (median about 5%). (3) vLLM is not exact versus stock: relative L2 2–3e-3 in every call and max abs up to 1.0 on layer 31 (whose outputs are large), i.e. ordinary BF16 rounding differences from fusing SiLU-and-mul and the router-weighted reduction differently; MoEHotspot has zero difference. This was measured at the module boundary only; the effect of vLLM's differences on generated tokens was not measured here.
 
 Honest framing: MoEHotspot does not beat the state-of-the-art fused MoE kernel in speed. It reaches 91–100% of vLLM's per-layer speed while remaining bit-identical to Transformers, which vLLM is not. Caveats: vLLM ran in its own process with torch 2.14/triton 3.8 versus torch 2.15/triton 3.9 for the other two (same node, same inputs, same timing method); vLLM's default kernel configs were used (no vLLM-side tuning); three layers and one decode step per batch; end-to-end vLLM serving (its attention, scheduler, and graphs) was not compared.
+
+## 93. Fused decode MoE kernel (adaptive-fused) and head-to-head with vLLM
+
+Job 26359069 (H200 gh116, account torch_pr_1048_tandon_advanced, 21m57s, COMPLETED 0:0). Logs and CSVs in `results/fused_26359069/`.
+
+What changed. New execution `grouped-small-fused` (and `adaptive-fused` = fused for <=16 rows, grouped above; `adaptive-mix-fused` = small-tc for <=2 rows, fused for 3-16, grouped above). The decode MoE layer runs in four launches instead of about twelve:
+
+1. `fused_route_sort_kernel`: one program computes a stable sort of the routes by expert plus per-expert counts and offsets (replaces argsort, scatter_add, cumsum).
+2. Zero-fill of the FP32 output.
+3. `fused_gate_up_swiglu_kernel`: expert-grouped gate and up projections with two accumulators over the same K loop; each is rounded to BF16 (as the stored gate_up tensor was), then the bf16-silu SwiGLU is applied in the epilogue. The 2*14336-wide gate_up intermediate is never written; tokens are read directly through route // top_k (no repeat_interleave).
+4. `fused_down_combine_kernel`: expert-grouped down projection, rounded to BF16, multiplied by the FP32 gate and atomically added into the FP32 output. With top-2 routing each output element receives exactly two additions onto 0, and (0 + a) + b == (0 + b) + a, so the result is identical to the index_add_ combine regardless of order.
+
+Old paths are unchanged and selectable. Launch configs are untuned first guesses (gate_up 64x128, 2 warps, 4 stages; down 128x128, 2 warps, 4 stages; env `MOE_FUSED_GATE_UP_CONFIG` / `MOE_FUSED_DOWN_CONFIG`).
+
+Gate 1 (synthetic Mixtral shapes, `moe_fused_check.py`): fused output bitwise equal to `grouped-small` for 1, 2, 4, 8, 12, 16 tokens. Full-layer CUDA-graph time, adaptive-mix -> fused: 199.3 -> 206.3 us (1 token), 342.7 -> 355.5 (2), 449.7 -> 440.7 (4), 604.4 -> 573.6 (8), 687.3 -> 654.1 (12), 688.8 -> 654.3 (16).
+
+Gate 2 (route-locked replay on real Mixtral, `--execution adaptive-fused --adaptive-threshold 16`, prompt 128, 8 new tokens): exact BF16-boundary outputs=256/256 at batch 1, 2, 4 and 16 (4/4).
+
+Per-layer timing on captured real decode calls (layers 0/15/31, batch 1-16, CUDA graph per call, us; vLLM 0.35.0 `fused_experts` in its own venv on the same inputs):
+
+| batch | stock | ours (adaptive-mix) | ours fused | vLLM | best ours vs vLLM |
+|---|---|---|---|---|---|
+| 1 | 344.0-349.7 | 196.2-197.2 | 203.1-204.5 | 183.1-185.0 | vLLM 6-7% faster |
+| 2 | 490.9-615.7 | 276.6-342.4 | 272.7-358.7 | 277.9-342.4 | tie (-0.2% to +1.9%) |
+| 4 | 602.7-737.9 | 372.1-450.3 | 358.2-443.7 | 341.9-436.0 | vLLM 2-5% faster |
+| 8 | 855.9-1033.9 | 526.9-605.7 | 496.0-574.7 | 506.2-578.5 | fused 1-2% faster (all 3 layers) |
+| 16 | 873.9-989.7 | 530.0-608.3 | 499.2-578.9 | 506.2-583.9 | fused 0.6-1.4% faster (all 3 layers) |
+
+Fused vs stock: 1.66-1.81x per layer. Exactness: fused max abs difference vs stock 0.0 on all 15 calls and fused == adaptive-mix on all 15; vLLM is never bit-exact (rel L2 2.1e-3 to 3.3e-3, max abs up to 1.0 on layer 31).
+
+End-to-end (CUDA-graph decode benchmark, 64 new tokens, 5 repeats, medians; speedups vs stock-default):
+
+| workload | stock-default TPOT | stock+graph | adaptive-mix (hybrid+graph) | adaptive-fused (hybrid+graph) |
+|---|---|---|---|---|
+| p128 b1 | 31.80 ms | 14.62 ms (2.18x) | 10.42 ms (3.05x) | 10.66 ms (2.98x) |
+| p128 b4 | 31.99 ms | 28.08 ms (1.14x) | 19.35 ms (1.65x) | 18.86 ms (1.70x) |
+| p128 b16 | 42.51 ms | 40.04 ms (1.06x) | 27.60 ms (1.54x) | 26.74 ms (1.59x) |
+| p512 b8 | 36.58 ms | 33.60 ms (1.09x) | 23.80 ms (1.54x) | 23.16 ms (1.58x) |
+
+Total-time speedups vs stock-default: p128 b1 2.92x (mix) / 2.86x (fused); b4 1.62x / 1.66x; b16 1.50x / 1.55x; p512 b8 1.47x / 1.50x. Fused vs adaptive-mix TPOT: -2.3% at b1, +2.6% at b4, +3.2% at b16, +2.8% at p512 b8. Tokens match stock exactly at p128 b1/b4 and p512 b8; at p128 b16 stock itself is not reproducible (stock+graph differs from stock-default in 190/1024 tokens), so token comparison is not meaningful there and the route-locked replay is the exactness evidence.
+
+Findings. (1) The fused kernel is bit-exact by construction and verified (gate 1 and 256/256 replay). (2) At decode batch 8-16 it is slightly faster than vLLM's fused MoE kernel per layer (0.6-2%) while vLLM is not exact. (3) At batch 1-4 vLLM is still 2-7% faster; at 1-2 rows the per-route small-tc kernel beats the fused grouped kernel, which motivates `adaptive-mix-fused`. (4) End to end, fused improves TPOT by 2.6-3.2% at batch 4-16 over adaptive-mix and loses 2.3% at batch 1.
+
+Caveats. Margins vs vLLM are 1-2% and within what a different toolchain could shift: vLLM uses torch 2.14 / triton 3.8, ours torch 2.15 / triton 3.9. Layer-level only for vLLM (vLLM is not a drop-in inside Transformers). One H200, one model. Fused launch configs are untuned (next: `moe_fused_tune.py`).

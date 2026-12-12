@@ -1,0 +1,8 @@
+tokens  exact_vs_grouped_small  grouped-small us  adaptive-mix us  fused us  fused speedup vs mix
+     1                    True             235.0            199.3     206.3    0.97x
+     2                    True             373.2            342.7     355.5    0.96x
+     4                    True             449.2            449.7     440.7    1.02x
+     8                    True             605.2            604.4     573.6    1.05x
+    12                    True             687.2            687.3     654.1    1.05x
+    16                    True             688.7            688.8     654.3    1.05x
+fused bitwise equal to grouped-small for all cases: True
