@@ -1,0 +1,33 @@
+name, memory.total [MiB], power.limit [W]
+NVIDIA H200, 143771 MiB, 700.00 W
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:49,  5.79it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:16, 16.48it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.93it/s]Loading weights:  10%|█         | 30/291 [00:01<00:11, 21.99it/s]Loading weights:  13%|█▎        | 39/291 [00:01<00:11, 22.86it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 23.19it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:09, 23.69it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.93it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:08, 24.14it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 25.27it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 24.72it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 24.37it/s]Loading weights:  38%|███▊      | 111/291 [00:04<00:07, 24.47it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 24.13it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 24.99it/s]Loading weights:  47%|████▋     | 138/291 [00:05<00:06, 24.12it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.15it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 24.14it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.91it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 24.06it/s]Loading weights:  63%|██████▎   | 183/291 [00:07<00:04, 24.14it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 24.10it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.20it/s]Loading weights:  72%|███████▏  | 210/291 [00:08<00:03, 24.47it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 25.24it/s]Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 23.42it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 24.31it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.16it/s]Loading weights:  88%|████████▊ | 255/291 [00:10<00:01, 24.38it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.19it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.60it/s]Loading weights:  97%|█████████▋| 282/291 [00:11<00:00, 25.83it/s]Loading weights: 100%|██████████| 291/291 [00:11<00:00, 24.61it/s]
+GPU NVIDIA H200; torch 2.15.0+cu134; transformers 5.22.2; default experts grouped_mm
+Trace: 64 requests per rate, prompt mix 128:0.5,512:0.35,2048:0.15, output 32-128 tokens, static batching max 16, (prompts >= 2048 at most 8), buckets [1, 2, 4, 8, 16], seed 0
+
+stock-default: setup (cache allocation, warm-up, graph capture) 18.5 s, excluded from latencies
+  spot check: first 8 requests run alone (batch 1) recorded
+  rate 0.5 req/s: batches 43 (mean size 1.49); TTFT p50/p95/p99 2538.58/7013.85/7936.28 ms; TPOT p50/p95/p99 32.55/33.37/33.40 ms; E2E p50/p95/p99 5.39/9.03/11.12 s; throughput 38.8 tok/s; requests with tokens != reference: 0/64
+  rate 1.0 req/s: batches 21 (mean size 3.05); TTFT p50/p95/p99 5466.78/10912.14/12222.69 ms; TPOT p50/p95/p99 34.44/42.63/42.81 ms; E2E p50/p95/p99 8.59/14.11/15.78 s; throughput 65.9 tok/s; requests with tokens != reference: 0/64
+  rate 2.0 req/s: batches 11 (mean size 5.82); TTFT p50/p95/p99 5675.06/12180.70/13317.21 ms; TPOT p50/p95/p99 41.61/43.39/43.49 ms; E2E p50/p95/p99 8.05/15.57/17.01 s; throughput 111.2 tok/s; requests with tokens != reference: 0/64
+  rate 4.0 req/s: batches 9 (mean size 7.11); TTFT p50/p95/p99 8529.45/18342.53/19490.47 ms; TPOT p50/p95/p99 42.93/44.59/44.79 ms; E2E p50/p95/p99 11.20/20.92/22.04 s; throughput 138.8 tok/s; requests with tokens != reference: 0/64
+
+stock-grouped_mm+graph: setup (cache allocation, warm-up, graph capture) 8.5 s, excluded from latencies
+  spot check: first 8 requests run alone (batch 1) recorded
+  rate 0.5 req/s: batches 62 (mean size 1.03); TTFT p50/p95/p99 165.06/2799.53/4055.93 ms; TPOT p50/p95/p99 15.77/20.54/21.44 ms; E2E p50/p95/p99 1.66/4.05/5.27 s; throughput 40.3 tok/s; requests with tokens != reference: 8/64
+  rate 1.0 req/s: batches 31 (mean size 2.06); TTFT p50/p95/p99 3132.85/7027.73/7672.00 ms; TPOT p50/p95/p99 23.73/34.00/34.30 ms; E2E p50/p95/p99 4.88/9.02/10.29 s; throughput 71.8 tok/s; requests with tokens != reference: 17/64
+  rate 2.0 req/s: batches 13 (mean size 4.92); TTFT p50/p95/p99 3143.66/10863.60/12254.66 ms; TPOT p50/p95/p99 33.72/38.70/39.13 ms; E2E p50/p95/p99 5.95/13.05/15.07 s; throughput 114.6 tok/s; requests with tokens != reference: 17/64
+  rate 4.0 req/s: batches 9 (mean size 7.11); TTFT p50/p95/p99 7286.59/15940.96/17433.25 ms; TPOT p50/p95/p99 40.06/41.48/41.65 ms; E2E p50/p95/p99 10.19/19.33/20.11 s; throughput 153.3 tok/s; requests with tokens != reference: 17/64
+
+hybrid@adaptive-all-fused/128+graph: setup (cache allocation, warm-up, graph capture) 9.4 s, excluded from latencies
+  spot check: first 8 requests run alone (batch 1) recorded
+  rate 0.5 req/s: batches 62 (mean size 1.03); TTFT p50/p95/p99 58.08/1515.56/2476.73 ms; TPOT p50/p95/p99 10.13/13.49/14.12 ms; E2E p50/p95/p99 1.01/2.60/3.27 s; throughput 41.0 tok/s; requests with tokens != reference: 9/64
+  rate 1.0 req/s: batches 48 (mean size 1.33); TTFT p50/p95/p99 1133.81/2687.63/3139.00 ms; TPOT p50/p95/p99 11.24/16.80/16.96 ms; E2E p50/p95/p99 2.18/3.91/4.19 s; throughput 77.2 tok/s; requests with tokens != reference: 19/64
+  rate 2.0 req/s: batches 22 (mean size 2.91); TTFT p50/p95/p99 1908.79/5461.32/6164.28 ms; TPOT p50/p95/p99 18.27/22.99/23.04 ms; E2E p50/p95/p99 3.17/6.95/7.87 s; throughput 130.5 tok/s; requests with tokens != reference: 19/64
+  rate 4.0 req/s: batches 10 (mean size 6.40); TTFT p50/p95/p99 5851.19/10438.84/11185.94 ms; TPOT p50/p95/p99 26.34/30.84/31.01 ms; E2E p50/p95/p99 8.22/12.47/13.02 s; throughput 190.6 tok/s; requests with tokens != reference: 14/64
+
+Spot check (requests run alone at batch 1): pairwise identical requests
+  stock-default vs stock-grouped_mm+graph: 8/8 identical
+  stock-default vs hybrid@adaptive-all-fused/128+graph: 7/8 identical; req 5 (prompt 128, out 94) first diff at token 73
+  stock-grouped_mm+graph vs hybrid@adaptive-all-fused/128+graph: 7/8 identical; req 5 (prompt 128, out 94) first diff at token 73
+
+Saved logs/refresh_serving_26412093.csv

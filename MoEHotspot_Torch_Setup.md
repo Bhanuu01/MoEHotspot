@@ -2618,7 +2618,7 @@ Same allocation, 26412093, script `43_ablation` (41 min). Setup:
 - 3 independent processes. Prompt 128 at batch 1, 4, 16, 64 and 128; prompt 512 at batch 8.
 - The stages are added one at a time, in the order the work was done.
 - The first six stages run without the §94 tuned launch configs ("untuned"). The last three run with them ("tuned").
-- At batch 64 and 128 the untuned middle stages (rows 3-6) were not run, to save time. With adaptive threshold 16, every decode call at these batches takes the Triton `grouped` path in all of rows 3-7. The small-batch kernels and fusion act only at 16 rows or fewer, and the launch tuning changes only the fused kernels. So at batch 64 and 128 the step from CUDA graph to the launch-tuning row (-17.0% and -8.4%) is the Triton grouped kernel alone.
+- At batch 64 and 128 the four untuned middle stages were first left out; they were added by script `45_ablation_big` in the same allocation (3 processes, same untuned setup; files `ablation_untuned_p128bigstages_r*`). In those rows the token column compares with the first Triton stage, which was the reference in that run, not with stock.
 - Command shape: `mixtral_cuda_graph_decode_benchmark.py --implementations <stages> --batch-sizes ... --prompt-length ... --new-tokens 64 --repeats 3`.
 - Table, figure and files: `results/refresh_26412093/ablation.md`, `results/plots/refresh_ablation_h200.png`, `ablation_*.csv`.
 
@@ -2672,11 +2672,11 @@ Recovered data:
 |---|---|---|---|---|---|---|
 | stock Transformers (eager) | 3 | 50.466 (50.217-50.496) | - | 3.599 (3.586-3.599) | 1.00x | 3/3 |
 | + CUDA-graph decode | 3 | 47.537 (47.527-47.569) | -5.8% | 3.415 (3.413-3.416) | 1.06x | 0/3 |
-| + Triton grouped experts (prefill too) | 0 | missing | | | | |
-| + stock prefill (hybrid) | 0 | missing | | | | |
-| + small-batch kernels | 0 | missing | | | | |
-| + fused SwiGLU/combine (untuned) | 0 | missing | | | | |
-| + launch tuning (section 99 configuration) | 3 | 39.444 (39.437-39.464) | -17.0% | 2.907 (2.906-2.908) | 1.28x | n/a (separate process) |
+| + Triton grouped experts (prefill too) | 3 | 39.465 (39.461-39.469) | -17.0% | 3.430 (3.428-3.432) | 1.28x | 3/3 |
+| + stock prefill (hybrid) | 3 | 39.434 (39.407-39.452) | -0.1% | 2.907 (2.907-2.908) | 1.28x | 0/3 |
+| + small-batch kernels | 3 | 39.441 (39.418-39.457) | +0.0% | 2.908 (2.906-2.909) | 1.28x | 0/3 |
+| + fused SwiGLU/combine (untuned) | 3 | 39.447 (39.419-39.452) | +0.0% | 2.908 (2.904-2.909) | 1.28x | 0/3 |
+| + launch tuning (section 99 configuration) | 3 | 39.444 (39.437-39.464) | -0.0% | 2.907 (2.906-2.908) | 1.28x | n/a (separate process) |
 | + fused kernel for 33-128 rows (A, s104) | 3 | 35.566 (35.552-35.580) | -9.8% | 2.670 (2.668-2.672) | 1.42x | n/a (separate process) |
 | + fused 1-2 row path (B, s105) = final | 3 | 35.569 (35.543-35.579) | +0.0% | 2.667 (2.666-2.668) | 1.42x | n/a (separate process) |
 
@@ -2685,11 +2685,11 @@ Recovered data:
 |---|---|---|---|---|---|---|
 | stock Transformers (eager) | 3 | 60.116 (59.854-60.252) | - | 4.642 (4.623-4.644) | 1.00x | 3/3 |
 | + CUDA-graph decode | 3 | 57.132 (57.112-57.196) | -5.0% | 4.458 (4.455-4.459) | 1.05x | 0/3 |
-| + Triton grouped experts (prefill too) | 0 | missing | | | | |
-| + stock prefill (hybrid) | 0 | missing | | | | |
-| + small-batch kernels | 0 | missing | | | | |
-| + fused SwiGLU/combine (untuned) | 0 | missing | | | | |
-| + launch tuning (section 99 configuration) | 3 | 52.343 (52.329-52.391) | -8.4% | 4.161 (4.159-4.164) | 1.15x | n/a (separate process) |
+| + Triton grouped experts (prefill too) | 3 | 52.342 (52.340-52.404) | -8.4% | 5.180 (5.179-5.181) | 1.15x | 3/3 |
+| + stock prefill (hybrid) | 3 | 52.411 (52.349-52.478) | +0.1% | 4.162 (4.158-4.167) | 1.15x | 0/3 |
+| + small-batch kernels | 3 | 52.394 (52.362-52.425) | -0.0% | 4.162 (4.160-4.163) | 1.15x | 0/3 |
+| + fused SwiGLU/combine (untuned) | 3 | 52.393 (52.368-52.398) | -0.0% | 4.163 (4.161-4.164) | 1.15x | 0/3 |
+| + launch tuning (section 99 configuration) | 3 | 52.343 (52.329-52.391) | -0.1% | 4.161 (4.159-4.164) | 1.15x | n/a (separate process) |
 | + fused kernel for 33-128 rows (A, s104) | 3 | 48.500 (48.493-48.548) | -7.3% | 3.913 (3.912-3.913) | 1.24x | n/a (separate process) |
 | + fused 1-2 row path (B, s105) = final | 3 | 48.520 (48.495-48.521) | +0.0% | 3.914 (3.913-3.915) | 1.24x | n/a (separate process) |
 
@@ -2715,6 +2715,7 @@ Findings (TPOT step changes, medians):
 - A (fused kernel for 33-128 rows): -9.8% at batch 64 and -7.3% at batch 128. No change at batch 1-16, as designed.
 - B (fused 1-2 row path): -6.6% at batch 1. No change elsewhere, as designed.
 - Final vs stock: 3.42x, 1.81x, 1.62x, 1.42x, 1.24x at batch 1, 4, 16, 64, 128; 1.62x at prompt 512 batch 8. These agree with §107 to within 0.04x.
+- Batch 64/128 fill-in: the Triton grouped kernel gives the whole step (-17.0% and -8.4%). Stock prefill, the small-batch kernels, fusion and tuning each change TPOT by at most 0.1%, as predicted from the dispatch (above 16 rows all of them run `grouped`). Stock prefill cuts total time (3.430 → 2.907 s and 5.180 → 4.162 s) because Triton prefill of 8-16k rows was slower than stock.
 - Every step of our own kernels helps where it is designed to act and leaves the other batch sizes unchanged.
 - Tokens: every stage matches stock 3/3 at batch 1, 4 and prompt 512 batch 8. At batch 16 and above, stock with CUDA graphs already differs from stock (0/3), as in §107.
 
@@ -2750,3 +2751,46 @@ Findings:
   - Energy follows time: vLLM uses 1.01-1.08x our energy where we are faster and 0.88-0.98x where it is faster.
 - Gain over our own §99 kernels: 1.05-1.14x at batch 1-16 (B and tuning) and 1.17-1.33x at batch 32-128 (A).
 - This agrees with §104-§105: ours is faster at batch 1-32 and 96, and vLLM is faster at 48-64 and 128.
+
+## 111. Final numbers, part 5: serving simulation (H200)
+
+Same allocation, 26412093, script `46_serving` (13 min).
+
+Setup:
+- Script: `mixtral_serving_sim.py --hybrid-max-rows 64 --implementations stock-default,stock-grouped_mm+graph,hybrid@adaptive-all-fused/128+graph --rates 0.5,1,2,4 --requests 64`.
+- Same trace as §100:
+  - 64 Poisson arrivals per rate;
+  - prompt mix 128/512/2048 tokens at 50/35/15%;
+  - 32-128 output tokens.
+- Static batching: up to 16 requests per batch (8 for 2048-token prompts), padded to buckets 1/2/4/8/16. Seed 0.
+- Setup time (cache allocation, warm-up, graph capture) is excluded from latencies.
+- `--hybrid-max-rows 64` is the serving setting from §100. Batches never exceed 16 requests, so decode calls stay below both 64 and 128 rows, and the dispatch is the same as the 128 limit.
+- One process.
+- Files: `results/refresh_26412093/refresh_serving_26412093.csv`, `46_serving_26412093.out`, `serving.md`.
+
+| rate req/s | impl | batches (mean size) | throughput tok/s | vs stock | TTFT p50 / p95 ms | TPOT p50 / p95 ms | E2E p50 / p95 s |
+|---|---|---|---|---|---|---|---|
+| 0.5 | stock | 43 (1.49) | 38.8 | 1.00x | 2539 / 7014 | 32.55 / 33.37 | 5.39 / 9.03 |
+| 0.5 | stock+graph | 62 (1.03) | 40.3 | 1.04x | 165 / 2800 | 15.77 / 20.54 | 1.66 / 4.05 |
+| 0.5 | ours | 62 (1.03) | 41.0 | 1.06x | 58 / 1516 | 10.13 / 13.49 | 1.01 / 2.60 |
+| 1.0 | stock | 21 (3.05) | 65.9 | 1.00x | 5467 / 10912 | 34.44 / 42.63 | 8.59 / 14.11 |
+| 1.0 | stock+graph | 31 (2.06) | 71.8 | 1.09x | 3133 / 7028 | 23.73 / 34.00 | 4.88 / 9.02 |
+| 1.0 | ours | 48 (1.33) | 77.2 | 1.17x | 1134 / 2688 | 11.24 / 16.80 | 2.18 / 3.91 |
+| 2.0 | stock | 11 (5.82) | 111.2 | 1.00x | 5675 / 12181 | 41.61 / 43.39 | 8.05 / 15.57 |
+| 2.0 | stock+graph | 13 (4.92) | 114.6 | 1.03x | 3144 / 10864 | 33.72 / 38.70 | 5.95 / 13.05 |
+| 2.0 | ours | 22 (2.91) | 130.5 | 1.17x | 1909 / 5461 | 18.27 / 22.99 | 3.17 / 6.95 |
+| 4.0 | stock | 9 (7.11) | 138.8 | 1.00x | 8529 / 18343 | 42.93 / 44.59 | 11.20 / 20.92 |
+| 4.0 | stock+graph | 9 (7.11) | 153.3 | 1.10x | 7287 / 15941 | 40.06 / 41.48 | 10.19 / 19.33 |
+| 4.0 | ours | 10 (6.40) | 190.6 | 1.37x | 5851 / 10439 | 26.34 / 30.84 | 8.22 / 12.47 |
+
+Findings:
+- Ours serves the same trace fastest at every rate.
+  - Throughput is 1.06x / 1.17x / 1.17x / 1.37x of stock at 0.5 / 1 / 2 / 4 req/s; stock with CUDA graphs reaches 1.04-1.10x.
+  - Median end-to-end latency per request is 1.01 / 2.18 / 3.17 / 8.22 s for ours, against 5.39 / 8.59 / 8.05 / 11.20 s for stock. p95 is 2.60-12.47 s against 9.03-20.92 s.
+- Faster service also changes the batches the server forms. At 1 req/s ours runs 48 batches of mean size 1.33, against 21 of 3.05 for stock, because requests wait less. Per-request TPOT therefore mixes kernel speed with batch size.
+- Tokens: per-request tokens differ from the stock run for 9/19/19/14 of 64 requests (ours) and 8/17/17/17 (stock+graph). Different batch compositions change the numerics of stock attention as well (§100).
+- Batch-1 spot check (the first 8 requests run alone through the same server code):
+  - stock vs stock+graph: 8/8 identical;
+  - ours vs either: 7/8 identical. Request 5 (prompt 128, 94 tokens) first differs at token 73.
+  - In §100's spot check, the same request 5 differed at token 73 between stock and stock+graph, and stock against itself differed on 4 of 16 requests (all 128-token prompts).
+  - So this is stock's own run-to-run variation on 128-token prompts, not a kernel difference. Kernel exactness rests on the route-locked replay (§107: 256/256 at 7 batch sizes).

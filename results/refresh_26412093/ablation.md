@@ -1,4 +1,4 @@
-18 files
+21 files
 
 ### prompt 128, batch 1
 | stage | n | TPOT ms median (min-max) | step change | total s median (min-max) | TPOT speedup vs stock | tokens match stock |
@@ -44,11 +44,11 @@
 |---|---|---|---|---|---|---|
 | stock Transformers (eager) | 3 | 50.466 (50.217-50.496) | - | 3.599 (3.586-3.599) | 1.00x | 3/3 |
 | + CUDA-graph decode | 3 | 47.537 (47.527-47.569) | -5.8% | 3.415 (3.413-3.416) | 1.06x | 0/3 |
-| + Triton grouped experts (prefill too) | 0 | missing | | | | |
-| + stock prefill (hybrid) | 0 | missing | | | | |
-| + small-batch kernels | 0 | missing | | | | |
-| + fused SwiGLU/combine (untuned) | 0 | missing | | | | |
-| + launch tuning (section 99 configuration) | 3 | 39.444 (39.437-39.464) | -17.0% | 2.907 (2.906-2.908) | 1.28x | n/a (separate process) |
+| + Triton grouped experts (prefill too) | 3 | 39.465 (39.461-39.469) | -17.0% | 3.430 (3.428-3.432) | 1.28x | 3/3 |
+| + stock prefill (hybrid) | 3 | 39.434 (39.407-39.452) | -0.1% | 2.907 (2.907-2.908) | 1.28x | 0/3 |
+| + small-batch kernels | 3 | 39.441 (39.418-39.457) | +0.0% | 2.908 (2.906-2.909) | 1.28x | 0/3 |
+| + fused SwiGLU/combine (untuned) | 3 | 39.447 (39.419-39.452) | +0.0% | 2.908 (2.904-2.909) | 1.28x | 0/3 |
+| + launch tuning (section 99 configuration) | 3 | 39.444 (39.437-39.464) | -0.0% | 2.907 (2.906-2.908) | 1.28x | n/a (separate process) |
 | + fused kernel for 33-128 rows (A, s104) | 3 | 35.566 (35.552-35.580) | -9.8% | 2.670 (2.668-2.672) | 1.42x | n/a (separate process) |
 | + fused 1-2 row path (B, s105) = final | 3 | 35.569 (35.543-35.579) | +0.0% | 2.667 (2.666-2.668) | 1.42x | n/a (separate process) |
 
@@ -57,11 +57,11 @@
 |---|---|---|---|---|---|---|
 | stock Transformers (eager) | 3 | 60.116 (59.854-60.252) | - | 4.642 (4.623-4.644) | 1.00x | 3/3 |
 | + CUDA-graph decode | 3 | 57.132 (57.112-57.196) | -5.0% | 4.458 (4.455-4.459) | 1.05x | 0/3 |
-| + Triton grouped experts (prefill too) | 0 | missing | | | | |
-| + stock prefill (hybrid) | 0 | missing | | | | |
-| + small-batch kernels | 0 | missing | | | | |
-| + fused SwiGLU/combine (untuned) | 0 | missing | | | | |
-| + launch tuning (section 99 configuration) | 3 | 52.343 (52.329-52.391) | -8.4% | 4.161 (4.159-4.164) | 1.15x | n/a (separate process) |
+| + Triton grouped experts (prefill too) | 3 | 52.342 (52.340-52.404) | -8.4% | 5.180 (5.179-5.181) | 1.15x | 3/3 |
+| + stock prefill (hybrid) | 3 | 52.411 (52.349-52.478) | +0.1% | 4.162 (4.158-4.167) | 1.15x | 0/3 |
+| + small-batch kernels | 3 | 52.394 (52.362-52.425) | -0.0% | 4.162 (4.160-4.163) | 1.15x | 0/3 |
+| + fused SwiGLU/combine (untuned) | 3 | 52.393 (52.368-52.398) | -0.0% | 4.163 (4.161-4.164) | 1.15x | 0/3 |
+| + launch tuning (section 99 configuration) | 3 | 52.343 (52.329-52.391) | -0.1% | 4.161 (4.159-4.164) | 1.15x | n/a (separate process) |
 | + fused kernel for 33-128 rows (A, s104) | 3 | 48.500 (48.493-48.548) | -7.3% | 3.913 (3.912-3.913) | 1.24x | n/a (separate process) |
 | + fused 1-2 row path (B, s105) = final | 3 | 48.520 (48.495-48.521) | +0.0% | 3.914 (3.913-3.915) | 1.24x | n/a (separate process) |
 
