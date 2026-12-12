@@ -65,8 +65,8 @@ def main():
     weights = {
         index: {k: v.cuda() for k, v in w.items()} for index, w in data["weights"].items()
     }
-    print("| batch | layer | stock us | ours us | vLLM us | vLLM/stock | ours vs vLLM | "
-          "vLLM exact | vLLM max abs | vLLM rel L2 |")
+    print("| batch | layer | stock us | ours us | fused us | vLLM us | vLLM/stock | "
+          "vLLM time / fused time | vLLM exact | vLLM max abs | vLLM rel L2 |")
     for (batch, index), call in sorted(data["calls"].items()):
         hidden = call["hidden"].cuda()
         ids = call["ids"].cuda().to(torch.int32)
@@ -84,9 +84,10 @@ def main():
         except Exception as error:
             print(f"| {batch} | {index} | FAILED: {type(error).__name__}: {error} |", flush=True)
             continue
+        fused_us = call.get("fused_us", float("nan"))
         print(f"| {batch} | {index} | {call['stock_us']:.1f} | {call['ours_us']:.1f} | "
-              f"{vllm_us:.1f} | {call['stock_us'] / vllm_us:.2f}x | "
-              f"{vllm_us / call['ours_us']:.2f}x | {exact} | {max_abs:.3e} | {rel:.3e} |",
+              f"{fused_us:.1f} | {vllm_us:.1f} | {call['stock_us'] / vllm_us:.2f}x | "
+              f"{vllm_us / fused_us:.2f} | {exact} | {max_abs:.3e} | {rel:.3e} |",
               flush=True)
 
 

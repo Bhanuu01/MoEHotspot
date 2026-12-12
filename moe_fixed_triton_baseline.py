@@ -625,6 +625,178 @@ def grouped_small(x, weights, token_ids, route_order,
 SMALL_TC_MAX_ROWS = 2
 
 
+@triton.jit
+def fused_route_sort_kernel(
+    ExpertIds, SortedRoutes, Counts, Offsets,
+    ROUTES: tl.constexpr, RB: tl.constexpr, E: tl.constexpr,
+):
+    """One-program stable sort of <=RB routes by expert, with counts and offsets.
+
+    Replaces argsort + scatter_add + cumsum (several launches) for decode-sized
+    calls. Position of route r = (#routes with smaller expert) + (#earlier
+    routes with the same expert), which is exactly a stable sort.
+    """
+    r = tl.arange(0, RB)
+    valid = r < ROUTES
+    ids = tl.load(ExpertIds + r, mask=valid, other=E).to(tl.int32)
+    same = (ids[:, None] == ids[None, :]) & (r[None, :] < r[:, None])
+    smaller = (ids[None, :] < ids[:, None]) & valid[None, :]
+    pos = tl.sum(same.to(tl.int32), axis=1) + tl.sum(smaller.to(tl.int32), axis=1)
+    tl.store(SortedRoutes + pos, r.to(tl.int32), mask=valid)
+    e = tl.arange(0, E)
+    counts = tl.sum(((ids[None, :] == e[:, None]) & valid[None, :]).to(tl.int32), axis=1)
+    offsets = tl.sum(((ids[None, :] < e[:, None]) & valid[None, :]).to(tl.int32), axis=1)
+    tl.store(Counts + e, counts)
+    tl.store(Offsets + e, offsets)
+
+
+@triton.jit
+def fused_gate_up_swiglu_kernel(
+    X, W, H, SortedRoutes, Counts, Offsets,
+    INTER: tl.constexpr, K: tl.constexpr, TOP_K: tl.constexpr,
+    BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
+):
+    """Expert-grouped gate+up projection with the bf16-silu SwiGLU in the epilogue.
+
+    Computes the gate rows [cols] and up rows [INTER + cols] of W[expert] with
+    the same dot tile and K order as grouped_small_kernel, rounds each to BF16
+    exactly as storing the gate_up tensor did, then applies the same SwiGLU
+    arithmetic as swiglu_kernel_bf16_silu_round. Only H is written.
+    """
+    expert = tl.program_id(0)
+    pid_n = tl.program_id(1)
+    count = tl.load(Counts + expert)
+    if count == 0:
+        return
+    start = tl.load(Offsets + expert)
+    cols = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
+    ks = tl.arange(0, BLOCK_K)
+    col_ok = cols < INTER
+    for m_start in range(0, count, BLOCK_M):
+        local = m_start + tl.arange(0, BLOCK_M)
+        valid = local < count
+        route = tl.load(SortedRoutes + start + local, mask=valid, other=0)
+        token = route // TOP_K
+        acc_g = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.float32)
+        acc_u = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.float32)
+        for k_start in range(tl.cdiv(K, BLOCK_K)):
+            k = k_start * BLOCK_K + ks
+            a = tl.load(
+                X + token[:, None] * K + k[None, :],
+                mask=valid[:, None] & (k[None, :] < K),
+                other=0,
+            )
+            w_base = W + expert * (2 * INTER) * K + k[:, None]
+            bg = tl.load(w_base + cols[None, :] * K,
+                         mask=(k[:, None] < K) & col_ok[None, :], other=0)
+            bu = tl.load(w_base + (INTER + cols[None, :]) * K,
+                         mask=(k[:, None] < K) & col_ok[None, :], other=0)
+            acc_g += tl.dot(a, bg)
+            acc_u += tl.dot(a, bu)
+        gate = acc_g.to(tl.bfloat16).to(tl.float32)
+        up = acc_u.to(tl.bfloat16).to(tl.float32)
+        silu_bf16 = (gate * tl.sigmoid(gate)).to(tl.bfloat16).to(tl.float32)
+        value = silu_bf16 * up
+        tl.store(H + route[:, None] * INTER + cols[None, :], value,
+                 mask=valid[:, None] & col_ok[None, :])
+
+
+@triton.jit
+def fused_down_combine_kernel(
+    Hbuf, W, Out, Gates, SortedRoutes, Counts, Offsets,
+    N: tl.constexpr, K: tl.constexpr, TOP_K: tl.constexpr,
+    BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
+):
+    """Expert-grouped down projection with the router-weighted FP32 combine.
+
+    The projection is rounded to BF16 (as the stored route output was), scaled
+    by the FP32 gate, and atomically added into the zeroed FP32 output. With
+    top-2 routing each output element receives exactly two additions onto 0,
+    and FP32 addition is commutative, so the result is identical to index_add_
+    in any order: (0 + a) + b == (0 + b) + a == a + b.
+    """
+    expert = tl.program_id(0)
+    pid_n = tl.program_id(1)
+    count = tl.load(Counts + expert)
+    if count == 0:
+        return
+    start = tl.load(Offsets + expert)
+    cols = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
+    ks = tl.arange(0, BLOCK_K)
+    for m_start in range(0, count, BLOCK_M):
+        local = m_start + tl.arange(0, BLOCK_M)
+        valid = local < count
+        route = tl.load(SortedRoutes + start + local, mask=valid, other=0)
+        token = route // TOP_K
+        gate = tl.load(Gates + route, mask=valid, other=0).to(tl.float32)
+        acc = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.float32)
+        for k_start in range(tl.cdiv(K, BLOCK_K)):
+            k = k_start * BLOCK_K + ks
+            a = tl.load(
+                Hbuf + route[:, None] * K + k[None, :],
+                mask=valid[:, None] & (k[None, :] < K),
+                other=0,
+            )
+            b = tl.load(
+                W + expert * N * K + k[:, None] + cols[None, :] * K,
+                mask=(k[:, None] < K) & (cols[None, :] < N),
+                other=0,
+            )
+            acc += tl.dot(a, b)
+        y = acc.to(tl.bfloat16).to(tl.float32) * gate[:, None]
+        tl.atomic_add(Out + token[:, None] * N + cols[None, :], y,
+                      mask=valid[:, None] & (cols[None, :] < N))
+
+
+FUSED_CONFIGS = {
+    "gate_up": (64, 128, 2, 4),
+    "down": (128, 128, 2, 4),
+}
+
+
+def _fused_config(stage):
+    text = os.environ.get(f"MOE_FUSED_{stage.upper()}_CONFIG", "")
+    block_n, block_k, warps, stages = (
+        (int(v) for v in text.split(",")) if text else FUSED_CONFIGS[stage]
+    )
+    return block_n, block_k, warps, (stages or None)
+
+
+def fused_small_moe(x, top_experts, gates, w_gate_up, w_down, top_k):
+    """Decode MoE in four launches: route sort, zero-fill, gate+up+SwiGLU, down+combine.
+
+    Bit-exact with execution="grouped-small" (bf16-silu, fp32 combine) by
+    construction; returns the FP32 combined output [tokens, hidden].
+    """
+    tokens, hidden = x.shape
+    experts, two_inter, k = w_gate_up.shape
+    inter = two_inter // 2
+    routes = tokens * top_k
+    expert_ids = top_experts.reshape(-1)
+    route_gates = gates.reshape(-1)
+    sorted_routes = torch.empty(routes, device=x.device, dtype=torch.int32)
+    counts = torch.empty(experts, device=x.device, dtype=torch.int32)
+    offsets = torch.empty(experts, device=x.device, dtype=torch.int32)
+    fused_route_sort_kernel[(1,)](
+        expert_ids, sorted_routes, counts, offsets,
+        routes, max(16, triton.next_power_of_2(routes)), experts,
+        num_warps=1,
+    )
+    out = torch.zeros((tokens, hidden), device=x.device, dtype=torch.float32)
+    h = torch.empty((routes, inter), device=x.device, dtype=x.dtype)
+    bn, bk, warps, stages = _fused_config("gate_up")
+    fused_gate_up_swiglu_kernel[(experts, triton.cdiv(inter, bn))](
+        x, w_gate_up, h, sorted_routes, counts, offsets,
+        inter, k, top_k, 16, bn, bk, **_launch_options(warps, stages),
+    )
+    bn, bk, warps, stages = _fused_config("down")
+    fused_down_combine_kernel[(experts, triton.cdiv(hidden, bn))](
+        h, w_down, out, route_gates, sorted_routes, counts, offsets,
+        hidden, inter, top_k, 16, bn, bk, **_launch_options(warps, stages),
+    )
+    return out, counts
+
+
 def fixed_grouped_moe(
     x, router, w_gate, w_up, w_down, top_k=2,
     forced_experts=None, forced_gates=None, w_gate_up=None, packing="padded",
@@ -712,6 +884,8 @@ def fixed_grouped_moe(
         execution = "small-tc" if tokens <= adaptive_threshold else "grouped"
     elif execution == "adaptive-gs":
         execution = "grouped-small" if tokens <= adaptive_threshold else "grouped"
+    elif execution == "adaptive-fused":
+        execution = "grouped-small-fused" if tokens <= adaptive_threshold else "grouped"
     elif execution == "adaptive-mix":
         # Per-row small-TC wins for 1-2 tokens; the expert-grouped kernel wins
         # from 4 tokens (Sections 88-89 on H200).
@@ -729,6 +903,14 @@ def fixed_grouped_moe(
     else:
         top_experts = forced_experts
         gates = forced_gates
+
+    if execution == "grouped-small-fused":
+        if combine_mode != "fp32" or activation_mode != "bf16-silu" or tokens * top_k > 64:
+            raise ValueError("grouped-small-fused needs fp32 combine, bf16-silu, <=64 routes")
+        if w_gate_up is None:
+            w_gate_up = torch.cat((w_gate, w_up), dim=1).contiguous()
+        out, counts = fused_small_moe(x, top_experts, gates, w_gate_up, w_down, top_k)
+        return out, top_experts, gates, counts
 
     if execution in ("small-gemv", "small-tc", "grouped-small"):
         stage = begin_stage("route_sort") if stage_timings is not None else None

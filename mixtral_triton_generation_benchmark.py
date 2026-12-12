@@ -40,7 +40,8 @@ def parse_args():
     parser.add_argument(
         "--execution",
         choices=("grouped", "small-gemv", "small-tc", "grouped-small",
-                 "adaptive", "adaptive-tc", "adaptive-gs", "adaptive-mix"),
+                 "grouped-small-fused", "adaptive", "adaptive-tc", "adaptive-gs",
+                 "adaptive-mix", "adaptive-fused"),
         default="grouped",
         help=("expert execution path; adaptive modes use a small-workload "
               "kernel through --adaptive-threshold token rows"),
@@ -573,7 +574,8 @@ def replay_first_decode_layer(
             )
 
     with torch.inference_mode():
-        for execution in ("grouped", "small-gemv", "small-tc", "grouped-small"):
+        for execution in ("grouped", "small-gemv", "small-tc", "grouped-small",
+                          "grouped-small-fused"):
             result, _, _, _ = fixed_grouped_moe(
                 hidden,
                 moe.gate.weight,
@@ -664,6 +666,10 @@ def replay_all_stock_expert_calls(
         elif execution == "adaptive-gs":
             call_execution = (
                 "grouped-small" if hidden.shape[0] <= adaptive_threshold else "grouped"
+            )
+        elif execution == "adaptive-fused":
+            call_execution = (
+                "grouped-small-fused" if hidden.shape[0] <= adaptive_threshold else "grouped"
             )
         elif execution == "adaptive-mix":
             call_execution = (
@@ -821,7 +827,7 @@ def main():
                 profile_generate_phases(
                     model, inputs, tokenizer, args.new_tokens, batch_size, "stock"
                 )
-            if args.execution in ("adaptive", "adaptive-tc", "adaptive-gs", "adaptive-mix") and args.new_tokens > 1:
+            if args.execution in ("adaptive", "adaptive-tc", "adaptive-gs", "adaptive-mix", "adaptive-fused") and args.new_tokens > 1:
                 replay_first_decode_layer(
                     model,
                     stock_routes,

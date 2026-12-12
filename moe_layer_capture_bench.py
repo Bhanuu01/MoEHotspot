@@ -101,7 +101,8 @@ def main():
             "router": moe.gate.weight.detach().cpu(),
         }
 
-    print("| batch | layer | stock us | ours us | ours/stock speedup | ours exact | ours max abs | ours rel L2 |")
+    print("| batch | layer | stock us | ours us | fused us | ours/stock | fused/stock | "
+          "ours exact | fused exact | fused==ours | max abs |")
     with torch.inference_mode():
         for batch in (int(v) for v in args.batch_sizes.split(",")):
             ids_in = torch.tensor(
@@ -122,27 +123,35 @@ def main():
                 def run_stock():
                     return experts(hidden, ids, gates)
 
-                def run_ours():
+                def run_ours(execution="adaptive-mix"):
                     result, _, _, _ = fixed_grouped_moe(
                         hidden, moe.gate.weight, gate_up[:, :inter, :], gate_up[:, inter:, :],
                         experts.down_proj, top_k=moe.top_k, forced_experts=ids,
                         forced_gates=gates, w_gate_up=gate_up, packing="padded-vectorized",
-                        execution="adaptive-mix", combine_mode="fp32",
+                        execution=execution, combine_mode="fp32",
                         activation_mode="bf16-silu", block_m=32, block_n=128, block_k=64,
                         num_warps=4, adaptive_threshold=16,
                     )
                     return result.to(hidden.dtype)
 
+                def run_fused():
+                    return run_ours("adaptive-fused")
+
                 ours_out = run_ours()
                 max_abs, rel, exact = compare(ours_out, stock_out)
+                fused_out = run_fused()
+                f_abs, f_rel, f_exact = compare(fused_out, stock_out)
+                fused_vs_old = bool(torch.equal(fused_out, ours_out))
                 stock_us = graph_time_us(run_stock)
                 ours_us = graph_time_us(run_ours)
-                print(f"| {batch} | {index} | {stock_us:.1f} | {ours_us:.1f} | "
-                      f"{stock_us / ours_us:.2f}x | {exact} | {max_abs:.3e} | {rel:.3e} |", flush=True)
+                fused_us = graph_time_us(run_fused)
+                print(f"| {batch} | {index} | {stock_us:.1f} | {ours_us:.1f} | {fused_us:.1f} | "
+                      f"{stock_us / ours_us:.2f}x | {stock_us / fused_us:.2f}x | {exact} | "
+                      f"{f_exact} | {fused_vs_old} | {max(max_abs, f_abs):.3e} |", flush=True)
                 save["calls"][(batch, index)] = {
                     "hidden": hidden.cpu(), "ids": ids.cpu(), "gates": gates.cpu(),
                     "stock_out": stock_out.cpu(), "stock_us": stock_us, "ours_us": ours_us,
-                    "ours_exact": exact,
+                    "ours_exact": exact, "fused_us": fused_us, "fused_exact": f_exact,
                 }
     for handle in handles:
         handle.remove()
