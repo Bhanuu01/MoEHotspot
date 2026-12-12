@@ -14,7 +14,7 @@ IMPLS=stock-default,stock-grouped_mm+graph,$FINAL
 nvidia-smi --query-gpu=name,memory.total,power.limit --format=csv
 for R in 1 2 3; do
   echo "### Process repeat $R"
-  for spec in "128 1,2,4,16" "512 8" "128 64,128"; do
+  for spec in "128 1,2,4,16" "512 8" "1024 1,4" "128 64,128"; do
     set -- $spec
     tag=p$1; [ "$2" = "64,128" ] && tag=p${1}big
     python mixtral_cuda_graph_decode_benchmark.py --energy --implementations "$IMPLS" \

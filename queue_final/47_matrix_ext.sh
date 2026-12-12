@@ -17,7 +17,7 @@ nvidia-smi --query-gpu=name,memory.total,power.limit --format=csv
 for R in 1 2 3; do
   echo "### Process repeat $R"
   SAVE=""; [ "$R" -eq 1 ] && SAVE="--save-tokens logs/tokens_${J}"
-  for spec in "512 32,64" "512 128" "1024 1,2,4,8,16" "1024 32,64" "1024 128" \
+  for spec in "512 32,64" "512 128" "1024 32,64" "1024 128" \
               "2048 16,32" "2048 64" "2048 128" "8192 1,2,4,8" "32768 1"; do
     set -- $spec
     python mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" $SAVE \

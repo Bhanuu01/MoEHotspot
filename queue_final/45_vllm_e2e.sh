@@ -18,7 +18,7 @@ export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache_vllm
 python -c "import vllm, torch; print('VERSIONS vllm', vllm.__version__, 'torch', torch.__version__)"
 for R in 1 2 3; do
   echo "### Process repeat $R"
-  for spec in "128 1,2,4,8,16,32,64,96,128" "512 1,2,4,8,16" "2048 1,2,4,8"; do
+  for spec in "128 1,2,4,8,16,32,64,96,128" "512 1,2,4,8,16" "1024 1,2,4,8,16" "2048 1,2,4,8"; do
     set -- $spec
     python mixtral_vllm_e2e.py --prompt-length $1 --batch-sizes "$2" --new-tokens 64 --repeats 3 \
       --tokens-dir "logs/tokens_${J}" --output-csv "logs/refresh_vllm_p${1}_r${R}_${J}.csv" || true
