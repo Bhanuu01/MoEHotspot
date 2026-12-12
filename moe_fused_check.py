@@ -8,6 +8,8 @@ times both, plus adaptive-mix, inside CUDA graphs.
 Run on a CUDA GPU:  python moe_fused_check.py
 """
 
+import argparse
+
 import torch
 
 from moe_fixed_triton_baseline import fixed_grouped_moe
@@ -15,6 +17,11 @@ from moe_grouped_small_check import time_graph
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tokens", default="1,2,4,8,12,16")
+    args = parser.parse_args()
+    token_counts = [int(t) for t in args.tokens.split(",")]
+    large = max(token_counts) > 16
     torch.manual_seed(0)
     device = "cuda"
     experts, hidden, inter, top_k = 8, 4096, 14336, 2
@@ -22,8 +29,10 @@ def main():
     w_down = (torch.randn(experts, hidden, inter, device=device) * 0.02).bfloat16()
     router = torch.randn(experts, hidden, device=device).bfloat16()
     all_exact = True
-    print("tokens  exact_vs_grouped_small  grouped-small us  adaptive-mix us  fused us  fused speedup vs mix")
-    for tokens in (1, 2, 4, 8, 12, 16):
+    baseline = "grouped" if large else "adaptive-mix"
+    print(f"tokens  exact_vs_grouped_small  grouped-small us  {baseline} us  fused us  "
+          f"fused speedup vs {baseline}")
+    for tokens in token_counts:
         x = torch.randn(tokens, hidden, device=device).bfloat16()
         ids = torch.stack([torch.randperm(experts, device=device)[:top_k] for _ in range(tokens)])
         gates = torch.randn(tokens, top_k, device=device).softmax(-1).bfloat16()
@@ -33,7 +42,8 @@ def main():
                 x, router, w_gate_up[:, :inter], w_gate_up[:, inter:], w_down, top_k=top_k,
                 forced_experts=ids, forced_gates=gates, w_gate_up=w_gate_up,
                 execution=execution, combine_mode="fp32", activation_mode="bf16-silu",
-                adaptive_threshold=16,
+                adaptive_threshold=16, packing="padded-vectorized",
+                **(dict(block_m=32, block_n=128, block_k=64) if execution == "grouped" else {}),
             )
             return out
 
@@ -46,7 +56,7 @@ def main():
                   f"elements differing {int((diff > 0).sum())}", flush=True)
         all_exact &= exact
         gs_us = time_graph(lambda: run("grouped-small"))
-        mix_us = time_graph(lambda: run("adaptive-mix"))
+        mix_us = time_graph(lambda: run(baseline))
         fused_us = time_graph(lambda: run("grouped-small-fused"))
         print(f"{tokens:6d}  {str(exact):>22}  {gs_us:16.1f}  {mix_us:15.1f}  {fused_us:8.1f}  "
               f"{mix_us / fused_us:6.2f}x", flush=True)

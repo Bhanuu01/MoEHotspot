@@ -41,6 +41,15 @@ PROMPT_FILLER = (
 )
 
 
+def batch_prompts(batch_size):
+    """PROMPTS for batches up to 16 (unchanged); larger batches add labelled variants."""
+    return [
+        PROMPTS[i] if i < len(PROMPTS)
+        else f"Variant {i // len(PROMPTS)}: {PROMPTS[i % len(PROMPTS)]}"
+        for i in range(batch_size)
+    ]
+
+
 def exact_prompt_ids(tokenizer, prompt, target_length):
     """Create a varied prompt with exactly target_length non-padding tokens."""
     expanded = prompt
@@ -103,7 +112,7 @@ def main():
     rows = []
     with torch.inference_mode():
         for batch_size in batch_sizes:
-            prompts = PROMPTS[:batch_size]
+            prompts = batch_prompts(batch_size)
             prompt_ids = [
                 exact_prompt_ids(tokenizer, prompt, args.prompt_length)
                 for prompt in prompts

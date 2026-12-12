@@ -17,7 +17,7 @@ import torch.nn.functional as F
 import triton
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from mixtral_batch_baseline import PROMPTS, exact_prompt_ids
+from mixtral_batch_baseline import batch_prompts, PROMPTS, exact_prompt_ids
 from moe_fixed_triton_baseline import (
     SMALL_TC_MAX_ROWS,
     fixed_grouped_moe,
@@ -775,7 +775,7 @@ def main():
 
     results = []
     for batch_size in batch_sizes:
-            prompts = PROMPTS[:batch_size]
+            prompts = batch_prompts(batch_size)
             prompt_ids = [
                 exact_prompt_ids(tokenizer, prompt, args.prompt_length)
                 for prompt in prompts

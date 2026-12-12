@@ -49,7 +49,7 @@ import transformers
 import triton
 from transformers import AutoModelForCausalLM, AutoTokenizer, StaticCache
 
-from mixtral_batch_baseline import PROMPTS, exact_prompt_ids
+from mixtral_batch_baseline import PROMPTS, batch_prompts, exact_prompt_ids
 from mixtral_triton_generation_benchmark import patch_all_experts, restore_experts
 
 STOCK_IMPLEMENTATIONS = {
@@ -453,7 +453,7 @@ def main():
         for batch in batch_sizes:
             prompt_ids = [
                 exact_prompt_ids(tokenizer, prompt, args.prompt_length)
-                for prompt in PROMPTS[:batch]
+                for prompt in batch_prompts(batch)
             ]
             input_ids = torch.tensor(prompt_ids, dtype=torch.long, device="cuda:0")
             print(

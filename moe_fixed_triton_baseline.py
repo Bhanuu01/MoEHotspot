@@ -777,22 +777,27 @@ def fused_small_moe(x, top_experts, gates, w_gate_up, w_down, top_k):
     sorted_routes = torch.empty(routes, device=x.device, dtype=torch.int32)
     counts = torch.empty(experts, device=x.device, dtype=torch.int32)
     offsets = torch.empty(experts, device=x.device, dtype=torch.int32)
+    route_block = max(16, triton.next_power_of_2(routes))
     fused_route_sort_kernel[(1,)](
         expert_ids, sorted_routes, counts, offsets,
-        routes, max(16, triton.next_power_of_2(routes)), experts,
-        num_warps=1,
+        routes, route_block, experts,
+        num_warps=1 if route_block <= 64 else 4,
     )
+    # Rows per tile: decode-sized calls use 16; larger batches use taller tiles so each
+    # expert's weights are streamed fewer times. M tiling does not change the K order.
+    block_m = int(os.environ.get("MOE_FUSED_BLOCK_M", "0")) or (
+        16 if routes <= 64 else 32 if routes <= 128 else 64)
     out = torch.zeros((tokens, hidden), device=x.device, dtype=torch.float32)
     h = torch.empty((routes, inter), device=x.device, dtype=x.dtype)
     bn, bk, warps, stages = _fused_config("gate_up")
     fused_gate_up_swiglu_kernel[(experts, triton.cdiv(inter, bn))](
         x, w_gate_up, h, sorted_routes, counts, offsets,
-        inter, k, top_k, 16, bn, bk, **_launch_options(warps, stages),
+        inter, k, top_k, block_m, bn, bk, **_launch_options(warps, stages),
     )
     bn, bk, warps, stages = _fused_config("down")
     fused_down_combine_kernel[(experts, triton.cdiv(hidden, bn))](
         h, w_down, out, route_gates, sorted_routes, counts, offsets,
-        hidden, inter, top_k, 16, bn, bk, **_launch_options(warps, stages),
+        hidden, inter, top_k, block_m, bn, bk, **_launch_options(warps, stages),
     )
     return out, counts
 
@@ -912,8 +917,8 @@ def fixed_grouped_moe(
         gates = forced_gates
 
     if execution == "grouped-small-fused":
-        if combine_mode != "fp32" or activation_mode != "bf16-silu" or tokens * top_k > 64:
-            raise ValueError("grouped-small-fused needs fp32 combine, bf16-silu, <=64 routes")
+        if combine_mode != "fp32" or activation_mode != "bf16-silu" or tokens * top_k > 256:
+            raise ValueError("grouped-small-fused needs fp32 combine, bf16-silu, <=256 routes")
         if w_gate_up is None:
             w_gate_up = torch.cat((w_gate, w_up), dim=1).contiguous()
         out, counts = fused_small_moe(x, top_experts, gates, w_gate_up, w_down, top_k)

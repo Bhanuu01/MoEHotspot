@@ -21,7 +21,7 @@ import statistics
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from mixtral_batch_baseline import PROMPTS, exact_prompt_ids
+from mixtral_batch_baseline import batch_prompts, exact_prompt_ids
 from moe_fixed_triton_baseline import fixed_grouped_moe
 
 
@@ -66,6 +66,10 @@ def main():
     parser.add_argument("--layers", default="0,15,31")
     parser.add_argument("--prompt-length", type=int, default=128)
     parser.add_argument("--save", default="moe_layer_capture.pt")
+    parser.add_argument("--threshold", type=int, default=16,
+                        help="adaptive threshold for ours (adaptive-mix) and fused (adaptive-mix-fused)")
+    parser.add_argument("--fused-execution", default="adaptive-fused")
+    parser.add_argument("--fused-threshold", type=int, default=16)
     args = parser.parse_args()
     layers = [int(v) for v in args.layers.split(",")]
 
@@ -106,7 +110,7 @@ def main():
     with torch.inference_mode():
         for batch in (int(v) for v in args.batch_sizes.split(",")):
             ids_in = torch.tensor(
-                [exact_prompt_ids(tokenizer, p, args.prompt_length) for p in PROMPTS[:batch]],
+                [exact_prompt_ids(tokenizer, p, args.prompt_length) for p in batch_prompts(batch)],
                 device="cuda:0",
             )
             out = model(input_ids=ids_in, use_cache=True)
@@ -123,19 +127,19 @@ def main():
                 def run_stock():
                     return experts(hidden, ids, gates)
 
-                def run_ours(execution="adaptive-mix"):
+                def run_ours(execution="adaptive-mix", threshold=args.threshold):
                     result, _, _, _ = fixed_grouped_moe(
                         hidden, moe.gate.weight, gate_up[:, :inter, :], gate_up[:, inter:, :],
                         experts.down_proj, top_k=moe.top_k, forced_experts=ids,
                         forced_gates=gates, w_gate_up=gate_up, packing="padded-vectorized",
                         execution=execution, combine_mode="fp32",
                         activation_mode="bf16-silu", block_m=32, block_n=128, block_k=64,
-                        num_warps=4, adaptive_threshold=16,
+                        num_warps=4, adaptive_threshold=threshold,
                     )
                     return result.to(hidden.dtype)
 
                 def run_fused():
-                    return run_ours("adaptive-fused")
+                    return run_ours(args.fused_execution, args.fused_threshold)
 
                 ours_out = run_ours()
                 max_abs, rel, exact = compare(ours_out, stock_out)
