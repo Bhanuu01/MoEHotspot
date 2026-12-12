@@ -1,0 +1,168 @@
+GPU: NVIDIA H200
+Model: /scratch/sa9876/models/Mixtral-8x7B-Instruct-v0.1
+Precision: BF16; decoding: greedy; patched scope: all 32 MoE layers; Triton execution: adaptive-mix-fused; combine mode: fp32; packing: padded-vectorized; GEMM tile=(32, 128, 64); warps=4; adaptive threshold=128 rows
+Workloads: batches=[32, 48, 64], prompt_tokens=128, new_tokens=8, timed_repeats=1
+
+=== batch=32; prompt length=128; new tokens/request=8 ===
+Benchmarking stock Transformers...
+Run 1: 3.411 s
+Stock repeatability: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=72); gate tensors exact=False; gate max abs=8.017266e-02, RMS=9.867328e-04, relative L2=1.824883e-03; first gate difference: layer 3, forward 1; first expert-ID difference: layer 21, forward 1, token row 24: [5, 1] vs [5, 0]; first router-input difference: layer 2, forward 1; max abs=3.906250e-03, RMS=2.289396e-05, relative L2=9.556655e-05; first expert-output difference: layer 2, forward 1; max abs=4.882812e-04, RMS=1.387447e-05, relative L2=3.482129e-04; first attention-output difference: layer 2, forward 1; max abs=2.441406e-04, RMS=3.200373e-06, relative L2=6.995314e-05; first transformer-layer-output difference: layer 2, forward 1; max abs=9.765625e-04, RMS=1.934240e-05, relative L2=1.413748e-04
+Route-locked all-layer replay (adaptive-mix-fused): 256 stock expert calls; exact BF16-boundary outputs=256/256; max abs=0.000000e+00; aggregate relative L2=0.000000e+00
+Small-M stage small-gemv gate+up projection: max abs=7.812500e-03, RMS=1.940559e-05, relative L2=1.649792e-04
+Small-M stage small-gemv SwiGLU: max abs=1.562500e-02, RMS=1.649097e-05, relative L2=1.292839e-03
+Small-M stage small-gemv down projection: max abs=9.765625e-04, RMS=2.560651e-05, relative L2=1.123623e-03
+Small-M stage small-gemv weighted combine (BF16 boundary): max abs=7.324219e-04, RMS=2.526143e-05, relative L2=1.187053e-03
+Small-M stage small-tc gate+up projection: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc SwiGLU: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc down projection: max abs=4.882812e-04, RMS=5.301674e-06, relative L2=2.326394e-04
+Small-M stage small-tc weighted combine (BF16 boundary): max abs=4.882812e-04, RMS=5.022127e-06, relative L2=2.359933e-04
+Replay stock layer-0 first-decode input, grouped: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, small-gemv: max abs=7.324219e-04, RMS=2.550042e-05, relative L2=1.198293e-03
+Replay stock layer-0 first-decode input, small-tc: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small-fused: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Stock median=3.4112s; aggregate throughput=75.05 tokens/s; peak=108.53 GiB
+Patched expert execution in all 32 layers (adaptive-mix-fused, bf16-silu).
+Greedy generated IDs match stock: True; router comparison: 256 records; expert IDs same=False (changed token rows=65); gate tensors exact=False; gate max abs=8.238542e-02, RMS=1.084124e-03, relative L2=2.005001e-03; first gate difference: layer 3, forward 1; first expert-ID difference: layer 20, forward 1, token row 15: [1, 3] vs [1, 5]
+first router-input difference: layer 2, forward 1; max abs=3.906250e-03, RMS=2.289396e-05, relative L2=9.556655e-05
+first expert-output difference: layer 2, forward 1; max abs=4.882812e-04, RMS=1.387447e-05, relative L2=3.482129e-04
+first attention-output difference: layer 2, forward 1; max abs=2.441406e-04, RMS=3.200373e-06, relative L2=6.995314e-05
+first transformer-layer-output difference: layer 2, forward 1; max abs=9.765625e-04, RMS=1.934240e-05, relative L2=1.413748e-04
+Candidate vs second stock capture: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=44); gate tensors exact=False; gate max abs=8.238542e-02, RMS=7.668422e-04, relative L2=1.418214e-03; first gate difference: layer 5, forward 1; first expert-ID difference: layer 20, forward 1, token row 15: [1, 3] vs [1, 5]; first router-input difference: layer 5, forward 1; max abs=3.906250e-03, RMS=1.847475e-05, relative L2=4.551884e-05; first expert-output difference: layer 5, forward 1; max abs=9.765625e-04, RMS=2.589624e-05, relative L2=3.545410e-04; first attention-output difference: layer 5, forward 1; max abs=4.882812e-04, RMS=2.838056e-06, relative L2=2.922791e-05; first transformer-layer-output difference: layer 5, forward 1; max abs=3.906250e-03, RMS=3.675343e-05, relative L2=1.098200e-04
+WARNING: expert IDs vary from the stock capture; route-locked expert replay is exact. Timing will be reported separately from strict route parity.
+Benchmarking all-layer Triton...
+Run 1: 0.661 s
+Triton median=0.6614s; aggregate throughput=387.07 tokens/s; peak=88.80 GiB
+
+=== batch=48; prompt length=128; new tokens/request=8 ===
+Benchmarking stock Transformers...
+Run 1: 5.230 s
+Stock repeatability: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=89); gate tensors exact=False; gate max abs=9.513706e-02, RMS=9.472688e-04, relative L2=1.751978e-03; first gate difference: layer 0, forward 1; first expert-ID difference: layer 20, forward 1, token row 23: [5, 4] vs [5, 2]; first router-input difference: layer 0, forward 1; max abs=1.953125e-03, RMS=1.676647e-05, relative L2=1.430505e-04; first expert-output difference: layer 0, forward 1; max abs=9.765625e-04, RMS=9.181747e-06, relative L2=4.293624e-04; first attention-output difference: layer 0, forward 1; max abs=6.103516e-05, RMS=4.677928e-07, relative L2=3.347758e-05; first transformer-layer-output difference: layer 0, forward 1; max abs=9.765625e-04, RMS=1.086926e-05, relative L2=3.310087e-04
+Route-locked all-layer replay (adaptive-mix-fused): 256 stock expert calls; exact BF16-boundary outputs=256/256; max abs=0.000000e+00; aggregate relative L2=0.000000e+00
+Small-M stage small-gemv gate+up projection: max abs=7.812500e-03, RMS=1.863202e-05, relative L2=1.579390e-04
+Small-M stage small-gemv SwiGLU: max abs=1.562500e-02, RMS=1.351581e-05, relative L2=1.044774e-03
+Small-M stage small-gemv down projection: max abs=9.765625e-04, RMS=2.242672e-05, relative L2=9.729345e-04
+Small-M stage small-gemv weighted combine (BF16 boundary): max abs=7.324219e-04, RMS=2.184279e-05, relative L2=1.021416e-03
+Small-M stage small-tc gate+up projection: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc SwiGLU: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc down projection: max abs=4.882812e-04, RMS=5.424406e-06, relative L2=2.353261e-04
+Small-M stage small-tc weighted combine (BF16 boundary): max abs=4.882812e-04, RMS=5.191250e-06, relative L2=2.427541e-04
+Replay stock layer-0 first-decode input, grouped: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, small-gemv: max abs=7.324219e-04, RMS=2.201281e-05, relative L2=1.029376e-03
+Replay stock layer-0 first-decode input, small-tc: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small-fused: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Stock median=5.2299s; aggregate throughput=73.42 tokens/s; peak=119.30 GiB
+Patched expert execution in all 32 layers (adaptive-mix-fused, bf16-silu).
+Greedy generated IDs match stock: True; router comparison: 256 records; expert IDs same=False (changed token rows=96); gate tensors exact=False; gate max abs=7.406417e-02, RMS=8.129800e-04, relative L2=1.503611e-03; first gate difference: layer 0, forward 1; first expert-ID difference: layer 19, forward 1, token row 26: [7, 6] vs [7, 2]
+first router-input difference: layer 0, forward 1; max abs=1.953125e-03, RMS=1.676647e-05, relative L2=1.430505e-04
+first expert-output difference: layer 0, forward 1; max abs=9.765625e-04, RMS=9.181747e-06, relative L2=4.293624e-04
+first attention-output difference: layer 0, forward 1; max abs=6.103516e-05, RMS=4.677928e-07, relative L2=3.347758e-05
+first transformer-layer-output difference: layer 0, forward 1; max abs=9.765625e-04, RMS=1.086926e-05, relative L2=3.310087e-04
+Candidate vs second stock capture: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=102); gate tensors exact=False; gate max abs=9.513709e-02, RMS=9.600596e-04, relative L2=1.775636e-03; first gate difference: layer 2, forward 1; first expert-ID difference: layer 19, forward 1, token row 26: [7, 6] vs [7, 2]; first router-input difference: layer 1, forward 1; max abs=3.906250e-03, RMS=1.714442e-05, relative L2=9.125758e-05; first expert-output difference: layer 1, forward 1; max abs=4.882812e-04, RMS=9.890235e-06, relative L2=2.684334e-04; first attention-output difference: layer 1, forward 1; max abs=2.441406e-04, RMS=1.891415e-06, relative L2=4.186045e-05; first transformer-layer-output difference: layer 1, forward 1; max abs=9.765625e-04, RMS=1.280817e-05, relative L2=1.449182e-04
+WARNING: expert IDs vary from the stock capture; route-locked expert replay is exact. Timing will be reported separately from strict route parity.
+Benchmarking all-layer Triton...
+Run 1: 0.883 s
+Triton median=0.8830s; aggregate throughput=434.87 tokens/s; peak=89.69 GiB
+
+=== batch=64; prompt length=128; new tokens/request=8 ===
+Benchmarking stock Transformers...
+Run 1: 6.797 s
+Stock repeatability: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=125); gate tensors exact=False; gate max abs=9.500581e-02, RMS=9.638346e-04, relative L2=1.782668e-03; first gate difference: layer 2, forward 1; first expert-ID difference: layer 18, forward 1, token row 4: [5, 1] vs [5, 0]; first router-input difference: layer 1, forward 1; max abs=1.953125e-03, RMS=8.574972e-06, relative L2=4.551160e-05; first expert-output difference: layer 1, forward 1; max abs=4.882812e-04, RMS=5.709770e-06, relative L2=1.565135e-04; first attention-output difference: layer 1, forward 1; max abs=2.441406e-04, RMS=1.202864e-06, relative L2=2.671731e-05; first transformer-layer-output difference: layer 1, forward 1; max abs=1.953125e-03, RMS=8.363894e-06, relative L2=9.491505e-05
+Route-locked all-layer replay (adaptive-mix-fused): 256 stock expert calls; exact BF16-boundary outputs=256/256; max abs=0.000000e+00; aggregate relative L2=0.000000e+00
+Small-M stage small-gemv gate+up projection: max abs=7.812500e-03, RMS=1.805038e-05, relative L2=1.527904e-04
+Small-M stage small-gemv SwiGLU: max abs=1.562500e-02, RMS=1.169043e-05, relative L2=8.973121e-04
+Small-M stage small-gemv down projection: max abs=1.953125e-03, RMS=2.035629e-05, relative L2=8.780361e-04
+Small-M stage small-gemv weighted combine (BF16 boundary): max abs=1.953125e-03, RMS=2.065151e-05, relative L2=9.632832e-04
+Small-M stage small-tc gate+up projection: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc SwiGLU: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc down projection: max abs=4.882812e-04, RMS=4.757874e-06, relative L2=2.052233e-04
+Small-M stage small-tc weighted combine (BF16 boundary): max abs=4.882812e-04, RMS=4.776702e-06, relative L2=2.228078e-04
+Replay stock layer-0 first-decode input, grouped: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, small-gemv: max abs=1.953125e-03, RMS=2.085275e-05, relative L2=9.726775e-04
+Replay stock layer-0 first-decode input, small-tc: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small-fused: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Stock median=6.7974s; aggregate throughput=75.32 tokens/s; peak=130.07 GiB
+Patched expert execution in all 32 layers (adaptive-mix-fused, bf16-silu).
+Greedy generated IDs match stock: True; router comparison: 256 records; expert IDs same=False (changed token rows=141); gate tensors exact=False; gate max abs=9.256291e-02, RMS=1.009410e-03, relative L2=1.866963e-03; first gate difference: layer 4, forward 1; first expert-ID difference: layer 17, forward 1, token row 14: [4, 2] vs [2, 4]
+first router-input difference: layer 3, forward 1; max abs=3.906250e-03, RMS=7.736674e-06, relative L2=2.695987e-05
+first expert-output difference: layer 3, forward 1; max abs=9.765625e-04, RMS=1.495289e-05, relative L2=3.036659e-04
+first attention-output difference: layer 3, forward 1; max abs=1.220703e-04, RMS=3.819735e-07, relative L2=5.374710e-06
+first transformer-layer-output difference: layer 3, forward 1; max abs=1.953125e-03, RMS=2.044100e-05, relative L2=1.008850e-04
+Candidate vs second stock capture: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=132); gate tensors exact=False; gate max abs=8.209863e-02, RMS=9.849396e-04, relative L2=1.821703e-03; first gate difference: layer 2, forward 1; first expert-ID difference: layer 17, forward 1, token row 14: [4, 2] vs [2, 4]; first router-input difference: layer 1, forward 1; max abs=1.953125e-03, RMS=8.574972e-06, relative L2=4.551160e-05; first expert-output difference: layer 1, forward 1; max abs=4.882812e-04, RMS=5.709770e-06, relative L2=1.565136e-04; first attention-output difference: layer 1, forward 1; max abs=2.441406e-04, RMS=1.202864e-06, relative L2=2.671732e-05; first transformer-layer-output difference: layer 1, forward 1; max abs=1.953125e-03, RMS=8.363894e-06, relative L2=9.491504e-05
+WARNING: expert IDs vary from the stock capture; route-locked expert replay is exact. Timing will be reported separately from strict route parity.
+Benchmarking all-layer Triton...
+Run 1: 1.120 s
+Triton median=1.1198s; aggregate throughput=457.23 tokens/s; peak=90.58 GiB
+
+Saved results to: /scratch/sa9876/moehotspot/logs/fused_tall_validate2_b32-48-64_26393975.csv
+GPU: NVIDIA H200
+Model: /scratch/sa9876/models/Mixtral-8x7B-Instruct-v0.1
+Precision: BF16; decoding: greedy; patched scope: all 32 MoE layers; Triton execution: adaptive-mix-fused; combine mode: fp32; packing: padded-vectorized; GEMM tile=(32, 128, 64); warps=4; adaptive threshold=128 rows
+Workloads: batches=[96, 128], prompt_tokens=128, new_tokens=8, timed_repeats=1
+Stock decode keeps grouped_mm (generate() batched_mm switch disabled)
+
+=== batch=96; prompt length=128; new tokens/request=8 ===
+Benchmarking stock Transformers...
+Run 1: 0.903 s
+Stock repeatability: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=218); gate tensors exact=False; gate max abs=1.413490e-01, RMS=1.197758e-03, relative L2=2.215470e-03; first gate difference: layer 2, forward 1; first expert-ID difference: layer 11, forward 1, token row 70: [2, 7] vs [2, 3]; first router-input difference: layer 2, forward 1; max abs=1.953125e-03, RMS=3.657479e-06, relative L2=1.520303e-05; first expert-output difference: layer 2, forward 1; max abs=9.765625e-04, RMS=1.342353e-05, relative L2=3.541486e-04; first attention-output difference: layer 2, forward 1; max abs=2.441406e-04, RMS=5.380061e-07, relative L2=1.160552e-05; first transformer-layer-output difference: layer 2, forward 1; max abs=9.765625e-04, RMS=1.749075e-05, relative L2=1.302192e-04
+Route-locked all-layer replay (adaptive-mix-fused): 256 stock expert calls; exact BF16-boundary outputs=256/256; max abs=0.000000e+00; aggregate relative L2=0.000000e+00
+Small-M stage small-gemv gate+up projection: max abs=7.812500e-03, RMS=1.808295e-05, relative L2=1.528501e-04
+Small-M stage small-gemv SwiGLU: max abs=1.562500e-02, RMS=9.694136e-06, relative L2=7.389517e-04
+Small-M stage small-gemv down projection: max abs=1.953125e-03, RMS=1.845469e-05, relative L2=7.915385e-04
+Small-M stage small-gemv weighted combine (BF16 boundary): max abs=1.953125e-03, RMS=1.847059e-05, relative L2=8.594308e-04
+Small-M stage small-tc gate+up projection: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc SwiGLU: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc down projection: max abs=4.882812e-04, RMS=4.876947e-06, relative L2=2.091767e-04
+Small-M stage small-tc weighted combine (BF16 boundary): max abs=4.882812e-04, RMS=4.975381e-06, relative L2=2.315029e-04
+Replay stock layer-0 first-decode input, grouped: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, small-gemv: max abs=1.953125e-03, RMS=1.870620e-05, relative L2=8.704004e-04
+Replay stock layer-0 first-decode input, small-tc: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small-fused: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Stock median=0.9026s; aggregate throughput=850.88 tokens/s; peak=91.69 GiB
+Patched expert execution in all 32 layers (adaptive-mix-fused, bf16-silu).
+Greedy generated IDs match stock: True; router comparison: 256 records; expert IDs same=False (changed token rows=239); gate tensors exact=False; gate max abs=1.342297e-01, RMS=1.241012e-03, relative L2=2.295477e-03; first gate difference: layer 0, forward 1; first expert-ID difference: layer 11, forward 1, token row 76: [6, 5] vs [6, 2]
+first router-input difference: layer 0, forward 1; max abs=1.953125e-03, RMS=6.457529e-06, relative L2=5.473144e-05
+first expert-output difference: layer 0, forward 1; max abs=4.882812e-04, RMS=5.791317e-06, relative L2=2.694703e-04
+first attention-output difference: layer 0, forward 1; max abs=6.103516e-05, RMS=2.235175e-07, relative L2=1.601960e-05
+first transformer-layer-output difference: layer 0, forward 1; max abs=9.765625e-04, RMS=7.230252e-06, relative L2=2.192989e-04
+Candidate vs second stock capture: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=226); gate tensors exact=False; gate max abs=1.597428e-01, RMS=1.190253e-03, relative L2=2.201582e-03; first gate difference: layer 0, forward 1; first expert-ID difference: layer 11, forward 1, token row 70: [2, 3] vs [2, 7]; first router-input difference: layer 0, forward 1; max abs=1.953125e-03, RMS=6.457529e-06, relative L2=5.473144e-05; first expert-output difference: layer 0, forward 1; max abs=4.882812e-04, RMS=5.791317e-06, relative L2=2.694703e-04; first attention-output difference: layer 0, forward 1; max abs=6.103516e-05, RMS=2.235175e-07, relative L2=1.601960e-05; first transformer-layer-output difference: layer 0, forward 1; max abs=9.765625e-04, RMS=7.230252e-06, relative L2=2.192989e-04
+WARNING: expert IDs vary from the stock capture; route-locked expert replay is exact. Timing will be reported separately from strict route parity.
+Benchmarking all-layer Triton...
+Run 1: 1.585 s
+Triton median=1.5846s; aggregate throughput=484.67 tokens/s; peak=92.37 GiB
+
+=== batch=128; prompt length=128; new tokens/request=8 ===
+Benchmarking stock Transformers...
+Run 1: 1.108 s
+Stock repeatability: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=316); gate tensors exact=False; gate max abs=2.415358e-01, RMS=1.384377e-03, relative L2=2.560716e-03; first gate difference: layer 1, forward 1; first expert-ID difference: layer 3, forward 1, token row 82: [6, 0] vs [6, 1]; first router-input difference: layer 1, forward 1; max abs=3.906250e-03, RMS=1.262741e-05, relative L2=6.672857e-05; first expert-output difference: layer 1, forward 1; max abs=9.765625e-04, RMS=9.686994e-06, relative L2=2.691900e-04; first attention-output difference: layer 1, forward 1; max abs=2.441406e-04, RMS=1.373218e-06, relative L2=3.066760e-05; first transformer-layer-output difference: layer 1, forward 1; max abs=1.953125e-03, RMS=1.255285e-05, relative L2=1.430108e-04
+Route-locked all-layer replay (adaptive-mix-fused): 256 stock expert calls; exact BF16-boundary outputs=256/256; max abs=0.000000e+00; aggregate relative L2=0.000000e+00
+Small-M stage small-gemv gate+up projection: max abs=7.812500e-03, RMS=1.775833e-05, relative L2=1.500025e-04
+Small-M stage small-gemv SwiGLU: max abs=1.562500e-02, RMS=8.396794e-06, relative L2=6.379582e-04
+Small-M stage small-gemv down projection: max abs=1.953125e-03, RMS=1.724682e-05, relative L2=7.377341e-04
+Small-M stage small-gemv weighted combine (BF16 boundary): max abs=1.953125e-03, RMS=1.734023e-05, relative L2=8.058543e-04
+Small-M stage small-tc gate+up projection: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc SwiGLU: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc down projection: max abs=4.882812e-04, RMS=4.946650e-06, relative L2=2.115933e-04
+Small-M stage small-tc weighted combine (BF16 boundary): max abs=4.882812e-04, RMS=5.093021e-06, relative L2=2.366886e-04
+Replay stock layer-0 first-decode input, grouped: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, small-gemv: max abs=1.953125e-03, RMS=1.758378e-05, relative L2=8.171795e-04
+Replay stock layer-0 first-decode input, small-tc: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small-fused: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Stock median=1.1083s; aggregate throughput=923.97 tokens/s; peak=93.25 GiB
+Patched expert execution in all 32 layers (adaptive-mix-fused, bf16-silu).
+Greedy generated IDs match stock: True; router comparison: 256 records; expert IDs same=False (changed token rows=298); gate tensors exact=False; gate max abs=1.697510e-01, RMS=1.171147e-03, relative L2=2.166298e-03; first gate difference: layer 2, forward 1; first expert-ID difference: layer 12, forward 1, token row 90: [5, 7] vs [5, 2]
+first router-input difference: layer 1, forward 1; max abs=3.906250e-03, RMS=1.187758e-05, relative L2=6.276618e-05
+first expert-output difference: layer 1, forward 1; max abs=4.882812e-04, RMS=6.971743e-06, relative L2=1.937365e-04
+first attention-output difference: layer 1, forward 1; max abs=4.882812e-04, RMS=1.344074e-06, relative L2=3.001674e-05
+first transformer-layer-output difference: layer 1, forward 1; max abs=9.765625e-04, RMS=9.811485e-06, relative L2=1.117792e-04
+Candidate vs second stock capture: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=293); gate tensors exact=False; gate max abs=2.415358e-01, RMS=1.216034e-03, relative L2=2.249329e-03; first gate difference: layer 1, forward 1; first expert-ID difference: layer 3, forward 1, token row 82: [6, 1] vs [6, 0]; first router-input difference: layer 1, forward 1; max abs=3.906250e-03, RMS=1.733575e-05, relative L2=9.160946e-05; first expert-output difference: layer 1, forward 1; max abs=9.765625e-04, RMS=1.193495e-05, relative L2=3.316582e-04; first attention-output difference: layer 1, forward 1; max abs=4.882812e-04, RMS=1.921527e-06, relative L2=4.291278e-05; first transformer-layer-output difference: layer 1, forward 1; max abs=1.953125e-03, RMS=1.593234e-05, relative L2=1.815121e-04
+WARNING: expert IDs vary from the stock capture; route-locked expert replay is exact. Timing will be reported separately from strict route parity.
+Benchmarking all-layer Triton...
+Run 1: 2.063 s
+Triton median=2.0627s; aggregate throughput=496.44 tokens/s; peak=94.15 GiB
+
+Saved results to: /scratch/sa9876/moehotspot/logs/fused_tall_validate2_b96-128_26393975.csv

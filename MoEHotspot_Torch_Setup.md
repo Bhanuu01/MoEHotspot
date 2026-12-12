@@ -2308,3 +2308,42 @@ Findings:
 - **Headroom (upper bound, not a measurement).** If MoE reached 90% of HBM peak, the step would shorten by about 1.1 ms at batch 1 (10%), 1.4 ms at batch 4 (7%), 2.5 ms at batch 16 (9%) and 6.4 ms at batch 64 (15%). The largest remaining opportunity is batch 33-128 (grouped path: 67% of peak plus 11% unfused overhead), then the unfused small-tc epilogue at batch 1-2. At batch 4-16 the fused kernels are already at 78-81%.
 
 Caveats. One prompt length; one profiling run (no repeats); the batch-64 stock bar uses stock's grouped_mm decode; bandwidth counts only expert weights (activations and the KV cache are ignored), so true achieved bandwidth is slightly higher; 90% of peak is an assumed practical ceiling.
+
+## 104. Fused kernel for 33-128 decode rows (tile-parallel grid, tuned tall tiles) (H200)
+
+Goal (from the §103 profile): at 33-128 rows our decode used the unfused grouped path, at 67% of HBM peak plus about 11% of MoE time in separate sort/pack/scatter ops; vLLM was 1.21-1.35x faster per layer at batch 64-128 (§96). Pass bar: bit-exact, and not slower anywhere.
+
+Change (`moe_fixed_triton_baseline.py`). The fused route-sort → gate+up+SwiGLU → down+combine path (§94) now also serves calls of 33-128 tokens (more than 64 routes, "tall"). These get their own launch settings:
+- Tile-parallel grid (`TILE_GRID`). Before, one program per (expert, column tile) looped over all of that expert's row tiles, so tall batches had only 8 × column-tile programs each doing several tiles. Now axis 0 enumerates the row tiles of all experts (found from the per-expert counts inside the kernel), one tile per program. The K loop and dot tile per output element are unchanged, so results stay bit-identical.
+- Tuned tall settings: 64-row tiles, gate_up and down configs (BLOCK_N, BLOCK_K, warps, stages) = (64, 64, 4, 3). These are now the code defaults (`FUSED_TALL_DEFAULTS`); calls of up to 32 tokens are unchanged.
+- In the final configuration the adaptive threshold goes from 32 to 128: `hybrid@adaptive-mix-fused/128+graph`, so small-tc for 1-2 rows and fused for 3-128 rows. The grouped path is no longer used in decode.
+
+Job: worker allocation 26393975 (scripts `10_fused_tall` and `12_fused_tall_resume`; the first stopped at gate 2 when stock `generate()` ran out of memory at batch 96, see below). Results in `results/fused_tall_26393975/`.
+
+Tuning (`moe_fused_tall_tune.py`, synthetic Mixtral-shaped layer, CUDA graph, summed over 40/48/64/96/128 tokens). Grid × block_m first, then gate_up and down configs for the two best. All 190 candidates that launched were bitwise equal to the unfused grouped-small path (8 did not launch). Best: 3465.0 us, vs 4106.8 us for the grouped path and 4027.3 us for the fused kernel with the short-call settings (−15.6% vs grouped). With 64-row tiles the loop grid was nearly as fast (3471.5 us), so the gain comes mainly from the tall tile and launch configs.
+
+Gates:
+1. Bitwise: fused equals grouped-small at tokens 1, 2, 4, 8, 16, 24, 32, 33, 40, 48, 64, 80, 96, 112 and 128: True. Synthetic fused vs grouped speedup at 33-128 tokens: 1.11-1.22x.
+2. Route-locked replay on the real model, adaptive-mix-fused threshold 128, prompt 128: 256/256 exact (max abs 0) at batch 32, 48, 64, 96 and 128 (5/5). The first attempt passed 4/5. At batch 96, stock `generate()` OOMed in its batched_mm decode (before our kernel ran), the issue §96 fixed with `--keep-grouped-mm-decode` at batch 128. The rerun used that flag for 96 and 128.
+
+Per layer (`moe_layer_capture_bench.py` + `moe_layer_vllm_bench.py`). "Old path" is execution adaptive-mix threshold 16, i.e. the grouped kernel at these sizes; at batch 32 our deployed path was already the fused kernel, so batch 32 is not a change end to end. vLLM is not bit-exact (as in §96).
+
+| batch | stock us | old path us | new fused us | vLLM us | new vs old (time saved) | stock/new | vLLM time / new time |
+|---|---|---|---|---|---|---|---|
+| 32 | 927.4-1085.7 | 686.1-753.6 | 560.8-634.7 | 584.6-673.1 | 15.8-18.4% | 1.65-1.73x | 1.04-1.06 |
+| 48 | 946.8-1096.4 | 717.5-788.0 | 589.2-666.5 | 579.0-649.6 | 15.4-17.9% | 1.60-1.65x | 0.97-0.98 |
+| 64 | 950.7-1111.0 | 720.6-781.0 | 594.3-669.6 | 585.5-653.8 | 14.3-18.0% | 1.60-1.66x | 0.98-1.00 |
+| 96 | 970.8-1070.8 | 837.0-887.4 | 659.4-736.7 | 697.2-769.1 | 17.0-21.9% | 1.45-1.48x | 1.04-1.08 |
+| 128 | 948.0-1122.5 | 893.9-921.6 | 679.3-757.2 | 607.4-677.4 | 17.8-24.0% | 1.37-1.48x | 0.89-0.97 |
+
+End to end (`mixtral_cuda_graph_decode_benchmark.py`, prompt 128, 64 new tokens, 3 processes × 3 repeats, hybrid limit 128, prefill limit 64). Old = `hybrid@adaptive-mix-fused/32+graph` (grouped for 33-128), new = `/128` (fused for 3-128):
+
+| prompt | batch | n | TPOT old ms | TPOT new ms | TPOT new/old | TTFT old ms | TTFT new ms | TTFT new/old | total new/old | vs stock TPOT old -> new | tokens match stock (new) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 128 | 32 | 3 | 30.33 (30.30-30.33) | 30.34 (30.32-30.34) | 1.000 (1.000-1.001) | 216.58 (216.35-216.90) | 216.76 (215.70-218.31) | 1.002 (0.994-1.008) | 1.000 (1.000-1.001) | 1.52x -> 1.52x | 0/3 |
+| 128 | 48 | 3 | 36.94 (36.92-36.95) | 32.82 (32.81-32.82) | 0.888 (0.888-0.889) | 313.95 (313.04-314.69) | 314.36 (313.99-315.25) | 1.000 (0.999-1.007) | 0.902 (0.902-0.903) | 1.31x -> 1.48x | 0/3 |
+| 128 | 64 | 3 | 39.00 (38.99-39.01) | 35.10 (35.07-35.11) | 0.900 (0.900-0.900) | 412.31 (412.06-413.82) | 414.26 (413.33-414.55) | 1.003 (1.001-1.005) | 0.915 (0.914-0.915) | 1.30x -> 1.44x | 0/3 |
+| 128 | 96 | 3 | 46.85 (46.85-46.87) | 42.52 (42.48-42.52) | 0.907 (0.907-0.908) | 624.47 (620.44-626.96) | 620.69 (618.02-621.96) | 0.994 (0.992-0.996) | 0.922 (0.922-0.922) | 1.19x -> 1.32x | 0/3 |
+| 128 | 128 | 3 | 52.43 (52.42-52.44) | 48.45 (48.43-48.49) | 0.924 (0.924-0.925) | 844.01 (842.00-844.83) | 837.34 (833.29-838.03) | 0.991 (0.987-0.995) | 0.938 (0.937-0.939) | 1.15x -> 1.25x | 0/3 |
+
+Result: **pass.** Exact at every gate. Decode TPOT is 7.6-11.2% lower at batch 48-128 in every process (new/old 0.888-0.925), and unchanged at batch 32 (1.000, same kernel). Against stock TPOT at batch 48-128 we go from 1.15-1.31x to 1.25-1.48x. TTFT is unchanged (new/old 0.991-1.003: prefill of 4096+ rows goes to stock in both). Per layer we now beat vLLM at batch 32 and 96 (vLLM 4-8% slower). vLLM is 0-3% faster at batch 48-64 and 3-11% faster at batch 128, down from 21-35% in §96. Token match with stock is 0/3 at these batches for the new path as for the old: stock itself is not repeatable there (gate 2 logs, "Stock repeatability: expert IDs same=False"). The bit-exact claim rests on the route-locked replay.

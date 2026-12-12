@@ -917,13 +917,25 @@ def _fit_stages(stages, per_stage_bytes):
 
 # Calls with more than FUSED_TALL_MIN_ROUTES routes (more than 32 tokens with top-2)
 # may use their own launch settings ("tall"): MOE_FUSED_TALL_{GATE_UP,DOWN}_CONFIG,
-# MOE_FUSED_TALL_BLOCK_M and MOE_FUSED_TALL_GRID ("tiles" or "loop"). Unset means the
-# same settings as smaller calls, i.e. the behaviour before section 104.
+# MOE_FUSED_TALL_BLOCK_M and MOE_FUSED_TALL_GRID ("tiles" or "loop"). The defaults are
+# the best exact settings of the section 104 H200 sweep (job 26393975; all 190 candidates
+# were bitwise exact). MOE_FUSED_TALL_GRID=loop with MOE_FUSED_TALL_BLOCK_M=0 and the
+# tall configs set to the short ones restores the behaviour before section 104.
 FUSED_TALL_MIN_ROUTES = 64
+FUSED_TALL_DEFAULTS = {
+    "MOE_FUSED_TALL_GRID": "tiles",
+    "MOE_FUSED_TALL_BLOCK_M": "64",
+    "MOE_FUSED_TALL_GATE_UP_CONFIG": "64,64,4,3",
+    "MOE_FUSED_TALL_DOWN_CONFIG": "64,64,4,3",
+}
+
+
+def _tall_setting(key):
+    return os.environ.get(key, FUSED_TALL_DEFAULTS[key])
 
 
 def _fused_config(stage, tall=False):
-    text = os.environ.get(f"MOE_FUSED_TALL_{stage.upper()}_CONFIG", "") if tall else ""
+    text = _tall_setting(f"MOE_FUSED_TALL_{stage.upper()}_CONFIG") if tall else ""
     text = text or os.environ.get(f"MOE_FUSED_{stage.upper()}_CONFIG", "")
     block_n, block_k, warps, stages = (
         (int(v) for v in text.split(",")) if text else FUSED_CONFIGS[stage]
@@ -958,8 +970,8 @@ def fused_small_moe(x, top_experts, gates, w_gate_up, w_down, top_k):
     block_m = int(os.environ.get("MOE_FUSED_BLOCK_M", "0")) or (
         16 if routes <= 64 else 32 if routes <= 128 else 64)
     if tall:
-        block_m = int(os.environ.get("MOE_FUSED_TALL_BLOCK_M", "0")) or block_m
-    tile_grid = tall and os.environ.get("MOE_FUSED_TALL_GRID", "loop") == "tiles"
+        block_m = int(_tall_setting("MOE_FUSED_TALL_BLOCK_M") or "0") or block_m
+    tile_grid = tall and _tall_setting("MOE_FUSED_TALL_GRID") == "tiles"
     # tile grid: an upper bound on the number of row tiles; extra programs exit at once
     grid0 = triton.cdiv(routes, block_m) + experts if tile_grid else experts
     out = torch.zeros((tokens, hidden), device=x.device, dtype=torch.float32)

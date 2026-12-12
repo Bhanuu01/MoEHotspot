@@ -12,6 +12,9 @@ candidate must be bitwise equal to the unfused grouped-small path at every token
 the best exact candidate (lowest summed CUDA-graph time) is written as shell exports.
 Also reports the grouped path (the current 33-128 token path) for comparison.
 
+Since section 104 the tuned values are the code defaults; this script sets every tall
+variable explicitly (empty = the behaviour before section 104).
+
 Run on a CUDA GPU:  python moe_fused_tall_tune.py [--tokens 40,48,64,96,128] [--env-out FILE]
 """
 
@@ -60,7 +63,7 @@ def main():
         return out
 
     for key in KEYS:
-        os.environ.pop(key, None)
+        os.environ[key] = ""  # empty = pre-section-104 behaviour
     refs = [run(case, "grouped-small") for case in cases]
     grouped = [time_graph(lambda c=case: run(c, "grouped"), iters=100) for case in cases]
     current = [time_graph(lambda c=case: run(c, "grouped-small-fused"), iters=100) for case in cases]
@@ -73,8 +76,8 @@ def main():
 
     def evaluate(settings, phase):
         for key in KEYS:
-            os.environ.pop(key, None)
-        os.environ.update({k: v for k, v in settings.items() if v})
+            os.environ[key] = ""  # empty = pre-section-104 behaviour
+        os.environ.update(settings)
         try:
             outs = [run(case, "grouped-small-fused") for case in cases]
             exact = all(torch.equal(o, r) for o, r in zip(outs, refs))
@@ -118,7 +121,7 @@ def main():
         if current_best[0] is not None and (best is None or current_best[0] < best[0]):
             best = current_best
     for key in KEYS:
-        os.environ.pop(key, None)
+        os.environ[key] = ""  # empty = pre-section-104 behaviour
     fields = sorted({k for r in rows for k in r})
     with open(args.output_csv, "w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
