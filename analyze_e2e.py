@@ -149,8 +149,11 @@ def ablation(args):
             base = base or tpot[0]
             step = f"{100 * (tpot[0] / prev - 1):+.1f}%" if prev else "-"
             match = sum(r.get("tokens_match_reference") == "True" for r in rs)
+            # The tuned stage runs in its own process without stock-default, so its
+            # reference is itself; no comparison with stock is available there.
+            match = f"{match}/{len(rs)}" if tag != "tuned" else "n/a (separate process)"
             print(f"| {label} | {len(rs)} | {fmt(tpot, 3)} | {step} | {fmt(total, 3)} | "
-                  f"{base / tpot[0]:.2f}x | {match}/{len(rs)} |")
+                  f"{base / tpot[0]:.2f}x | {match} |")
             results[(prompt, batch)].append((label, tpot))
             prev = tpot[0]
     if args.plot:

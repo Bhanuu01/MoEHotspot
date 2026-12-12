@@ -2155,3 +2155,102 @@ Summary: ours is faster than stock at every point, 1.31-2.96x in end-to-end time
 Tokens. Ours produced exactly the stock-default tokens in every process at 12 of 14 points. At prompt 128, batch 8 and 16 the stock static-cache reference differs from stock-default for stock+graph as well (0/5 for both), the known BF16 reference nondeterminism of section 90; the replay gate (256/256 at batch 8 and 16) is the evidence there.
 
 Caveats. One H200 node (gh122); 64 output tokens; greedy decoding; batch at most 16 here (32-128 in section 96); vLLM compared per layer only (its full engine was not run end to end, because its scheduler, paged attention and kernels differ in ways that would not isolate the MoE kernel).
+
+## 100. Ablation: what each design step contributes (H200)
+
+Job 26366176 (`run_ablation.sbatch`, H200 gh133, 23m51s, COMPLETED 0:0, no tracebacks; `results/ablation_26366176/`). Each idea is added one at a time at four representative points, prompt 128 batch 1/4/16 and prompt 512 batch 8, 64 new tokens, 3 independent processes x 3 timed generations. Stages 1-6 run in one process per repeat. Stage 7 differs from 6 only in the fused launch configs, which are read from the environment, so it runs in a second process right after, on the same GPU in the same job. Its speedup vs stock is therefore across processes, and its token column has no stock reference. Tables from `analyze_e2e.py ablation` (`results/ablation_26366176/ablation.md`); figure `results/plots/ablation_h200.png`. Cells: median over processes (min-max); "step change" is the TPOT change from the previous stage.
+
+Stages: 1 stock Transformers, eager (grouped_mm experts); 2 + CUDA-graph decode (stock-grouped_mm+graph); 3 + Triton grouped experts for every call, prefill included (`triton@grouped+graph`); 4 + stock prefill, Triton for decode only (`hybrid@grouped+graph`); 5 + small-batch kernels (`hybrid@adaptive-mix/16+graph`: small-tc for 1-2 rows, expert-grouped small-M for 3-16); 6 + fused SwiGLU/combine kernel with untuned launch configs (`hybrid@adaptive-mix-fused/16+graph`); 7 + tuned launch configs (section 94; final system).
+
+**Prompt 128, batch 1**
+
+| stage | n | TPOT ms median (min-max) | step change | total s median (min-max) | TPOT speedup vs stock | tokens match stock |
+|---|---|---|---|---|---|---|
+| stock Transformers (eager) | 3 | 34.158 (33.685-34.295) | - | 2.195 (2.171-2.205) | 1.00x | 3/3 |
+| + CUDA-graph decode | 3 | 14.636 (14.633-14.639) | -57.2% | 0.965 (0.965-0.966) | 2.33x | 3/3 |
+| + Triton grouped experts (prefill too) | 3 | 18.170 (18.144-18.175) | +24.1% | 1.193 (1.191-1.194) | 1.88x | 3/3 |
+| + stock prefill (hybrid) | 3 | 18.145 (18.141-18.148) | -0.1% | 1.186 (1.186-1.187) | 1.88x | 3/3 |
+| + small-batch kernels | 3 | 10.426 (10.424-10.427) | -42.5% | 0.700 (0.700-0.700) | 3.28x | 3/3 |
+| + fused SwiGLU/combine (untuned) | 3 | 10.425 (10.423-10.425) | -0.0% | 0.700 (0.700-0.700) | 3.28x | 3/3 |
+| + launch tuning (final) | 3 | 10.427 (10.422-10.428) | +0.0% | 0.700 (0.700-0.700) | 3.28x | n/a (separate process) |
+
+**Prompt 128, batch 4**
+
+| stage | n | TPOT ms median (min-max) | step change | total s median (min-max) | TPOT speedup vs stock | tokens match stock |
+|---|---|---|---|---|---|---|
+| stock Transformers (eager) | 3 | 33.813 (33.667-33.829) | - | 2.188 (2.179-2.189) | 1.00x | 3/3 |
+| + CUDA-graph decode | 3 | 28.077 (28.072-28.080) | -17.0% | 1.827 (1.827-1.827) | 1.20x | 3/3 |
+| + Triton grouped experts (prefill too) | 3 | 23.525 (23.516-23.527) | -16.2% | 1.556 (1.556-1.556) | 1.44x | 3/3 |
+| + stock prefill (hybrid) | 3 | 23.502 (23.494-23.503) | -0.1% | 1.539 (1.538-1.539) | 1.44x | 3/3 |
+| + small-batch kernels | 3 | 19.340 (19.335-19.341) | -17.7% | 1.276 (1.276-1.277) | 1.75x | 3/3 |
+| + fused SwiGLU/combine (untuned) | 3 | 18.843 (18.830-18.848) | -2.6% | 1.245 (1.245-1.245) | 1.79x | 3/3 |
+| + launch tuning (final) | 3 | 18.099 (18.098-18.103) | -3.9% | 1.199 (1.198-1.199) | 1.87x | n/a (separate process) |
+
+**Prompt 128, batch 16**
+
+| stage | n | TPOT ms median (min-max) | step change | total s median (min-max) | TPOT speedup vs stock | tokens match stock |
+|---|---|---|---|---|---|---|
+| stock Transformers (eager) | 3 | 42.554 (42.176-42.555) | - | 2.802 (2.777-2.802) | 1.00x | 3/3 |
+| + CUDA-graph decode | 3 | 39.972 (39.963-39.981) | -6.1% | 2.639 (2.638-2.639) | 1.06x | 0/3 |
+| + Triton grouped experts (prefill too) | 3 | 30.591 (30.555-30.606) | -23.5% | 2.163 (2.163-2.163) | 1.39x | 0/3 |
+| + stock prefill (hybrid) | 3 | 30.585 (30.559-30.590) | -0.0% | 2.047 (2.047-2.047) | 1.39x | 0/3 |
+| + small-batch kernels | 3 | 27.586 (27.566-27.595) | -9.8% | 1.859 (1.857-1.860) | 1.54x | 0/3 |
+| + fused SwiGLU/combine (untuned) | 3 | 26.749 (26.733-26.753) | -3.0% | 1.805 (1.805-1.807) | 1.59x | 0/3 |
+| + launch tuning (final) | 3 | 26.288 (26.283-26.304) | -1.7% | 1.777 (1.776-1.778) | 1.62x | n/a (separate process) |
+
+**Prompt 512, batch 8**
+
+| stage | n | TPOT ms median (min-max) | step change | total s median (min-max) | TPOT speedup vs stock | tokens match stock |
+|---|---|---|---|---|---|---|
+| stock Transformers (eager) | 3 | 36.653 (36.385-36.657) | - | 2.532 (2.511-2.534) | 1.00x | 3/3 |
+| + CUDA-graph decode | 3 | 33.645 (33.638-33.653) | -8.2% | 2.340 (2.340-2.341) | 1.09x | 3/3 |
+| + Triton grouped experts (prefill too) | 3 | 27.582 (27.579-27.617) | -18.0% | 2.211 (2.205-2.211) | 1.33x | 3/3 |
+| + stock prefill (hybrid) | 3 | 27.554 (27.551-27.561) | -0.1% | 1.958 (1.957-1.959) | 1.33x | 3/3 |
+| + small-batch kernels | 3 | 23.807 (23.802-23.817) | -13.6% | 1.721 (1.720-1.722) | 1.54x | 3/3 |
+| + fused SwiGLU/combine (untuned) | 3 | 23.153 (23.122-23.158) | -2.7% | 1.680 (1.678-1.680) | 1.58x | 3/3 |
+| + launch tuning (final) | 3 | 22.511 (22.511-22.521) | -2.8% | 1.639 (1.639-1.640) | 1.63x | n/a (separate process) |
+
+What each step does:
+
+- **CUDA graphs (stage 2)** give the largest single gain at batch 1 (TPOT −57.2%). The gain shrinks with batch size (−17.0% at batch 4, −6.1% at 16, −8.2% at p512 b8), because launch overhead matters less as each step does more work.
+- **Triton grouped experts (stage 3)** help from batch 4 up (−16.2% to −23.5% TPOT). At batch 1 they are slower than stock+graph (+24.1%), because a grouped GEMM tile pads one row to a full tile; this is the reason the small-batch kernels exist.
+- **Stock prefill (stage 4)** leaves TPOT unchanged (−0.1% to 0.0%) but restores TTFT. Triton prefill vs stock prefill, median TTFT: 48.1 vs 43.1 ms (p128 b1), 73.7 vs 58.2 ms (p128 b4), 236.5 vs 120.3 ms (p128 b16), 471.4 vs 221.7 ms (p512 b8), 1.12-2.13x slower with Triton prefill. That is consistent with section 98 (the best Triton prefill tiling reaches 0.92-0.96x of stock; these runs use the default decode tiles). End-to-end time falls accordingly, e.g. 2.211 to 1.958 s at p512 b8.
+- **Small-batch kernels (stage 5)** are the largest kernel-side step at every point: −42.5% at batch 1, −17.7% at 4, −9.8% at 16 and −13.6% at p512 b8.
+- **Fusion (stage 6)** saves 2.6-3.0% at batch 4-16. At batch 1 it changes nothing (−0.0%), because 1-2 rows use small-tc, not the fused kernel.
+- **Launch tuning (stage 7)** saves a further 1.7-3.9% at batch 4-16, and +0.0% at batch 1, again because batch 1 does not use the fused kernel.
+
+Total, stage 1 to 7 (TPOT): 3.28x at p128 b1, 1.87x at b4, 1.62x at b16, 1.63x at p512 b8. These agree with the error-bar matrix of section 99 (3.09x, 1.80x, 1.62x, 1.61x) within 7%. The batch-1 difference comes from stock's process-to-process spread at batch 1 (section 99: up to 6.5%).
+
+Tokens. Stages 2-6 match stock-default exactly at p128 b1, b4 and p512 b8 in every process. At p128 b16 every stage, stock+graph included, differs from the stock reference (0/3), the known batch-16 reference nondeterminism (sections 90, 99).
+
+Caveats. Stage 3 uses the default grouped tiles for prefill (not the best tiles of section 98). The decode grouped tiles come from section 89. One GPU; 64 new tokens.
+
+## 101. Energy per generated token (H200)
+
+Job 26365859 (`run_energy.sbatch`, H200 gh130, 27m20s, COMPLETED 0:0, no tracebacks; `results/energy_26365859/`). It ran after the timing jobs, on its own GPU. Method (`mixtral_cuda_graph_decode_benchmark.py --energy`): `nvidia-smi --query-gpu=power.draw.instant -lms=20` samples GPU board power every 20 ms in a background reader with host timestamps. For each timed generation, the decode window (after TTFT) is trimmed by 10% at each end to stay in steady state. Decode energy = mean power over the window x decode time, divided by the number of generated decode tokens (batch x 255). This gives 108-339 power samples per run. The setup is 256 new tokens, 3 independent processes x 3 generations, at p128 b1/4/16 and p512 b8. Idle GPU power before the model loads is 119.5-121.3 W (6 readings). Power is whole-board GPU power, so it includes idle and memory power and excludes CPU and host. Table from `analyze_e2e.py energy` (`results/energy_26365859/energy.md`); figure `results/plots/energy_h200.png`. Cells: median over processes (min-max). Ratios are medians of per-process ratios (lower is better).
+
+| prompt | batch | impl | n | decode J/token median (min-max) | mean W | TPOT ms | J/token vs stock | vs stock+graph | tokens match stock |
+|---|---|---|---|---|---|---|---|---|---|
+| 128 | 1 | stock | 3 | 8.8574 (8.8255-9.0677) | 275.1 (267.9-275.2) | 32.527 (32.180-33.942) | - | - | 3/3 |
+| 128 | 1 | stock+graph | 3 | 6.7183 (6.7122-6.7270) | 454.1 (453.7-454.6) | 14.796 (14.796-14.796) | 0.76 (0.74-0.76)x | - | 0/3 |
+| 128 | 1 | ours | 3 | 4.8310 (4.8140-4.8316) | 454.7 (453.4-454.8) | 10.624 (10.617-10.624) | 0.55 (0.53-0.55)x | 0.72 (0.72-0.72)x | 1/3 |
+| 128 | 4 | stock | 3 | 4.1631 (4.1311-4.1646) | 513.1 (505.1-513.5) | 32.427 (32.408-33.015) | - | - | 3/3 |
+| 128 | 4 | stock+graph | 3 | 4.0481 (4.0428-4.0648) | 549.4 (548.9-550.9) | 29.480 (29.474-29.535) | 0.98 (0.97-0.98)x | - | 0/3 |
+| 128 | 4 | ours | 3 | 2.7681 (2.7631-2.7933) | 578.3 (576.5-582.2) | 19.152 (19.145-19.171) | 0.67 (0.66-0.67)x | 0.68 (0.68-0.69)x | 0/3 |
+| 128 | 16 | stock | 3 | 1.5929 (1.5863-1.5948) | 559.6 (558.9-563.2) | 45.363 (45.326-45.598) | - | - | 3/3 |
+| 128 | 16 | stock+graph | 3 | 1.5775 (1.5661-1.5823) | 586.9 (581.5-588.6) | 43.010 (42.997-43.049) | 0.99 (0.99-0.99)x | - | 0/3 |
+| 128 | 16 | ours | 3 | 1.1151 (1.1092-1.1156) | 614.6 (611.8-614.8) | 29.016 (29.008-29.041) | 0.70 (0.70-0.70)x | 0.70 (0.70-0.71)x | 0/3 |
+| 512 | 8 | stock | 3 | 2.4587 (2.4562-2.4603) | 531.1 (527.8-531.6) | 37.036 (36.967-37.307) | - | - | 3/3 |
+| 512 | 8 | stock+graph | 3 | 2.4257 (2.4179-2.4295) | 559.6 (557.7-560.4) | 34.701 (34.695-34.705) | 0.99 (0.98-0.99)x | - | 3/3 |
+| 512 | 8 | ours | 3 | 1.7297 (1.7111-1.7400) | 588.6 (582.5-592.5) | 23.506 (23.503-23.512) | 0.70 (0.70-0.71)x | 0.71 (0.71-0.72)x | 3/3 |
+
+Finding:
+
+- **Ours uses 30-45% less GPU energy per generated token than stock** (0.55x at batch 1, 0.67-0.70x at batch 4-16) **and 28-32% less than graph-captured stock** (0.68-0.72x).
+- **Ours draws more power while decoding than stock** (455-615 W vs 275-560 W; 700 W limit), but finishes each token 1.6-3.1x sooner, so energy per token falls.
+- **CUDA graphs alone give little energy saving at batch 4 and above** (0.98-0.99x of stock), because their speedup there is small (section 100). At batch 1 they save 24%.
+- **Energy per token falls with batch size for every implementation** (stock 8.86 J at batch 1 to 1.59 J at batch 16), because the weight traffic is shared across the batch.
+
+Tokens. These are 256-token generations. At p128 the stock static-cache reference diverges from stock-default for stock+graph (0/3 at batch 1, 4, 16) and ours (1/3, 0/3, 0/3); at p512 b8 both match 3/3. This is the long-generation stock variation seen in section 95 (differences first appear after 20-108 generated tokens with 128-token prompts). It is not specific to our kernels, since graph-captured stock shows it too. Exactness evidence remains the route-locked replay.
+
+Caveats. Board power from nvidia-smi (20 ms instant readings), not a power meter. Decode phase only (prefill energy not included). One GPU; synthetic prompts; idle power not subtracted (subtracting ~120 W would increase the relative saving).
