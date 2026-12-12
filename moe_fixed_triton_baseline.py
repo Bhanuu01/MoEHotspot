@@ -655,6 +655,7 @@ def fused_gate_up_swiglu_kernel(
     X, W, H, SortedRoutes, Counts, Offsets,
     INTER: tl.constexpr, K: tl.constexpr, TOP_K: tl.constexpr,
     BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
+    SPLIT: tl.constexpr, MIN_ROWS: tl.constexpr, MAX_ROWS: tl.constexpr,
 ):
     """Expert-grouped gate+up projection with the bf16-silu SwiGLU in the epilogue.
 
@@ -668,6 +669,9 @@ def fused_gate_up_swiglu_kernel(
     count = tl.load(Counts + expert)
     if count == 0:
         return
+    if SPLIT:  # another launch handles experts outside this row range
+        if (count < MIN_ROWS) | (count > MAX_ROWS):
+            return
     start = tl.load(Offsets + expert)
     cols = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
     ks = tl.arange(0, BLOCK_K)
@@ -706,6 +710,7 @@ def fused_down_combine_kernel(
     Hbuf, W, Out, Gates, SortedRoutes, Counts, Offsets,
     N: tl.constexpr, K: tl.constexpr, TOP_K: tl.constexpr,
     BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
+    SPLIT: tl.constexpr, MIN_ROWS: tl.constexpr, MAX_ROWS: tl.constexpr,
 ):
     """Expert-grouped down projection with the router-weighted FP32 combine.
 
@@ -720,6 +725,9 @@ def fused_down_combine_kernel(
     count = tl.load(Counts + expert)
     if count == 0:
         return
+    if SPLIT:  # another launch handles experts outside this row range
+        if (count < MIN_ROWS) | (count > MAX_ROWS):
+            return
     start = tl.load(Offsets + expert)
     cols = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
     ks = tl.arange(0, BLOCK_K)
@@ -779,6 +787,22 @@ def _fused_config(stage):
     return block_n, block_k, warps, (stages or None)
 
 
+def _fused_launches(routes, block_m):
+    """(split, BLOCK_M, min rows, max rows) for each launch of a fused stage.
+
+    Default: one launch covers every expert. With MOE_FUSED_SPLIT_ROWS=S (opt-in),
+    experts with at most S routed rows use the 16-row tile and busier experts use
+    the taller BLOCK_M tile. The choice is made on the GPU from the per-expert
+    counts: both launches always run and an expert's programs exit in the launch
+    that does not own it, so there is no host sync and the sequence stays
+    CUDA-graph capturable. Only M tiling differs, not the K accumulation order.
+    """
+    split_rows = int(os.environ.get("MOE_FUSED_SPLIT_ROWS", "0"))
+    if split_rows <= 0 or block_m <= 16 or split_rows >= routes:
+        return [(False, block_m, 0, 0)]
+    return [(True, 16, 1, split_rows), (True, block_m, split_rows + 1, routes)]
+
+
 def fused_small_moe(x, top_experts, gates, w_gate_up, w_down, top_k):
     """Decode MoE in four launches: route sort, zero-fill, gate+up+SwiGLU, down+combine.
 
@@ -806,20 +830,25 @@ def fused_small_moe(x, top_experts, gates, w_gate_up, w_down, top_k):
         16 if routes <= 64 else 32 if routes <= 128 else 64)
     out = torch.zeros((tokens, hidden), device=x.device, dtype=torch.float32)
     h = torch.empty((routes, inter), device=x.device, dtype=x.dtype)
-    bn, bk, warps, stages = _fused_config("gate_up")
-    if block_m > 16:
-        stages = _fit_stages(stages, (block_m * bk + 2 * bk * bn) * x.element_size())
-    fused_gate_up_swiglu_kernel[(experts, triton.cdiv(inter, bn))](
-        x, w_gate_up, h, sorted_routes, counts, offsets,
-        inter, k, top_k, block_m, bn, bk, **_launch_options(warps, stages),
-    )
-    bn, bk, warps, stages = _fused_config("down")
-    if block_m > 16:
-        stages = _fit_stages(stages, (block_m * bk + bk * bn) * x.element_size())
-    fused_down_combine_kernel[(experts, triton.cdiv(hidden, bn))](
-        h, w_down, out, route_gates, sorted_routes, counts, offsets,
-        hidden, inter, top_k, block_m, bn, bk, **_launch_options(warps, stages),
-    )
+    launches = _fused_launches(routes, block_m)
+    for split, rows_m, lo, hi in launches:
+        bn, bk, warps, stages = _fused_config("gate_up")
+        if rows_m > 16:
+            stages = _fit_stages(stages, (rows_m * bk + 2 * bk * bn) * x.element_size())
+        fused_gate_up_swiglu_kernel[(experts, triton.cdiv(inter, bn))](
+            x, w_gate_up, h, sorted_routes, counts, offsets,
+            inter, k, top_k, rows_m, bn, bk, split, lo, hi,
+            **_launch_options(warps, stages),
+        )
+    for split, rows_m, lo, hi in launches:
+        bn, bk, warps, stages = _fused_config("down")
+        if rows_m > 16:
+            stages = _fit_stages(stages, (rows_m * bk + bk * bn) * x.element_size())
+        fused_down_combine_kernel[(experts, triton.cdiv(hidden, bn))](
+            h, w_down, out, route_gates, sorted_routes, counts, offsets,
+            hidden, inter, top_k, rows_m, bn, bk, split, lo, hi,
+            **_launch_options(warps, stages),
+        )
     return out, counts
 
 
