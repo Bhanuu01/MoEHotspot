@@ -2011,6 +2011,62 @@ Correctness. (a) In the serving runs, per-request tokens vs the stock-default ru
 
 Caveats. Static batching only (no continuous batching, no preemption); same-length batching (no padding masks); a single GPU; synthetic arrivals and prompts; 64 requests per rate, so p99 rests on very few requests; virtual clock (host overhead between batches is not counted). The root cause of stock's run-to-run token variation at batch 1 with 128-token prompts over up to 128 generated tokens was not isolated; earlier repeatability checks used 8-64 generated tokens and did not show it.
 
+## 96. Larger batches (32, 64, 128) and per-layer sweep to 2048 rows
+
+Jobs 26365263 (`run_big_batch.sbatch`, H200 gh134, 20m08s, COMPLETED 0:0; `results/bigbatch_26365263/`) and 26364746 (`run_rows_sweep.sbatch`, 3m12s, COMPLETED 0:0; `results/rows_26364746/`). Earlier attempts: 26364118 (b128 gate OOM in stock `generate()`), 26364482 (b128 gate OOM again with a 32-token prompt; see below). Fused launch configs from section 94.
+
+**Why b128 needed a change to the stock reference.** Transformers 5.22.2 `generate()` switches the experts implementation from `grouped_mm` to `batched_mm` for decoding (`_optimize_model_for_decode`). `batched_mm` gathers one copy of the selected expert weights per route (`self.gate_up_proj[expert_ids]`), 56 GiB at 256 routes, and the stock reference ran out of memory on the 141 GB H200 at batch 128 with any prompt length. New flag `--keep-grouped-mm-decode` (mixtral_triton_generation_benchmark.py) disables that switch so the stock reference decodes with `grouped_mm`; used only for the b128 gate. Our kernels never copy weights.
+
+**Gates.** (1) Synthetic bitwise check, fused vs grouped-small, 16-128 tokens: equal at every count. (2) Route-locked all-layer replay, `adaptive-mix-fused --adaptive-threshold 128`, 8 new tokens: 256/256 exact BF16-boundary outputs, max abs 0, at batch 32, 64 (prompt 128) and 128 (prompt 128, stock grouped_mm decode reference). 3/3 passed. (3) Rows sweep (job 26364746): every one of our paths bitwise equal to every other at 1, 2, 4, ..., 2048 rows ("all our paths bitwise equal at every token count: True"); small-tc and fused are limited to 128 tokens (256 routes) and were not run above that.
+
+**Per-layer, real Mixtral decode calls** (layers 0, 15, 31; one CUDA-graph capture each; "best ours" = the faster of adaptive-mix thr16 and adaptive-mix-fused thr128; all of ours exact, vLLM never exact, rel L2 2.1e-3 to 3.3e-3):
+
+| batch | stock / best ours (range over 3 layers) | best ours / vLLM time |
+|---|---|---|
+| 1 | 1.74-1.77x | 1.067-1.078 (vLLM faster) |
+| 2 | 1.78-1.80x | 0.994-1.010 (tie) |
+| 4 | 1.81x | 0.937-0.976 (ours faster) |
+| 8 | 1.69-1.84x | 0.960-0.976 (ours faster) |
+| 16 | 1.69-1.79x | 0.964-0.971 (ours faster) |
+| 32 | 1.64-1.72x | 0.944-0.966 (ours faster) |
+| 64 | 1.26-1.33x | 1.214-1.246 (vLLM faster) |
+| 128 | 1.05-1.26x | 1.242-1.354 (vLLM faster) |
+
+**Synthetic rows sweep, 1-2048 rows** (layer-0 shapes, uniform random top-2 routing; us per MoE layer):
+
+| rows | stock | best ours (path) | vLLM | stock / best ours |
+|---|---|---|---|---|
+| 1 | 342.6 | 196.8 (small-tc) | 183.7 | 1.74x |
+| 2 | 493.0 | 263.8 (fused) | 277.5 | 1.87x |
+| 4 | 878.0 | 482.2 (fused) | 495.9 | 1.82x |
+| 8 | 1002.5 | 560.6 (fused) | 576.8 | 1.79x |
+| 16 | 953.9 | 564.3 (fused) | 583.6 | 1.69x |
+| 32 | 1049.2 | 644.2 (fused) | 686.7 | 1.63x |
+| 64 | 1060.1 | 804.7 (fused) | 666.3 | 1.32x |
+| 128 | 1038.5 | 854.2 (fused) | 693.7 | 1.22x |
+| 256 | 1045.0 | 1266.4 (grouped) | 787.3 | 0.83x |
+| 512 | 1505.5 | 2035.6 (grouped) | 1156.9 | 0.74x |
+| 1024 | 2081.4 | 3571.9 (grouped) | 1918.3 | 0.58x |
+| 2048 | 3268.7 | 7016.1 (grouped) | 3282.6 | 0.47x |
+
+Our kernels beat stock up to 128 rows and lose from 256 rows up; the cost model (section 97) puts the crossover at 161-196 rows. Rows of 256+ occur in prefill (e.g. 16 prompts x 128 tokens = 2048 rows), which the hybrid already sends to stock. vLLM's kernel is 3-7% slower than ours at 2-32 rows and 17-19% faster at 64-128 rows on this data (24-35% faster at 64-128 on the real-call data above), and matches stock at 2048 rows.
+
+**End to end, prompt 128, 64 new tokens, 5 repeats in one process** (`--hybrid-max-rows 128`; TPOT ms, speedup = stock-default TPOT / TPOT):
+
+| batch | stock | stock+graph | adaptive-mix thr16 | adaptive-mix-fused thr32 | adaptive-mix-fused thr128 | best vs stock / vs stock+graph |
+|---|---|---|---|---|---|---|
+| 32 | 45.93 | 43.30 (1.06x) | 33.97 (1.35x) | 30.63 (1.50x) | 30.63 (1.50x) | 1.50x / 1.41x |
+| 64 | 50.22 | 47.56 (1.06x) | 39.44 (1.27x) | 39.44 (1.27x) | 40.45 (1.24x) | 1.27x / 1.21x |
+| 128 | 59.84 | 57.20 (1.05x) | 52.43 (1.14x) | 52.45 (1.14x) | 52.13 (1.15x) | 1.15x / 1.10x |
+
+Output throughput at batch 128: 1977.7 tok/s (ours, fused thr128) vs 1837.5 (stock+graph) and 1772.6 (stock). TTFT equal within 1.6% across implementations (prefill is stock). Peak memory identical per batch (88.8 / 90.7 / 94.4 GiB).
+
+**Thresholds set from these data.** Fused for 3-32 rows (thr32) and grouped for 33-128 rows: at batch 64 fused thr128 is 2.6% slower than grouped (the fused kernel's 32-row tile regime, section 97), at batch 128 0.6% faster, so thr32 is the simpler rule with at most 0.6% loss. Hybrid row limit 128 (decode calls of up to 128 rows on our kernels, stock above): needed for any gain at batch 128 (stock+graph 57.20 ms vs ours 52.13-52.45 ms). The headline runs (sections 94, 99, ablation, energy) use batches up to 16 and the default limit 64, which gives identical decode paths for batch <= 64; the default was left at 64 while those jobs run so every repeat uses the same code path.
+
+**Tokens.** At batch 32-128 every implementation, including stock-default itself, produced different tokens between repeats inside one process ("repeat N tokens differ from repeat 1", 60 warnings, all implementations), so token comparisons with the reference (193-890 differing tokens) carry no information about our kernels; the route-locked replay (256/256) is the exactness evidence at these batch sizes. Likely cause: stock prefill at 4096-16384 rows is not run-to-run deterministic; not isolated.
+
+**Caveats.** One process, one capture per per-layer point (the 5-capture spread at batch 1-16 in job 26363458 was under 0.5%); real-call per-layer numbers are three layers of one prompt set; synthetic sweep uses uniform random routing; no full-model run above batch 128 (KV cache plus 87 GiB weights); the larger vLLM margin at 64-128 is in its tile configs tuned for those sizes, while our fused kernel's tall-tile configs were not tuned.
+
 ## 97. Analytical cost model for the decode paths (H200)
 
 Script `moe_cost_model.py`; inputs are the synthetic per-path layer timings of job 26363430 (dense decode grid, 1-128 tokens; `results/paths_26363430/`) and job 26364746 (1-2048 rows; `results/rows_26364746/`). Outputs: `results/paths_26363430/cost_model_train64.txt`, `results/rows_26364746/cost_model_train{256,1024}.txt`, figures `results/plots/cost_model_h200.png` and `results/plots/cost_model_rows_train{256,1024}_h200.png`.
