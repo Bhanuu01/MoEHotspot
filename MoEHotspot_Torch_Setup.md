@@ -2049,7 +2049,7 @@ Jobs 26365263 (`run_big_batch.sbatch`, H200 gh134, 20m08s, COMPLETED 0:0; `resul
 | 1024 | 2081.4 | 3571.9 (grouped) | 1918.3 | 0.58x |
 | 2048 | 3268.7 | 7016.1 (grouped) | 3282.6 | 0.47x |
 
-Our kernels beat stock up to 128 rows and lose from 256 rows up; the cost model (section 97) puts the crossover at 161-196 rows. Rows of 256+ occur in prefill (e.g. 16 prompts x 128 tokens = 2048 rows), which the hybrid already sends to stock. vLLM's kernel is 3-7% slower than ours at 2-32 rows and 17-19% faster at 64-128 rows on this data (24-35% faster at 64-128 on the real-call data above), and matches stock at 2048 rows.
+Our kernels beat stock up to 128 rows and lose from 256 rows up; the cost model (section 97) puts the crossover at 161-196 rows. Rows of 256+ occur in prefill (e.g. 16 prompts x 128 tokens = 2048 rows), which the hybrid already sends to stock. vLLM's kernel takes 3-7% longer than ours at 2-32 rows and 17-19% less time at 64-128 rows on this data (on the real-call data above our best takes 21-35% longer than vLLM at 64-128), and matches stock at 2048 rows.
 
 **End to end, prompt 128, 64 new tokens, 5 repeats in one process** (`--hybrid-max-rows 128`; TPOT ms, speedup = stock-default TPOT / TPOT):
 
@@ -2059,7 +2059,7 @@ Our kernels beat stock up to 128 rows and lose from 256 rows up; the cost model 
 | 64 | 50.22 | 47.56 (1.06x) | 39.44 (1.27x) | 39.44 (1.27x) | 40.45 (1.24x) | 1.27x / 1.21x |
 | 128 | 59.84 | 57.20 (1.05x) | 52.43 (1.14x) | 52.45 (1.14x) | 52.13 (1.15x) | 1.15x / 1.10x |
 
-Output throughput at batch 128: 1977.7 tok/s (ours, fused thr128) vs 1837.5 (stock+graph) and 1772.6 (stock). TTFT equal within 1.6% across implementations (prefill is stock). Peak memory identical per batch (88.8 / 90.7 / 94.4 GiB).
+Output throughput at batch 128: 1977.7 tok/s (ours, fused thr128) vs 1837.5 (stock+graph) and 1772.6 (stock). TTFT equal within 3% across implementations (prefill is stock). Peak memory identical per batch (88.8 / 90.7 / 94.4 GiB).
 
 **Thresholds set from these data.** Fused for 3-32 rows (thr32) and grouped for 33-128 rows: at batch 64 fused thr128 is 2.6% slower than grouped (the fused kernel's 32-row tile regime, section 97), at batch 128 0.6% faster, so thr32 is the simpler rule with at most 0.6% loss. Hybrid row limit 128 (decode calls of up to 128 rows on our kernels, stock above): needed for any gain at batch 128 (stock+graph 57.20 ms vs ours 52.13-52.45 ms). The headline runs (sections 94, 99, ablation, energy) use batches up to 16 and the default limit 64, which gives identical decode paths for batch <= 64; the default was left at 64 while those jobs run so every repeat uses the same code path.
 
