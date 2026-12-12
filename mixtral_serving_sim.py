@@ -69,6 +69,10 @@ def parse_args():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--packing", default="padded-vectorized")
     parser.add_argument("--output-csv", default="serving_sim.csv")
+    parser.add_argument("--spot-check", type=int, default=8,
+                        help="also run the first N requests of the rate-0.5 trace one at a "
+                             "time (batch 1) and compare tokens with the reference implementation")
+    parser.add_argument("--spot-check-only", action="store_true")
     return parser.parse_args()
 
 
@@ -231,7 +235,22 @@ def main():
                 server = Server(model, tokenizer, use_graph, buckets, prompt_lens, args.max_out, cap)
                 print(f"\n{label}: setup (cache allocation, warm-up, graph capture) "
                       f"{server.setup_s:.1f} s, excluded from latencies", flush=True)
-                for rate in rates:
+                if args.spot_check:
+                    trace = make_trace(args, rates[0], args.seed + int(rates[0] * 1000))
+                    singles = {}
+                    for r in trace[:args.spot_check]:
+                        _, tokens, _ = server.run_batch([r])
+                        singles[r["id"]] = tokens[0, :r["out_len"]].clone()
+                    if "spot" not in reference_tokens:
+                        reference_tokens["spot"] = singles
+                        print(f"  spot check: first {len(singles)} requests run alone (batch 1) "
+                              f"recorded as reference", flush=True)
+                    else:
+                        same = sum(torch.equal(t, reference_tokens["spot"][i])
+                                   for i, t in singles.items())
+                        print(f"  spot check: first {len(singles)} requests run alone (batch 1): "
+                              f"tokens identical to reference for {same}/{len(singles)}", flush=True)
+                for rate in ([] if args.spot_check_only else rates):
                     trace = make_trace(args, rate, args.seed + int(rate * 1000))
                     results, makespan, batches = simulate(server, trace, cap)
                     key = rate
@@ -279,6 +298,8 @@ def main():
                     set_stock_experts(model, default_experts)
                 torch.cuda.empty_cache()
 
+    if not rows:
+        return
     with open(args.output_csv, "w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
         writer.writeheader()
