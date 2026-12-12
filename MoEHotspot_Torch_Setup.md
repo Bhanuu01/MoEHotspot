@@ -2254,3 +2254,9 @@ Finding:
 Tokens. These are 256-token generations. At p128 the stock static-cache reference diverges from stock-default for stock+graph (0/3 at batch 1, 4, 16) and ours (1/3, 0/3, 0/3); at p512 b8 both match 3/3. This is the long-generation stock variation seen in section 95 (differences first appear after 20-108 generated tokens with 128-token prompts). It is not specific to our kernels, since graph-captured stock shows it too. Exactness evidence remains the route-locked replay.
 
 Caveats. Board power from nvidia-smi (20 ms instant readings), not a power meter. Decode phase only (prefill energy not included). One GPU; synthetic prompts; idle power not subtracted (subtracting ~120 W would increase the relative saving).
+
+## 102. Hybrid row limit 64 -> 128 (in progress, blocked on cluster login)
+
+Code change (local commit 903b16f): `--hybrid-max-rows` now defaults to 128 in `mixtral_cuda_graph_decode_benchmark.py`, `mixtral_decode_quality_check.py` and `mixtral_serving_sim.py` (new flag there; section 95 used a hard-coded 64). Pass `--hybrid-max-rows 64` to get the old behaviour. Sections 85-101 ran with 64, except the section 96 end-to-end runs, which used 128. Check job written: `run_limit128.sbatch`. It runs, in order: gate 1 (bitwise, 1-128 tokens); gate 2 (route-locked replay with adaptive-mix-fused threshold 32 at batch 1/4/16/64/128, needs 5/5); then end to end with limit 64 and limit 128 side by side, 5 processes, at p128 batch 1/4/16 and 64/128.
+
+Stopped 2026-12-12 14:2x UTC: the SSH control connection to login.torch.hpc.nyu.edu is gone ("Control socket ... No such file or directory"), so the job script was not copied and not submitted. Nothing ran on the cluster for this section. To resume: re-open the SSH master login (needs MFA), then copy the three changed scripts and run_limit128.sbatch to /scratch/sa9876/moehotspot/ and `sbatch run_limit128.sbatch`.
