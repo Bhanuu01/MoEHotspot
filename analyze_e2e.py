@@ -7,6 +7,10 @@ Every number printed is computed from the CSVs; nothing is typed by hand.
              and vs stock+graph (ratio of medians, and the min-max of per-process ratios)
   ablation   waterfall over the ablation stages (run_ablation.sbatch), TPOT and total
   energy     decode joules per generated token and mean watts (run_energy.sbatch)
+  compare    old vs new variant of one change: TPOT, TTFT and total time per (prompt,
+             batch), new/old as ratio of medians and min-max of per-process ratios.
+             A variant is an implementation (--old/--new) and optionally a file-name
+             tag captured by --tag-regex (--old-tag/--new-tag), e.g. hybrid limit L64/L128.
 
 Usage:
   python analyze_e2e.py errorbars "results/report_e2e_*/report_e2e_p*_r*_*.csv" [--plot out.png]
@@ -229,13 +233,66 @@ def energy(args):
         print(f"Saved {args.plot}")
 
 
+def compare(args):
+    rows = defaultdict(list)
+    files = sorted(glob.glob(args.files))
+    if not files:
+        raise SystemExit(f"No files match {args.files}")
+    for path in files:
+        name = path.rsplit("/", 1)[-1]
+        tag = re.search(args.tag_regex, name).group(1) if args.tag_regex else ""
+        repeat = int(re.search(r"_r(\d+)_", name).group(1))
+        for row in csv.DictReader(open(path)):
+            if row.get("status") != "ok":
+                print(f"  not ok: {name} b{row.get('batch')} {row.get('implementation')}: {row.get('status')}")
+                continue
+            row["_repeat"] = repeat
+            rows[(tag, int(row["prompt_length"]), int(row["batch"]), row["implementation"])].append(row)
+    print(f"{len(files)} files")
+    old = (args.old_tag, args.old)
+    new = (args.new_tag, args.new or args.old)
+    cells = sorted({(p, b) for (t, p, b, i) in rows if (t, i) in (old, new)})
+    print(f"\nold = {old[1]} {old[0]}; new = {new[1]} {new[0]}; median (min-max) over processes; "
+          f"new/old < 1 means new is faster\n")
+    print("| prompt | batch | n | TPOT old ms | TPOT new ms | TPOT new/old | TTFT old ms | TTFT new ms | "
+          "TTFT new/old | total new/old | vs stock TPOT old -> new | tokens match stock (new) |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for prompt, batch in cells:
+        ko, kn = (old[0], prompt, batch, old[1]), (new[0], prompt, batch, new[1])
+        if not rows.get(ko) or not rows.get(kn):
+            print(f"| {prompt} | {batch} | missing |")
+            continue
+        out = [str(prompt), str(batch), str(min(len(rows[ko]), len(rows[kn])))]
+        for field in ("tpot_ms", "ttft_ms"):
+            out.append(fmt(stats([float(r[field]) for r in rows[ko]])))
+            out.append(fmt(stats([float(r[field]) for r in rows[kn]])))
+            ratio = paired_ratio(rows, kn, ko, field)
+            out.append(fmt(ratio[0], 3) if ratio else "n/a")
+        ratio = paired_ratio(rows, kn, ko, "total_s")
+        out.append(fmt(ratio[0], 3) if ratio else "n/a")
+        speed = []
+        for tag, key in ((old[0], ko), (new[0], kn)):
+            ratio = paired_ratio(rows, (tag, prompt, batch, STOCK), key, "tpot_ms")
+            speed.append(f"{ratio[0][0]:.2f}x" if ratio else "n/a")
+        out.append(" -> ".join(speed))
+        match = [r.get("tokens_match_reference", "") for r in rows[kn]]
+        out.append(f"{match.count('True')}/{len(match)}")
+        print("| " + " | ".join(out) + " |")
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("errorbars", "ablation", "energy"))
+    parser.add_argument("mode", choices=("errorbars", "ablation", "energy", "compare"))
     parser.add_argument("files")
     parser.add_argument("--plot", default="")
+    parser.add_argument("--old", default="", help="compare: old implementation name")
+    parser.add_argument("--new", default="", help="compare: new implementation (default: --old)")
+    parser.add_argument("--tag-regex", default="", help="compare: regex with one group, on file names")
+    parser.add_argument("--old-tag", default="")
+    parser.add_argument("--new-tag", default="")
     args = parser.parse_args()
-    {"errorbars": errorbars, "ablation": ablation, "energy": energy}[args.mode](args)
+    {"errorbars": errorbars, "ablation": ablation, "energy": energy,
+     "compare": compare}[args.mode](args)
 
 
 if __name__ == "__main__":
