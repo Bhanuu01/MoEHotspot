@@ -180,7 +180,8 @@ def main():
                         experts.forward = make_hybrid_forward(
                             stock_forward, experts.forward, args.hybrid_max_rows)
                 try:
-                    runner = GreedyStaticRunner(model, ids, 40, tokenizer.eos_token_id)
+                    # room for 3+5 eager steps and, after capture, 3 + 5 + 50 + 10 graph replays
+                    runner = GreedyStaticRunner(model, ids, 100, tokenizer.eos_token_id)
                     # 1. eager attribution
                     hooks = Ranges(model)
                     runner.reset()
