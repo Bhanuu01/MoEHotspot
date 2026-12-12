@@ -2,6 +2,8 @@
 
 This log records the commands run, the outputs observed, the scripts created, and the current next step. One-time Microsoft device-login PINs are intentionally omitted.
 
+> Repository layout note (2026-12-12): job scripts (`run_*.sbatch`, `run_*.sh`, `queue_final/`) now live in `jobs/`; early diagnostic scripts in `tools/diagnostics/`; result folders superseded by later sections in `results/archive/` (see `results/README.md`). Paths below have been updated; job scripts are referred to by file name and are run from the cluster working directory.
+
 ## Current status (updated 2026-12-11)
 
 - Hardware and model: one NVIDIA H200, real `mistralai/Mixtral-8x7B-Instruct-v0.1` in BF16, Hugging Face Transformers, greedy decoding. Earlier synthetic work used an A100 (Sections 7–19).
@@ -170,14 +172,14 @@ The scripts are present in `/scratch/sa9876/moehotspot/`, as confirmed by runnin
 
 ## 7. Tiny synthetic MoE correctness check
 
-Script: `moe_correctness_smoke.py`.
+Script: `tools/diagnostics/moe_correctness_smoke.py`.
 
 It compares a straightforward token-by-token PyTorch reference against a packed per-expert PyTorch path. It checks expert routing, gate values, expert computation, and output combination. This tiny case is for correctness only, not performance.
 
 Command:
 
 ```bash
-python moe_correctness_smoke.py
+python tools/diagnostics/moe_correctness_smoke.py
 ```
 
 Observed A100 output:
@@ -193,14 +195,14 @@ PASS: routing, packing, expert computation, and output combination agree.
 
 ## 8. Mixtral-shaped single-layer correctness check
 
-Script: `moe_mixtral_layer_correctness.py`.
+Script: `tools/diagnostics/moe_mixtral_layer_correctness.py`.
 
 This uses synthetic BF16 weights with one layer shaped like Mixtral 8x7B: 8 experts, top-2 routing, hidden size 4096, intermediate size 14336, and 16 tokens. It is still not a real Mixtral checkpoint or a performance benchmark.
 
 Command:
 
 ```bash
-python moe_mixtral_layer_correctness.py
+python tools/diagnostics/moe_mixtral_layer_correctness.py
 ```
 
 Observed A100 output:
@@ -853,9 +855,9 @@ Inspect the installed Transformers Mixtral sparse MoE block and identify its rou
 
 The upstream Transformers [`modeling_mixtral.py`](https://github.com/huggingface/transformers/blob/main/src/transformers/models/mixtral/modeling_mixtral.py) places the replaceable computation in `MixtralSparseMoeBlock.forward`: it calls the original `self.gate(hidden_states)` to obtain `top_k_weights` and `top_k_index`, then calls `self.experts(hidden_states, top_k_index, top_k_weights)`. `MixtralExperts` stores `gate_up_proj` as `[experts, 2 * intermediate, hidden]` and `down_proj` as `[experts, hidden, intermediate]`. The user's pasted source from the installed HPC environment has this same structure.
 
-The local `mixtral_real_layer_triton_check.py` harness was created and syntax-checked. It loads the actual checkpoint, captures the input to the first MoE block during a normal model forward, asks the unchanged router for top-2 IDs and gate weights, and compares the standard Transformers expert output against the existing Triton `grouped` and `small-gemv` paths. It supplies the original stacked model weights directly, slicing gate/up as views and passing the combined parameter to avoid making a full extra copy. It does not modify model code or patch full-model inference. The test defaults to 8 token rows so both current Triton paths can be tested.
+The local `tools/diagnostics/mixtral_real_layer_triton_check.py` harness was created and syntax-checked. It loads the actual checkpoint, captures the input to the first MoE block during a normal model forward, asks the unchanged router for top-2 IDs and gate weights, and compares the standard Transformers expert output against the existing Triton `grouped` and `small-gemv` paths. It supplies the original stacked model weights directly, slicing gate/up as views and passing the combined parameter to avoid making a full extra copy. It does not modify model code or patch full-model inference. The test defaults to 8 token rows so both current Triton paths can be tested.
 
-First H200 attempt (job active on `gh109`, user command `python mixtral_real_layer_triton_check.py --tokens 8`): the normal model forward captured 8 rows of width 4096; router top-2 expert IDs were `[[5,1],[5,2],[6,3],[4,1],[6,2],[3,2],[5,3],[7,3]]`. Counts `[0,2,3,4,1,3,2,1]` matched in the original router and grouped Triton result (16 assignments total). Grouped Triton-versus-Transformers raw output diagnostics were max abs `2.268553e-03`, RMS `1.198842e-04`, relative L2 `1.983829e-03`. The run then stopped because `torch.testing.assert_close` defaults to requiring equal dtypes: the custom prototype returns an FP32 accumulator while Transformers returns BF16. This was a dtype-check failure, not a reported closeness failure. The small-GEMV case did not run because the process stopped at the grouped assertion.
+First H200 attempt (job active on `gh109`, user command `python tools/diagnostics/mixtral_real_layer_triton_check.py --tokens 8`): the normal model forward captured 8 rows of width 4096; router top-2 expert IDs were `[[5,1],[5,2],[6,3],[4,1],[6,2],[3,2],[5,3],[7,3]]`. Counts `[0,2,3,4,1,3,2,1]` matched in the original router and grouped Triton result (16 assignments total). Grouped Triton-versus-Transformers raw output diagnostics were max abs `2.268553e-03`, RMS `1.198842e-04`, relative L2 `1.983829e-03`. The run then stopped because `torch.testing.assert_close` defaults to requiring equal dtypes: the custom prototype returns an FP32 accumulator while Transformers returns BF16. This was a dtype-check failure, not a reported closeness failure. The small-GEMV case did not run because the process stopped at the grouped assertion.
 
 The local harness was patched to cast the Triton result to the reference/model-boundary dtype before computing comparison diagnostics and asserting. This matches the BF16 output boundary expected in `MixtralExperts`. The corrected script was copied to Torch and rerun on an H200 (`gh110`).
 
@@ -876,7 +878,7 @@ The next task is a one-block integration check: keep Mixtral's router call intac
 
 ## 26. One-block full-forward integration check prepared (2026-11-11)
 
-The local `mixtral_one_block_forward_check.py` script was created and syntax-checked. It loads the real model, records the standard full-forward logits and router IDs/gates for every Mixtral layer, then replaces only the first layer's `experts.forward` for a second full forward. The router module, checkpoint parameters, and all later expert blocks remain unchanged. The replacement calls `fixed_grouped_moe` with the original layer's stacked `gate_up_proj` / `down_proj` parameters and the top-2 IDs/gates supplied by Mixtral's router, then casts the FP32 accumulation to the layer input dtype. It reports full-logit error and per-layer route/gate agreement; later routing is measured, not assumed to remain identical.
+The local `tools/diagnostics/mixtral_one_block_forward_check.py` script was created and syntax-checked. It loads the real model, records the standard full-forward logits and router IDs/gates for every Mixtral layer, then replaces only the first layer's `experts.forward` for a second full forward. The router module, checkpoint parameters, and all later expert blocks remain unchanged. The replacement calls `fixed_grouped_moe` with the original layer's stacked `gate_up_proj` / `down_proj` parameters and the top-2 IDs/gates supplied by Mixtral's router, then casts the FP32 accumulation to the layer input dtype. It reports full-logit error and per-layer route/gate agreement; later routing is measured, not assumed to remain identical.
 
 The script accepts `--execution grouped` or `--execution small-gemv` and defaults to 8 input tokens so both existing candidate paths can be tested. It performs two full model forwards and is a correctness/integration check, not a generation or latency benchmark. It uses the provisional `atol=2e-2, rtol=2e-2` only as a diagnostic threshold. The grouped run has now been executed on H200 (`gh110`).
 
@@ -911,21 +913,21 @@ The original H200 allocation, job `22606439`, later ended with Slurm state `TIME
 
 The user obtained a new interactive H200 allocation: Slurm job `22721431`, node `gh110`, account `torch_pr_1048_tandon_priority`, requested as one H200 for 3 hours with 8 CPUs and 64 GB host RAM. The user is now at the compute-node shell. This is the correct resource to rerun the real-weight route-locked check, rather than the synthetic adaptive sweep.
 
-The corrected local `mixtral_real_layer_triton_check.py` has not yet been transferred to Torch. Upload that file to `/scratch/sa9876/moehotspot/` through the DTN, then on `gh110` check `nvidia-smi`, activate the project virtual environment, set the Triton cache, and run:
+The corrected local `tools/diagnostics/mixtral_real_layer_triton_check.py` has not yet been transferred to Torch. Upload that file to `/scratch/sa9876/moehotspot/` through the DTN, then on `gh110` check `nvidia-smi`, activate the project virtual environment, set the Triton cache, and run:
 
 ```bash
 cd /scratch/$USER/moehotspot
 source /scratch/$USER/moehotspot/venv/bin/activate
 export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
 export TRITON_DEFAULT_FP_FUSION=1
-python mixtral_real_layer_triton_check.py --tokens 8
+python tools/diagnostics/mixtral_real_layer_triton_check.py --tokens 8
 ```
 
 The corrected harness compares both grouped and small-GEMV against the standard Transformers expert output using the real model's original route IDs, gate weights, and expert weights. It casts the Triton result to the BF16 model-boundary dtype before `assert_close`, addressing the prior dtype-only assertion failure. Capture the raw max-absolute, RMS, and relative-L2 errors for both paths and whether each passes the provisional `atol=2e-2, rtol=2e-2` check. No result from job `22721431` has been received yet; do not record a pass until the pasted output confirms it.
 
 ## 27. Full-forward mismatch diagnostics expanded (2026-11-11)
 
-Updated local `mixtral_one_block_forward_check.py` to gather information missing from the first grouped integration run:
+Updated local `tools/diagnostics/mixtral_one_block_forward_check.py` to gather information missing from the first grouped integration run:
 
 - Compare the first MoE expert-module output directly between standard Transformers and Triton.
 - Compare hidden states after each transformer layer using max absolute, RMS, and relative-L2 error. This locates where an initial numerical difference grows.
@@ -934,7 +936,7 @@ Updated local `mixtral_one_block_forward_check.py` to gather information missing
 
 These are diagnostics only: they do not change the Triton kernel, route selection, model weights, or provisional assertion threshold. BF16 accumulation/cast order remains a hypothesis until the results identify the first point of divergence.
 
-The updated local script has not yet been copied to Torch or run on an H200. After transfer, run `python mixtral_one_block_forward_check.py --tokens 8 --execution grouped` in an allocated H200 job and retain the full output. Use the layer-0 expert output and per-layer hidden-state deltas to decide whether BF16 accumulation semantics need to be changed. Do not infer a speedup or loosen the tolerance from this diagnostic run.
+The updated local script has not yet been copied to Torch or run on an H200. After transfer, run `python tools/diagnostics/mixtral_one_block_forward_check.py --tokens 8 --execution grouped` in an allocated H200 job and retain the full output. Use the layer-0 expert output and per-layer hidden-state deltas to decide whether BF16 accumulation semantics need to be changed. Do not infer a speedup or loosen the tolerance from this diagnostic run.
 
 ## 28. Expanded grouped full-forward diagnostics and BF16 combine experiment (2026-11-11)
 
@@ -978,13 +980,13 @@ Next isolate the first layer *before route combination*: capture the original hi
 
 ## 29. Real Mixtral per-stage parity diagnostic prepared (2026-11-11)
 
-Created local `mixtral_stage_parity_check.py`. It loads the local Mixtral checkpoint, captures the first MoE block's actual hidden rows and router outputs from an unchanged full-model forward, then feeds those same rows, expert IDs, gates, and checkpoint weights through the grouped Triton projections and SwiGLU kernel. It separately computes Transformers/PyTorch per-expert gate+up `F.linear`, `F.silu(gate) * up`, and down `F.linear` outputs on the identical routed rows. It compares each stage and weighted per-route contributions after BF16 conversion, then compares the BF16 combine. The check is a real-weight, route-locked single-layer numerical diagnostic, not a performance benchmark.
+Created local `tools/diagnostics/mixtral_stage_parity_check.py`. It loads the local Mixtral checkpoint, captures the first MoE block's actual hidden rows and router outputs from an unchanged full-model forward, then feeds those same rows, expert IDs, gates, and checkpoint weights through the grouped Triton projections and SwiGLU kernel. It separately computes Transformers/PyTorch per-expert gate+up `F.linear`, `F.silu(gate) * up`, and down `F.linear` outputs on the identical routed rows. It compares each stage and weighted per-route contributions after BF16 conversion, then compares the BF16 combine. The check is a real-weight, route-locked single-layer numerical diagnostic, not a performance benchmark.
 
 The first run was made on H200 job `22743635` (`gh109`), but its stage error metrics are invalid due to a reference-row indexing bug discovered after the run; see Section 30. The corrected script has not yet been copied to Torch or rerun. Do not interpret the first run's large reported stage errors as a Triton failure.
 
 ## 30. Stage diagnostic indexing bug found and corrected (2026-11-11)
 
-The first H200 run of `mixtral_stage_parity_check.py` reported very large projection-stage errors (for example gate/up relative L2 `3.989`) and combined-output relative L2 `89.07`. Inspection found a bug in the diagnostic, not evidence of a kernel defect: Triton intermediates were stored in padded expert segments, while the PyTorch reference intermediates were filled at compact route indices. The comparison then indexed both sides with padded physical row positions, which selected mismatched/zero reference rows.
+The first H200 run of `tools/diagnostics/mixtral_stage_parity_check.py` reported very large projection-stage errors (for example gate/up relative L2 `3.989`) and combined-output relative L2 `89.07`. Inspection found a bug in the diagnostic, not evidence of a kernel defect: Triton intermediates were stored in padded expert segments, while the PyTorch reference intermediates were filled at compact route indices. The comparison then indexed both sides with padded physical row positions, which selected mismatched/zero reference rows.
 
 Corrected the script so PyTorch reference stages are stored compactly in sorted route order and compared against `Triton[valid_positions]`. Route weights and token IDs remain in the same stable expert-sorted order. The prior run's printed stage metrics must be discarded. No conclusion about which kernel stage diverges can be drawn from that run.
 
@@ -1021,7 +1023,7 @@ Combined BF16 expert-order sum relative L2: current 1.386986e-03; candidate 3.21
 
 For this single layer/input, rounding SiLU to BF16 before multiplying by the up branch exactly matched the PyTorch SwiGLU activation tensor. The candidate reduced combined-layer relative L2 error by about 4.3x and halved maximum absolute combined error (`3.90625e-03` to `1.953125e-03`). This identifies the first measured numeric difference and supports using this activation order in the next integration experiment. It does not establish full-model correctness or cover other inputs.
 
-Added `--activation-mode current|bf16-silu` to local `mixtral_one_block_forward_check.py` and `activation_mode` selection in `fixed_grouped_moe`; the default remains `current`. Next, transfer the updated `moe_fixed_triton_baseline.py` and `mixtral_one_block_forward_check.py`, then run the 8-token grouped full-forward comparison with `--activation-mode bf16-silu --combine-mode fp32`. Compare layer-0 expert output, per-layer hidden errors, gate deltas, logits, argmax agreement, and KL against the prior FP32-combine/current-activation result. Do not switch defaults or claim a speedup until the full-forward comparison improves and is repeated on additional inputs.
+Added `--activation-mode current|bf16-silu` to local `tools/diagnostics/mixtral_one_block_forward_check.py` and `activation_mode` selection in `fixed_grouped_moe`; the default remains `current`. Next, transfer the updated `moe_fixed_triton_baseline.py` and `tools/diagnostics/mixtral_one_block_forward_check.py`, then run the 8-token grouped full-forward comparison with `--activation-mode bf16-silu --combine-mode fp32`. Compare layer-0 expert output, per-layer hidden errors, gate deltas, logits, argmax agreement, and KL against the prior FP32-combine/current-activation result. Do not switch defaults or claim a speedup until the full-forward comparison improves and is repeated on additional inputs.
 
 ### H200 one-block full-forward result with BF16-rounded SiLU
 
@@ -1035,7 +1037,7 @@ The user subsequently ran the BF16-rounded-SiLU grouped full-forward check at to
 
 ## 32. All-layer Triton integration check prepared (2026-11-13)
 
-Added `--patch-scope first|all` to local `mixtral_one_block_forward_check.py`. The default preserves the prior layer-0-only check. `--patch-scope all` temporarily replaces expert execution in all 32 Mixtral layers with the selected Triton grouped path while leaving each layer's original router and weights intact. The existing route/gate hooks and hidden-state/logit diagnostics then verify whether exact agreement holds when small numeric differences can accumulate across Triton execution in every layer. The `finally` block restores every original experts `forward` method.
+Added `--patch-scope first|all` to local `tools/diagnostics/mixtral_one_block_forward_check.py`. The default preserves the prior layer-0-only check. `--patch-scope all` temporarily replaces expert execution in all 32 Mixtral layers with the selected Triton grouped path while leaving each layer's original router and weights intact. The existing route/gate hooks and hidden-state/logit diagnostics then verify whether exact agreement holds when small numeric differences can accumulate across Triton execution in every layer. The `finally` block restores every original experts `forward` method.
 
 At preparation time, this edit was local and untested; it was subsequently transferred and run on H200. The confirmed result is recorded below.
 
@@ -1324,7 +1326,7 @@ The user's `grep -n "one expert at a time"` produced no visible match. That lite
 
 The user confirmed on HPC that `moe_fixed_triton_baseline.py` contains `for expert_idx in range(experts)` at line 333. Therefore the repeated BF16-ordered mismatch was observed with the sequential per-expert combine correction actually present; this combine change did not restore long-prompt parity. The first mismatch remains at layer 0's expert output during the 512-token prefill, followed by changed routes at layer 1. The generated token IDs still match for 8 outputs, but this does not satisfy route parity.
 
-Expanded `mixtral_one_block_forward_check.py` locally so grouped execution can accept a long input (the former 16-token limit now applies only to small-GEMV), and changed it to use the same first prompt and token-extension helper as the generation benchmark. This checker runs a single full-model forward, patches only layer 0, and reports the first expert-output difference, route/gate differences, hidden-state errors, and logits; it avoids autoregressive decode and isolates the prompt-pass discrepancy using the same 512 token IDs. The updated checker and current `moe_fixed_triton_baseline.py` have not yet been transferred or run on HPC.
+Expanded `tools/diagnostics/mixtral_one_block_forward_check.py` locally so grouped execution can accept a long input (the former 16-token limit now applies only to small-GEMV), and changed it to use the same first prompt and token-extension helper as the generation benchmark. This checker runs a single full-model forward, patches only layer 0, and reports the first expert-output difference, route/gate differences, hidden-state errors, and logits; it avoids autoregressive decode and isolates the prompt-pass discrepancy using the same 512 token IDs. The updated checker and current `moe_fixed_triton_baseline.py` have not yet been transferred or run on HPC.
 
 Next: transfer both updated files and run the one-block checker with 512 input tokens, grouped execution, `bf16-ordered` combine, BF16-rounded SiLU, and `--patch-scope first`. If layer-0 output differs, follow with a fixed-route stage diagnostic (gate+up, SwiGLU, down projection, then combine); if layer 0 matches, investigate where later layers begin to drift. Do not collect performance numbers in this correctness diagnostic.
 
@@ -1332,14 +1334,14 @@ Next: transfer both updated files and run the one-block checker with 512 input t
 
 The user ran the single-forward check on the same 512-token prompt, patching only layer 0 with grouped execution, BF16-ordered combine, and BF16-rounded SiLU. The layer-0 router IDs and gates matched stock exactly, but the layer-0 expert output differed (max abs `3.906250e-03`, RMS `6.350662e-05`, relative L2 `2.695653e-03`). Layer 1 then showed changed expert IDs for 3 prompt rows; route changes spread to later layers. Hidden-state relative-L2 error rose from `2.243917e-03` after layer 0 to `1.251507e-01` after layer 31. Full-forward logits had max abs `11.78125`, RMS `0.4866785`, relative L2 `0.1612941`; one of 512 per-position top-1 predictions differed and mean KL was `3.290861e-04`. This is not generation timing. It demonstrates that the small layer-0 MoE output discrepancy can lead to substantial full-network divergence even though the router's initial IDs/gates are unchanged. The one-block check does not identify which internal stage causes that layer-0 discrepancy.
 
-Updated `mixtral_stage_parity_check.py` locally to accept 512 tokens, use the same `PROMPTS[0]` tokenization as the generation benchmark, print only the first 8 route rows plus expert load counts, and combine each expert's contributions in sequential expert order. It reports gate+up, both SwiGLU variants, down projection, per-route weighted contributions, and combined layer output on the actual stock layer-0 prefill inputs/routes/gates. This updated diagnostic has not been transferred or run on HPC. Next transfer it along with `moe_fixed_triton_baseline.py` and run `python mixtral_stage_parity_check.py --tokens 512`; use the first stage with a material error to guide the fix. Do not run another full-model or performance sweep until layer-0 parity is understood.
+Updated `tools/diagnostics/mixtral_stage_parity_check.py` locally to accept 512 tokens, use the same `PROMPTS[0]` tokenization as the generation benchmark, print only the first 8 route rows plus expert load counts, and combine each expert's contributions in sequential expert order. It reports gate+up, both SwiGLU variants, down projection, per-route weighted contributions, and combined layer output on the actual stock layer-0 prefill inputs/routes/gates. This updated diagnostic has not been transferred or run on HPC. Next transfer it along with `moe_fixed_triton_baseline.py` and run `python tools/diagnostics/mixtral_stage_parity_check.py --tokens 512`; use the first stage with a material error to guide the fix. Do not run another full-model or performance sweep until layer-0 parity is understood.
 
 
 ## 51. Layer-0 prefill stage comparison (2026-12-04)
 
 The user ran the stage diagnostic on the same 512-token first prompt. Layer 0 routed `1024` token-expert rows across experts as `[128, 141, 66, 210, 129, 187, 56, 107]`, showing nonuniform expert loads for this prompt. Gate+up projection matched the Transformers per-expert reference exactly. The current SwiGLU path differed (relative L2 `2.366979e-03`), while the BF16-rounded-SiLU activation matched exactly. With the BF16-rounded-SiLU candidate, down projection relative L2 fell to `2.400322e-04`; weighted contributions were at `2.293481e-04` relative L2 and the manually combined BF16 output at `2.363760e-04`. The current activation path had larger down-projection/contribution/combine differences (relative L2 `2.105864e-03`, `2.856960e-03`, and `2.854272e-03`, respectively). This confirms that matching Transformers' BF16 SiLU intermediate is important; the remaining staged grouped projection/combine error is much smaller but nonzero.
 
-There is a discrepancy to resolve before choosing a fix: the preceding full one-block run with BF16-rounded SiLU and BF16-ordered combine reported a first-layer expert-output relative-L2 error of `2.695653e-03`, about an order of magnitude larger than the stage script's manually reconstructed combined-output error (`2.363760e-04`). The two diagnostics used the same intended prompt/routes, but the staged check has not yet compared its manual recombination directly against `fixed_grouped_moe`'s output. Updated `mixtral_stage_parity_check.py` locally to run the actual `fixed_grouped_moe` output under both `fp32` and `bf16-ordered` combine using the captured stock first-layer inputs/routes/gates, then compare each against both stock output and the stage reconstruction. This reconciliation code has not been transferred or run on HPC.
+There is a discrepancy to resolve before choosing a fix: the preceding full one-block run with BF16-rounded SiLU and BF16-ordered combine reported a first-layer expert-output relative-L2 error of `2.695653e-03`, about an order of magnitude larger than the stage script's manually reconstructed combined-output error (`2.363760e-04`). The two diagnostics used the same intended prompt/routes, but the staged check has not yet compared its manual recombination directly against `fixed_grouped_moe`'s output. Updated `tools/diagnostics/mixtral_stage_parity_check.py` locally to run the actual `fixed_grouped_moe` output under both `fp32` and `bf16-ordered` combine using the captured stock first-layer inputs/routes/gates, then compare each against both stock output and the stage reconstruction. This reconciliation code has not been transferred or run on HPC.
 
 Next: transfer the updated stage script and run it again at 512 tokens. Compare the four new `fixed_grouped_moe output` lines with the manual combined-output metrics. Only after reconciling this should we modify arithmetic or revisit full-model generation. No speed claim follows from this stage diagnostic.
 
@@ -1348,29 +1350,29 @@ Next: transfer the updated stage script and run it again at 512 tokens. Compare 
 
 Correction to the previous entry: the pasted stage-check output did not contain the newer actual-Transformers-output comparison. Its labels “vs stock expert output” referred to the script's manually reconstructed per-expert `F.linear` reference, not a captured output from `first_moe.experts`. Therefore the reported BF16-ordered relative-L2 error `2.363760e-04` and FP32-combine error `2.275077e-03` do not establish parity against the real Transformers module. They only compare two implementations against that manual reconstruction. The stage diagnostic's finding that BF16-rounded SiLU exactly matched the rounded activation candidate remains useful, but the true expert-module comparison was missing from that run.
 
-The user then reran `mixtral_one_block_forward_check.py` for the same 512-token prompt, grouped path, BF16-ordered combine, BF16-SiLU activation, and first-layer-only patch. This checker captures the actual stock expert-module output. It reports layer-0 expert-output max abs `3.906250e-03`, RMS `6.350662e-05`, relative L2 `2.695653e-03`. Layer 0 routes and gates match, but 3 rows already route differently in layer 1; differences spread through later layers. Final-logit relative L2 is `0.1612941`, one of 512 next-token argmaxes differs, and mean per-position KL is `3.290861e-04`. Thus the full-model parity issue is real and the manually reconstructed `2.36e-4` figure was not evidence against it.
+The user then reran `tools/diagnostics/mixtral_one_block_forward_check.py` for the same 512-token prompt, grouped path, BF16-ordered combine, BF16-SiLU activation, and first-layer-only patch. This checker captures the actual stock expert-module output. It reports layer-0 expert-output max abs `3.906250e-03`, RMS `6.350662e-05`, relative L2 `2.695653e-03`. Layer 0 routes and gates match, but 3 rows already route differently in layer 1; differences spread through later layers. Final-logit relative L2 is `0.1612941`, one of 512 next-token argmaxes differs, and mean per-position KL is `3.290861e-04`. Thus the full-model parity issue is real and the manually reconstructed `2.36e-4` figure was not evidence against it.
 
-I corrected the local `mixtral_stage_parity_check.py` to hook and save the actual Transformers expert-module output, then report both `fp32` and `bf16-ordered` `fixed_grouped_moe` results against that captured output as well as against the manual references. The actual-stock comparison is now inside the loop for both combine modes. This corrected diagnostic still needs to be transferred to HPC and run at 512 tokens. Next compare its actual-module error metrics with the one-block check before changing arithmetic or making speed claims. No performance result follows from these correctness checks.
+I corrected the local `tools/diagnostics/mixtral_stage_parity_check.py` to hook and save the actual Transformers expert-module output, then report both `fp32` and `bf16-ordered` `fixed_grouped_moe` results against that captured output as well as against the manual references. The actual-stock comparison is now inside the loop for both combine modes. This corrected diagnostic still needs to be transferred to HPC and run at 512 tokens. Next compare its actual-module error metrics with the one-block check before changing arithmetic or making speed claims. No performance result follows from these correctness checks.
 
 ## 53. Actual Transformers hook resolves the 512-token stage discrepancy (2026-12-04)
 
-The user transferred and ran the corrected `mixtral_stage_parity_check.py --tokens 512`. This run now hooks the actual Transformers layer-0 `experts` module output and compares both `fixed_grouped_moe` combine modes against it. Gate+up projection remains bit-identical. BF16-rounded SiLU matches the manual rounded activation exactly; the down projection and subsequent combined values still differ slightly.
+The user transferred and ran the corrected `tools/diagnostics/mixtral_stage_parity_check.py --tokens 512`. This run now hooks the actual Transformers layer-0 `experts` module output and compares both `fixed_grouped_moe` combine modes against it. Gate+up projection remains bit-identical. BF16-rounded SiLU matches the manual rounded activation exactly; the down projection and subsequent combined values still differ slightly.
 
 Against the actual Transformers expert output, grouped `fixed_grouped_moe` with FP32 combine has max abs `2.268553e-03`, RMS `3.883570e-05`, relative L2 `1.648452e-03`. BF16-ordered combine has max abs `3.906250e-03`, RMS `6.350662e-05`, relative L2 `2.695653e-03`. Therefore FP32 combine is closer on all three reported metrics for this 512-token prefill input (about 39% lower relative-L2 error than BF16-ordered). The manual F.linear reference itself differs from the actual Transformers module by relative L2 `2.703223e-03`; BF16-ordered helper output exactly matches the manual BF16-SiLU combine, explaining why the previous manual-reference comparison made BF16-ordered appear much better. That apparent advantage was an artifact of comparing against the manual reconstruction instead of the real module output.
 
-This is a positive diagnostic result for FP32 combination at this one layer/input, not a parity pass or speedup. It does not yet tell us whether the lower layer-0 error preserves later router IDs on the full 512-token forward. Next run `mixtral_one_block_forward_check.py --tokens 512 --execution grouped --combine-mode fp32 --activation-mode bf16-silu --patch-scope first`; inspect layer-1-and-later route IDs, final logits, top-1 agreement, and KL. Then run the all-layer generation check only if route/output validation is acceptable. The existing batch-1, 512-prompt, 8-token FP32-combine generation run was slower than stock (0.444 s vs 0.235 s); correctness and performance must be evaluated separately. Do not describe the long-prompt path as accelerated based on current evidence.
+This is a positive diagnostic result for FP32 combination at this one layer/input, not a parity pass or speedup. It does not yet tell us whether the lower layer-0 error preserves later router IDs on the full 512-token forward. Next run `tools/diagnostics/mixtral_one_block_forward_check.py --tokens 512 --execution grouped --combine-mode fp32 --activation-mode bf16-silu --patch-scope first`; inspect layer-1-and-later route IDs, final logits, top-1 agreement, and KL. Then run the all-layer generation check only if route/output validation is acceptable. The existing batch-1, 512-prompt, 8-token FP32-combine generation run was slower than stock (0.444 s vs 0.235 s); correctness and performance must be evaluated separately. Do not describe the long-prompt path as accelerated based on current evidence.
 
 ## 54. FP32 combine passes the 512-token full-forward check at the BF16 boundary (2026-12-04)
 
-The user ran `mixtral_one_block_forward_check.py` on the same 512-token prompt with grouped execution, FP32 combine, BF16-SiLU activation, and only layer 0 patched. The patched layer-0 expert output, all 32 layers' hidden states, full logits, top-1 predictions, and KL were reported as exactly equal to stock (all numerical differences and KL were zero). Router IDs and gate weights were also exactly equal at every layer. This is a strong correctness result for one full-model forward on this prompt, with Triton replacing expert execution in layer 0.
+The user ran `tools/diagnostics/mixtral_one_block_forward_check.py` on the same 512-token prompt with grouped execution, FP32 combine, BF16-SiLU activation, and only layer 0 patched. The patched layer-0 expert output, all 32 layers' hidden states, full logits, top-1 predictions, and KL were reported as exactly equal to stock (all numerical differences and KL were zero). Router IDs and gate weights were also exactly equal at every layer. This is a strong correctness result for one full-model forward on this prompt, with Triton replacing expert execution in layer 0.
 
 This does not contradict the stage checker’s raw FP32 output difference (`1.648452e-03` relative L2). `fixed_grouped_moe(..., combine_mode="fp32")` returns an FP32 accumulation buffer. The full-model wrapper explicitly casts that result back to the hidden-state dtype (BF16) before returning it to Mixtral. The stage checker compared the uncast FP32 buffer against the stock BF16 expert output; the one-block checker compared the post-cast module output. The cast removes the difference for this input, as confirmed by the exact-zero full-forward metrics. The raw FP32 discrepancy is therefore diagnostic, but it is not the value consumed by subsequent model layers.
 
-I updated local `mixtral_stage_parity_check.py` to report both raw helper output and the output after the BF16 model-boundary cast against the captured stock expert output, so future stage runs make the distinction explicit. This updated diagnostic has not been transferred or rerun. Next, run the one-block checker with `--patch-scope all` at 512 tokens to validate Triton execution in all 32 MoE layers for full forward; then run the autoregressive generation benchmark at a long prompt and verify generated tokens and routes before evaluating latency. Current zero-difference evidence is for one prompt and full forward, not for the all-layer autoregressive path or broad workload coverage.
+I updated local `tools/diagnostics/mixtral_stage_parity_check.py` to report both raw helper output and the output after the BF16 model-boundary cast against the captured stock expert output, so future stage runs make the distinction explicit. This updated diagnostic has not been transferred or rerun. Next, run the one-block checker with `--patch-scope all` at 512 tokens to validate Triton execution in all 32 MoE layers for full forward; then run the autoregressive generation benchmark at a long prompt and verify generated tokens and routes before evaluating latency. Current zero-difference evidence is for one prompt and full forward, not for the all-layer autoregressive path or broad workload coverage.
 
 ## 55. All-layer Triton exact match for 512-token full forward (2026-12-04)
 
-The user ran `mixtral_one_block_forward_check.py --tokens 512 --execution grouped --combine-mode fp32 --activation-mode bf16-silu --patch-scope all`. Triton expert execution was used in all 32 MoE layers. Every layer's router IDs and gates matched stock exactly; all per-layer hidden-state differences, full-logit differences, and KL were zero; every position's top-1 prediction matched. This establishes bitwise-equivalent model-boundary results for a 512-token full forward with all expert layers patched, for this prompt/configuration.
+The user ran `tools/diagnostics/mixtral_one_block_forward_check.py --tokens 512 --execution grouped --combine-mode fp32 --activation-mode bf16-silu --patch-scope all`. Triton expert execution was used in all 32 MoE layers. Every layer's router IDs and gates matched stock exactly; all per-layer hidden-state differences, full-logit differences, and KL were zero; every position's top-1 prediction matched. This establishes bitwise-equivalent model-boundary results for a 512-token full forward with all expert layers patched, for this prompt/configuration.
 
 The interactive Slurm step received SIGTERM only after all correctness output, PASS, and completion note had printed, followed by the shell returning to the login node. Treat the diagnostic as completed; the cancellation/disconnect is not a correctness failure. This command does not benchmark latency and does not exercise cached autoregressive decoding.
 
@@ -1479,7 +1481,7 @@ Interpretation: the current adaptive-TC path reduces measured expert CUDA time d
 
 ## 68. Fixed-input prefill profile isolates packing and grouped GEMM costs (2026-12-07)
 
-I added `mixtral_prefill_expert_profile.py` to capture one real prompt-prefill expert call from each Mixtral layer, then replay each call with the exact captured hidden state, expert IDs, and gate weights through both the original Transformers expert module and the grouped Triton path. The diagnostic reports exact output agreement, uninstrumented replay wall-time medians over a configurable number of repeats, per-layer host/CUDA-event measurements, and grouped Triton stage measurements for route sorting, expert packing, gate/up GEMM, SwiGLU, down GEMM, and route combine. It uses the same fixed inputs for both implementations, so it excludes attention and cached decoding and directly isolates the expert-prefill comparison.
+I added `tools/diagnostics/mixtral_prefill_expert_profile.py` to capture one real prompt-prefill expert call from each Mixtral layer, then replay each call with the exact captured hidden state, expert IDs, and gate weights through both the original Transformers expert module and the grouped Triton path. The diagnostic reports exact output agreement, uninstrumented replay wall-time medians over a configurable number of repeats, per-layer host/CUDA-event measurements, and grouped Triton stage measurements for route sorting, expert packing, gate/up GEMM, SwiGLU, down GEMM, and route combine. It uses the same fixed inputs for both implementations, so it excludes attention and cached decoding and directly isolates the expert-prefill comparison.
 
 On H200, batch 4, prompt length 512, the profiler captured one prefill expert call for each of 32 layers. Each call had 2,048 token rows and 4,096 routed rows. All 32 Triton expert outputs matched the captured stock outputs bit-for-bit. The fixed-input, uninstrumented replay medians were `98.999 ms` for stock and `390.537 ms` for grouped Triton, a `3.945x` latency ratio. This excludes attention, KV-cache decode, and model loading; it isolates the expert path.
 
@@ -1507,7 +1509,7 @@ Next tune grouped GEMM tile sizes against these same captured prefill inputs/rou
 
 I exposed `BLOCK_M`, `BLOCK_N`, `BLOCK_K`, and Triton `num_warps` parameters through `fixed_grouped_moe` and the fixed-input prefill profiler. The profiler keeps the same captured stock hidden states, routes, and gates for every tile configuration; it prints route-locked output parity, per-stage event/host diagnostics, and uninstrumented fixed-input medians. Default settings remain `(16,64,64)` with 4 warps. The profiler has not yet been run with alternate tiles, and the generation benchmark is not yet wired to select a non-default tile configuration.
 
-Next transfer `moe_fixed_triton_baseline.py` and `mixtral_prefill_expert_profile.py` to HPC. Compare the default to `(16,128,64,4)`, `(32,128,64,4)`, and `(32,128,128,4)` using `--packing padded-vectorized`, batch 4, prompt length 512, and five repeats. Keep only configurations that preserve exact `32/32` outputs; select by uninstrumented fixed-input median, not event intervals alone. If one improves materially, expose that tile choice through the full generation benchmark and validate full-generation latency and route behavior before claiming a speedup.
+Next transfer `moe_fixed_triton_baseline.py` and `tools/diagnostics/mixtral_prefill_expert_profile.py` to HPC. Compare the default to `(16,128,64,4)`, `(32,128,64,4)`, and `(32,128,128,4)` using `--packing padded-vectorized`, batch 4, prompt length 512, and five repeats. Keep only configurations that preserve exact `32/32` outputs; select by uninstrumented fixed-input median, not event intervals alone. If one improves materially, expose that tile choice through the full generation benchmark and validate full-generation latency and route behavior before claiming a speedup.
 
 ## 72. H200 grouped-GEMM tile sweep complete; best tile wired locally (2026-12-07)
 
@@ -1608,7 +1610,7 @@ Next experiment: transfer the two updated Python files to Torch. First run the e
 
 ## 79. H200 prefill profiler quantifies grouped packing overhead (2026-12-07)
 
-The user ran `mixtral_prefill_expert_profile.py` on an H200 with Mixtral 8x7B, batch 4, `padded-vectorized` packing, GEMM tile `(32,128,64)`, four warps, and five uninstrumented fixed-input replay repeats. The stock and grouped Triton paths received identical real-model prefill inputs, routes, and gates. Both prompt lengths preserved exact output parity for all 32 layers (`32/32`, zero max absolute error).
+The user ran `tools/diagnostics/mixtral_prefill_expert_profile.py` on an H200 with Mixtral 8x7B, batch 4, `padded-vectorized` packing, GEMM tile `(32,128,64)`, four warps, and five uninstrumented fixed-input replay repeats. The stock and grouped Triton paths received identical real-model prefill inputs, routes, and gates. Both prompt lengths preserved exact output parity for all 32 layers (`32/32`, zero max absolute error).
 
 | Prompt tokens | Stock expert replay median | Grouped Triton median | Triton / stock | Triton route-sort host time | Triton expert-pack host time | Expert-pack CUDA-event time |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -1680,7 +1682,7 @@ I added an opt-in `padded-fused` packing mode to `moe_fixed_triton_baseline.py` 
 
 This is intended to replace the many PyTorch GPU tensor operations in `padded-vectorized` packing with two launches. Existing `padded`, `padded-vectorized`, and `compact` modes remain available; no default was changed. The new kernels have not been executed or correctness-checked on GPU yet, so no speed or exactness claim is established.
 
-Next: transfer `moe_fixed_triton_baseline.py`, `mixtral_prefill_expert_profile.py`, and `mixtral_triton_generation_benchmark.py` to Torch. On an allocated H200, compare `padded-vectorized` and `padded-fused` using the fixed-input prefill profiler at batch 4, prompt lengths 128 and 512, tile `(32,128,64)`, and five repeats. Require exact `32/32` BF16-boundary outputs for both modes. Compare the `expert_pack` host/CUDA intervals and uninstrumented medians; if the fused mode fails parity, stop and send the first error/log before end-to-end testing. If it passes and shows a useful improvement, then run the same two modes in the full-generation benchmark on the route-stable batch-4/prompt-128 workload before testing prompt 512.
+Next: transfer `moe_fixed_triton_baseline.py`, `tools/diagnostics/mixtral_prefill_expert_profile.py`, and `mixtral_triton_generation_benchmark.py` to Torch. On an allocated H200, compare `padded-vectorized` and `padded-fused` using the fixed-input prefill profiler at batch 4, prompt lengths 128 and 512, tile `(32,128,64)`, and five repeats. Require exact `32/32` BF16-boundary outputs for both modes. Compare the `expert_pack` host/CUDA intervals and uninstrumented medians; if the fused mode fails parity, stop and send the first error/log before end-to-end testing. If it passes and shows a useful improvement, then run the same two modes in the full-generation benchmark on the route-stable batch-4/prompt-128 workload before testing prompt 512.
 
 ## 84. Sync-free MoE decode path and CUDA-graph decode benchmark prepared (2026-12-11)
 
@@ -1730,7 +1732,7 @@ How to read it: `triton` versus `triton+graph` isolates the host-overhead saving
 
 ## 85. CUDA-graph decode: Triton beats graph-captured stock at every tested decode point (2026-12-11)
 
-Job `26337754` (account `torch_pr_1048_tandon_advanced`, node `gh117`, H200 143771 MiB; torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0) ran Section 84 in 22m48s with no failures. Job `26329390` on `tandon_priority` sat pending for 2 hours with `QOSMaxGRESPerUser` and was cancelled. The cluster's Transformers loads Mixtral with the `grouped_mm` experts implementation by default, so earlier "stock" results used grouped_mm (without CUDA graphs), not the eager per-expert loop. Triton settings: adaptive-tc, padded-vectorized, FP32 combine, tile (32,128,64), 4 warps, threshold 12. Files: `results/cuda_graph_26337754/`.
+Job `26337754` (account `torch_pr_1048_tandon_advanced`, node `gh117`, H200 143771 MiB; torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0) ran Section 84 in 22m48s with no failures. Job `26329390` on `tandon_priority` sat pending for 2 hours with `QOSMaxGRESPerUser` and was cancelled. The cluster's Transformers loads Mixtral with the `grouped_mm` experts implementation by default, so earlier "stock" results used grouped_mm (without CUDA graphs), not the eager per-expert loop. Triton settings: adaptive-tc, padded-vectorized, FP32 combine, tile (32,128,64), 4 warps, threshold 12. Files: `results/archive/cuda_graph_26337754/`.
 
 Prompt 128, 64 output tokens, five repeats (TPOT = median decode time per output token):
 
@@ -1750,7 +1752,7 @@ Without graphs, Triton was within a few percent of stock at batches 1–4, so th
 
 `mixtral_cuda_graph_decode_benchmark.py` gained a `hybrid` implementation (`--hybrid-max-rows`, default 64). Each layer's experts forward dispatches on the static token-row count: calls with more rows (prompt prefill) run the original Transformers experts forward (grouped_mm here); calls with at most 64 rows (decode, up to batch 16) run the Triton adaptive-tc path. Because the choice depends only on shape, the decode CUDA graph captures the Triton path alone. Batch script: `run_hybrid_decode.sbatch`.
 
-Job `26339474` (`tandon_advanced`, node `gh127`, H200; same versions and Triton settings as Section 85) ran with no failures. Files: `results/hybrid_26339474/`. Speedups are end-to-end total time versus stock (no graph) and, in brackets, versus stock grouped_mm + graph.
+Job `26339474` (`tandon_advanced`, node `gh127`, H200; same versions and Triton settings as Section 85) ran with no failures. Files: `results/archive/hybrid_26339474/`. Speedups are end-to-end total time versus stock (no graph) and, in brackets, versus stock grouped_mm + graph.
 
 | Prompt / new tokens | Batch | stock total | stock+graph total | Triton+graph total | hybrid+graph total (TTFT) | hybrid vs stock [vs stock+graph] | Tokens |
 | --- | ---: | --- | --- | --- | --- | --- | --- |
@@ -1768,7 +1770,7 @@ The hybrid keeps stock TTFT (within 1–6%) and Triton decode TPOT, fixing the b
 
 ## 87. Hybrid holds at longer outputs and 2048-token prompts (2026-12-11)
 
-Job `26340300` (`tandon_advanced`, `gh117`, H200; `run_hybrid_long_prompt.sbatch`; 8m17s, no failures; files `results/hybrid_long_26340300/`). All rows have 64 output tokens and exact greedy tokens versus stock in every implementation. Speedups are end-to-end total time.
+Job `26340300` (`tandon_advanced`, `gh117`, H200; `run_hybrid_long_prompt.sbatch`; 8m17s, no failures; files `results/archive/hybrid_long_26340300/`). All rows have 64 output tokens and exact greedy tokens versus stock in every implementation. Speedups are end-to-end total time.
 
 | Prompt | Batch | stock total (TTFT) | stock+graph total | Triton+graph total (TTFT) | hybrid+graph total (TTFT) | hybrid vs stock [vs stock+graph] | hybrid TPOT vs stock TPOT |
 | ---: | ---: | --- | --- | --- | --- | --- | --- |
@@ -1785,7 +1787,7 @@ Prompt 2048 used three repeats. The pattern from Section 86 holds: hybrid TTFT e
 
 New kernel `grouped_small_kernel` in `moe_fixed_triton_baseline.py`: routes are sorted by expert on the GPU without host syncs (`argsort` + fixed-size `scatter_add_` counts + `cumsum` offsets, `expert_route_order`), and a grid of (8 experts, N tiles) lets each program gather up to 16 of its expert's routed rows and run the same 16x64x64 `tl.dot` tile and K order as `small_m_tc_kernel`. Each expert weight tile is therefore read once per call instead of once per routed row; experts with no routes exit immediately. Execution modes: `grouped-small`, and `adaptive-gs` (grouped-small up to `--adaptive-threshold` token rows, grouped above). Wired into `fixed_grouped_moe`, the generation benchmark (including route-locked replay and the first-decode diagnostic), and the CUDA-graph benchmark, which now also accepts per-entry overrides such as `hybrid@adaptive-gs/16+graph`. Check script: `moe_grouped_small_check.py`; batch script: `run_grouped_small.sbatch`.
 
-Job `26340527` (`tandon_advanced`, `gh133`, H200; 23m54s, no failures; files `results/gsmall_26340527/`):
+Job `26340527` (`tandon_advanced`, `gh133`, H200; 23m54s, no failures; files `results/archive/gsmall_26340527/`):
 
 1. Synthetic Mixtral shapes, CUDA-graph-timed gate+up plus down projections: outputs bitwise equal to `small-tc` for 1, 2, 4, 8, 12, 16 tokens. Time small-tc → grouped-small: 1 token 215 → 264 us (0.81x), 2: 361 → 392 (0.92x), 4: 467 → 466 (1.00x), 8: 745 → 620 (1.20x), 12: 1023 → 691 (1.48x), 16: 1431 → 692 us (2.07x).
 2. Full generation, `--execution adaptive-gs --adaptive-threshold 16`, prompt 128, 8 tokens: route-locked all-layer replay exact `256/256` (max abs 0) at batch 4 and at batch 16. Batch 4: greedy IDs, expert IDs, gates, and every router/attention/expert/layer output matched stock exactly. Batch 16: greedy IDs matched stock; 8 routed rows differed from stock, while stock differed from its own second capture on 15 rows.
@@ -1808,11 +1810,11 @@ Prompt 512 tokens were exact versus stock in every row; prompt 128 batches 8 and
 
 ## 89. Decode launch sweep, `adaptive-mix`, and teacher-forced quality check (2026-12-11)
 
-**Launch sweep** (job `26341265`, `gh117`, 10m41s; `moe_small_m_tune.py`, `run_small_m_tune.sbatch`; files `results/tune_26341265/`). For `small-tc` and `grouped-small`, 108 configs each (BLOCK_N and BLOCK_K in {32, 64, 128}, warps in {2, 4, 8}, stages in {default, 2, 3, 4}) on Mixtral shapes with 1, 2, 4, 8, 12, 16 tokens, CUDA-graph timed gate+up plus down projections. All 1296 config/size combinations were bitwise equal to the original 64x64, 4-warp launch (BLOCK_K changes do not alter the result because each `tl.dot` accumulates its K sub-steps into the FP32 accumulator in order). Best configs over the relevant sizes: small-tc `(BLOCK_N 32, BLOCK_K 128, 2 warps, default stages)`, 1.09x summed over 1–16 tokens (1 token 212 → 179 us, 2 tokens 350 → 317 us); grouped-small `(128, 128, 2 warps, 4 stages)`, 1.06x (4 tokens 433 → 401 us, 16 tokens 649 → 623 us). Two warps won throughout: these launches are weight-bandwidth bound with tiny M. The tuned configs are now the defaults (`SMALL_M_CONFIGS`; `MOE_SMALL_TC_CONFIG` / `MOE_GROUPED_SMALL_CONFIG="64,64,4,0"` restores the original launch). With tuned launches, grouped-small is behind small-tc only at 1–2 tokens, so `SMALL_TC_MAX_ROWS` is now 2.
+**Launch sweep** (job `26341265`, `gh117`, 10m41s; `moe_small_m_tune.py`, `run_small_m_tune.sbatch`; files `results/archive/tune_26341265/`). For `small-tc` and `grouped-small`, 108 configs each (BLOCK_N and BLOCK_K in {32, 64, 128}, warps in {2, 4, 8}, stages in {default, 2, 3, 4}) on Mixtral shapes with 1, 2, 4, 8, 12, 16 tokens, CUDA-graph timed gate+up plus down projections. All 1296 config/size combinations were bitwise equal to the original 64x64, 4-warp launch (BLOCK_K changes do not alter the result because each `tl.dot` accumulates its K sub-steps into the FP32 accumulator in order). Best configs over the relevant sizes: small-tc `(BLOCK_N 32, BLOCK_K 128, 2 warps, default stages)`, 1.09x summed over 1–16 tokens (1 token 212 → 179 us, 2 tokens 350 → 317 us); grouped-small `(128, 128, 2 warps, 4 stages)`, 1.06x (4 tokens 433 → 401 us, 16 tokens 649 → 623 us). Two warps won throughout: these launches are weight-bandwidth bound with tiny M. The tuned configs are now the defaults (`SMALL_M_CONFIGS`; `MOE_SMALL_TC_CONFIG` / `MOE_GROUPED_SMALL_CONFIG="64,64,4,0"` restores the original launch). With tuned launches, grouped-small is behind small-tc only at 1–2 tokens, so `SMALL_TC_MAX_ROWS` is now 2.
 
 **adaptive-mix, untuned launches, crossover 4** (same job, prompt 128, 64 tokens, five repeats; end-to-end speedup vs stock and TPOT): batch 1 2.78x / 11.40 ms, batch 2 2.07x / 15.63 ms, batch 4 1.58x / 20.35 ms, batch 8 1.54x / 24.63 ms, batch 16 1.49x / 27.99 ms. It matched the better of adaptive-tc (batches 1–2) and adaptive-gs (batches 8–16), but at batch 4 it took the small-tc path (20.35 ms versus 19.94 ms for adaptive-gs), which is why the crossover moved to 2.
 
-**Quality** (job `26340614`, `gh126`; `mixtral_decode_quality_check.py`, `run_decode_quality.sbatch`; `results/quality_26340614/`). 16 prompts × 512 tokens; the last 64 tokens are teacher-forced one at a time through the KV cache, so every compared step runs the decode expert path. A = stock, B = stock again, C = hybrid (stock prefill, Triton decode):
+**Quality** (job `26340614`, `gh126`; `mixtral_decode_quality_check.py`, `run_decode_quality.sbatch`; `results/archive/quality_26340614/`). 16 prompts × 512 tokens; the last 64 tokens are teacher-forced one at a time through the KV cache, so every compared step runs the decode expert path. A = stock, B = stock again, C = hybrid (stock prefill, Triton decode):
 
 | Decode path | Batch | top-1 agreement C vs A | mean KL(A‖C) | mean KL(A‖B), stock noise | perplexity A / C |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -1825,7 +1827,7 @@ The Triton decode path is indistinguishable from stock run-to-run noise: identic
 
 ## 90. Final configuration: exact, same quality, 1.27x–2.90x end to end over stock and 1.21x–1.47x over graph-captured stock (2026-12-12)
 
-Final configuration ("hybrid adaptive-mix + graph"): stock Transformers experts (grouped_mm) for prefill; for decode, Triton small-tc (1–2 token rows) or expert-grouped small-M (3–16 rows) with the tuned launch configs of Section 89; FP32 combine, bf16-silu activation; each decode step captured once into a CUDA graph and replayed. Job `26342064` (`tandon_advanced`, `gh129`, H200; `run_final_matrix.sbatch`; 45m26s, exit 0, no FAILED lines or tracebacks; files `results/final_26342064/`, plots `results/plots/cuda_graph_p{128,512,2048}.png` via `plot_cuda_graph_results.py`).
+Final configuration ("hybrid adaptive-mix + graph"): stock Transformers experts (grouped_mm) for prefill; for decode, Triton small-tc (1–2 token rows) or expert-grouped small-M (3–16 rows) with the tuned launch configs of Section 89; FP32 combine, bf16-silu activation; each decode step captured once into a CUDA graph and replayed. Job `26342064` (`tandon_advanced`, `gh129`, H200; `run_final_matrix.sbatch`; 45m26s, exit 0, no FAILED lines or tracebacks; files `results/archive/final_26342064/`, plots `results/plots/cuda_graph_p{128,512,2048}.png` via `tools/diagnostics/plot_cuda_graph_results.py`).
 
 **Exactness gate** (generation benchmark, `--execution adaptive-mix --adaptive-threshold 16`, prompt 128, 8 tokens): route-locked all-layer replay exact `256/256` (max abs 0) at batches 1, 2, 4, and 16; greedy IDs matched stock at all four. Batches 1, 2, 4 also matched stock exactly in expert IDs and gates; batch 16 had 14 changed routed rows, within stock's own run-to-run variation (Section 88).
 
@@ -1857,7 +1859,7 @@ Caveats: one H200, one model (Mixtral-8x7B-Instruct, BF16), greedy decoding, fix
 
 ## 91. Memory-bandwidth roofline estimate for the final matrix (2026-12-12)
 
-ESTIMATE, not a measurement (`roofline_estimate.py`). Decode at batch ≤16 is bound by reading weights from HBM, so the useful hardware yardstick is the minimum bytes a decode step must read divided by H200 peak bandwidth (taken as 4.8 TB/s). Per step it counts BF16 attention projections and router for 32 layers, `lm_head`, expert weights for the expected number of distinct experts per layer (uniform top-2 of 8 routing: 8·(1−0.75^B)), and KV-cache reads at the mean decode context. It ignores activations, writes, and cache re-reads, so true traffic is somewhat higher and the true fractions somewhat higher than shown. TPOT values are from job `26342064` (Section 90).
+ESTIMATE, not a measurement (`tools/diagnostics/roofline_estimate.py`). Decode at batch ≤16 is bound by reading weights from HBM, so the useful hardware yardstick is the minimum bytes a decode step must read divided by H200 peak bandwidth (taken as 4.8 TB/s). Per step it counts BF16 attention projections and router for 32 layers, `lm_head`, expert weights for the expected number of distinct experts per layer (uniform top-2 of 8 routing: 8·(1−0.75^B)), and KV-cache reads at the mean decode context. It ignores activations, writes, and cache re-reads, so true traffic is somewhat higher and the true fractions somewhat higher than shown. TPOT values are from job `26342064` (Section 90).
 
 | Prompt | Batch | distinct experts/layer | GB per step | floor ms | implementation TPOT ms (% of roofline) ... |
 | ---: | ---: | ---: | ---: | ---: | --- |
@@ -1881,7 +1883,7 @@ The final configuration reaches roughly 45–74% of the bandwidth floor (51% at 
 
 Scripts: `moe_layer_capture_bench.py` (main venv: capture real decode expert calls, time stock and MoEHotspot), `moe_layer_vllm_bench.py` (separate `venv_vllm`: time vLLM on the same saved calls), `run_vllm_layer_bench.sbatch`. For each batch, a 128-token prompt is prefilled with stock and one decode step is run; for layers 0, 15, and 31 the experts-module inputs (hidden rows, top-2 expert IDs, gates) and stock output are captured. Each implementation is then timed on exactly those inputs inside a CUDA graph (median of five trials of 200 replays) and compared with the captured stock output. Implementations: stock Transformers experts (grouped_mm); MoEHotspot final decode path (`adaptive-mix`, threshold 16, tuned launches, FP32 combine); vLLM `fused_experts(hidden, w13, w2, topk_weights, topk_ids)` with Transformers' `gate_up_proj` as `w13` (gate rows first) and `down_proj` as `w2`, BF16, SiLU-and-mul, vLLM's default kernel configuration.
 
-vLLM environment: separate venv `/scratch/sa9876/moehotspot/venv_vllm` (vllm 0.35.0, torch 2.14.0+cu130, triton 3.8.0, transformers 5.25.1; main venv unchanged: torch 2.15.0+cu134, triton 3.9.0). Installing on the login node was killed (exit 137, `results/vllm_install/`), so the job installs it on the compute node. Job `26355237` (40m27s) measured stock and MoEHotspot but every vLLM call failed with `TypeError: fused_experts() got an unexpected keyword argument 'inplace'` (the benchmark passed an argument removed in vLLM 0.35); fixed and rerun as job `26358473` (`gh117`, 4m59s, exit 0). Files: `results/vllm_layer_26355237/`, `results/vllm_layer_26358473/`.
+vLLM environment: separate venv `/scratch/sa9876/moehotspot/venv_vllm` (vllm 0.35.0, torch 2.14.0+cu130, triton 3.8.0, transformers 5.25.1; main venv unchanged: torch 2.15.0+cu134, triton 3.9.0). Installing on the login node was killed (exit 137, `results/archive/vllm_install/`), so the job installs it on the compute node. Job `26355237` (40m27s) measured stock and MoEHotspot but every vLLM call failed with `TypeError: fused_experts() got an unexpected keyword argument 'inplace'` (the benchmark passed an argument removed in vLLM 0.35); fixed and rerun as job `26358473` (`gh117`, 4m59s, exit 0). Files: `results/archive/vllm_layer_26355237/`, `results/archive/vllm_layer_26358473/`.
 
 Job `26358473`, microseconds per expert-layer call:
 
@@ -1909,7 +1911,7 @@ Honest framing: MoEHotspot does not beat the state-of-the-art fused MoE kernel i
 
 ## 93. Fused decode MoE kernel (adaptive-fused) and head-to-head with vLLM
 
-Job 26359069 (H200 gh116, account torch_pr_1048_tandon_advanced, 21m57s, COMPLETED 0:0). Logs and CSVs in `results/fused_26359069/`.
+Job 26359069 (H200 gh116, account torch_pr_1048_tandon_advanced, 21m57s, COMPLETED 0:0). Logs and CSVs in `results/archive/fused_26359069/`.
 
 What changed. New execution `grouped-small-fused` (and `adaptive-fused` = fused for <=16 rows, grouped above; `adaptive-mix-fused` = small-tc for <=2 rows, fused for 3-16, grouped above). The decode MoE layer runs in four launches instead of about twelve:
 

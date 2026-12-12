@@ -1,0 +1,10 @@
+# Cluster job scripts
+
+One script per experiment, for the NYU Torch H200 nodes (account and paths inside). Copy the needed
+script and the Python files to the cluster working directory (`/scratch/$USER/moehotspot`) and submit
+from there, e.g. `sbatch run_report_e2e.sbatch`; each writes `logs/<name>_<jobid>.*`, which were copied
+into `results/<name>_<jobid>/`. The log section that used each script names it.
+
+- `run_worker.sbatch`: one long allocation that runs queued scripts from `queue/` back to back
+  (used from section 104 on); `queue_final/` holds the scripts of the final-numbers refresh.
+- `run_gpu_port.sbatch`: re-tunes the launch configs on a different GPU (uses `pick_launch_configs.py`).

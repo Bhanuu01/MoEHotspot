@@ -1,7 +1,7 @@
 """Plot TPOT and end-to-end speedup versus batch from CUDA-graph benchmark CSVs.
 
 Usage:
-    python plot_cuda_graph_results.py results/final_*/final_p*.csv --out results/plots
+    python plot_cuda_graph_results.py results/archive/final_*/final_p*.csv --out results/archive/plots
 
 One figure pair per prompt length: decode TPOT (ms per output token) and
 end-to-end speedup over the first implementation (the stock reference), each
@@ -31,7 +31,7 @@ def label_of(name):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("csvs", nargs="+")
-    parser.add_argument("--out", default="results/plots")
+    parser.add_argument("--out", default="results/archive/plots")
     args = parser.parse_args()
     os.makedirs(args.out, exist_ok=True)
 

@@ -15,7 +15,7 @@ It ignores activations, writes, and re-reads (caches), so the true traffic is
 higher and these percentages are upper-bound-style "fraction of the memory
 roofline" figures. H200 peak HBM bandwidth is taken as 4.8 TB/s.
 
-Usage: python roofline_estimate.py results/final_*/final_p*.csv
+Usage: python roofline_estimate.py results/archive/final_*/final_p*.csv
 """
 
 import csv
