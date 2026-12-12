@@ -14,7 +14,8 @@ set -uo pipefail
 cd /scratch/$USER/moehotspot
 export TRITON_DEFAULT_FP_FUSION=1
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
-CAP=/scratch/$USER/moehotspot/moe_layer_capture_${SLURM_JOB_ID}.pt
+CAP=${CAP:-/scratch/$USER/moehotspot/moe_layer_capture_${SLURM_JOB_ID}.pt}
+SKIP_CAPTURE=${SKIP_CAPTURE:-0}
 
 echo "### Step 0: make sure the separate vLLM venv is installed"
 if ! venv_vllm/bin/python -c "import vllm" 2>/dev/null; then
@@ -26,11 +27,11 @@ venv_vllm/bin/python -c "import vllm, torch, triton, transformers; print('VERSIO
 echo "### Step 1: capture + stock vs ours (main venv)"
 source venv/bin/activate
 export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
-python moe_layer_capture_bench.py --save "$CAP" || exit 1
+if [ "$SKIP_CAPTURE" != "1" ]; then python moe_layer_capture_bench.py --save "$CAP" || exit 1; fi
 deactivate
 
 echo "### Step 2: vLLM fused_experts on the same calls (venv_vllm)"
 source venv_vllm/bin/activate
 export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache_vllm
 python moe_layer_vllm_bench.py --load "$CAP"
-rm -f "$CAP"
+# Keep the capture for reruns; delete it manually when done (several GB).

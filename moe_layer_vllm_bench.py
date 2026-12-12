@@ -75,7 +75,7 @@ def main():
         w2 = weights[index]["down_proj"]
 
         def run_vllm():
-            return fused_experts(hidden, w13, w2, gates, ids, inplace=False)
+            return fused_experts(hidden, w13, w2, gates, ids)
 
         try:
             out = run_vllm()
