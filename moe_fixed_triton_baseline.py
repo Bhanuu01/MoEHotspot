@@ -754,6 +754,20 @@ FUSED_CONFIGS = {
 }
 
 
+FUSED_SHARED_BUDGET = 200 * 1024  # bytes; H200 limit is 227 KiB per block
+
+
+def _fit_stages(stages, per_stage_bytes):
+    """Fewest pipeline-stage reductions that keep the tiles within shared memory.
+
+    Stage count only changes prefetch depth, not the K accumulation order, so the
+    result stays bit-identical (verified by the bitwise gates)."""
+    stages = stages or 3
+    while stages > 1 and stages * per_stage_bytes > FUSED_SHARED_BUDGET:
+        stages -= 1
+    return stages
+
+
 def _fused_config(stage):
     text = os.environ.get(f"MOE_FUSED_{stage.upper()}_CONFIG", "")
     block_n, block_k, warps, stages = (
@@ -790,11 +804,15 @@ def fused_small_moe(x, top_experts, gates, w_gate_up, w_down, top_k):
     out = torch.zeros((tokens, hidden), device=x.device, dtype=torch.float32)
     h = torch.empty((routes, inter), device=x.device, dtype=x.dtype)
     bn, bk, warps, stages = _fused_config("gate_up")
+    if block_m > 16:
+        stages = _fit_stages(stages, (block_m * bk + 2 * bk * bn) * x.element_size())
     fused_gate_up_swiglu_kernel[(experts, triton.cdiv(inter, bn))](
         x, w_gate_up, h, sorted_routes, counts, offsets,
         inter, k, top_k, block_m, bn, bk, **_launch_options(warps, stages),
     )
     bn, bk, warps, stages = _fused_config("down")
+    if block_m > 16:
+        stages = _fit_stages(stages, (block_m * bk + bk * bn) * x.element_size())
     fused_down_combine_kernel[(experts, triton.cdiv(hidden, bn))](
         h, w_down, out, route_gates, sorted_routes, counts, offsets,
         hidden, inter, top_k, block_m, bn, bk, **_launch_options(warps, stages),
