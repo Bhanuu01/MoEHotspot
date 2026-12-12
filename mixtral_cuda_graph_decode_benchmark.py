@@ -105,7 +105,52 @@ def parse_args():
               "report whether the static-cache reference tokens match it"),
     )
     parser.add_argument("--output-csv", default="")
+    parser.add_argument(
+        "--energy",
+        action="store_true",
+        help=("sample GPU power with nvidia-smi every 20 ms during the timed runs and "
+              "report decode-phase joules per generated token and mean watts"),
+    )
     return parser.parse_args()
+
+
+class PowerSampler:
+    """Background nvidia-smi power sampler with host timestamps (seconds since epoch)."""
+
+    def __init__(self, interval_ms=20):
+        import subprocess
+        import threading
+        self.samples = []
+        self.proc = subprocess.Popen(
+            ["nvidia-smi", f"--query-gpu={os.environ.get('MOE_POWER_FIELD', 'power.draw.instant')}", "--format=csv,noheader,nounits",
+             f"-lms={interval_ms}"],
+            stdout=subprocess.PIPE, text=True, bufsize=1,
+        )
+        self.thread = threading.Thread(target=self._read, daemon=True)
+        self.thread.start()
+
+    def _read(self):
+        for line in self.proc.stdout:
+            try:
+                self.samples.append((time.time(), float(line.split(",")[0])))
+            except ValueError:
+                pass
+
+    def window(self, start, end):
+        return [w for t, w in self.samples if start <= t <= end]
+
+    def stop(self):
+        self.proc.terminate()
+        self.proc.wait()
+
+
+def idle_watts(seconds=3.0):
+    torch.cuda.synchronize()
+    sampler = PowerSampler()
+    time.sleep(seconds)
+    sampler.stop()
+    values = [w for _, w in sampler.samples]
+    return statistics.median(values) if values else float("nan")
 
 
 EXECUTIONS = (
@@ -367,9 +412,22 @@ def benchmark_one(model, tokenizer, input_ids, args, name, use_graph, override=(
         capture_ms = runner.capture() if use_graph else 0.0
         torch.cuda.reset_peak_memory_stats()
         ttfts, decodes, totals = [], [], []
+        energy = []  # (decode joules, mean watts, samples)
+        sampler = PowerSampler() if args.energy else None
+        if sampler is not None:
+            time.sleep(0.5)
         tokens = None
         for repeat in range(1, args.repeats + 1):
+            run_start = time.time()
             ttft, decode, out = runner.run()
+            run_end = time.time()
+            if sampler is not None:
+                # Decode window, trimmed 10% at each end to stay in steady state.
+                d0 = run_start + ttft + 0.1 * decode
+                d1 = run_end - 0.1 * decode
+                watts = sampler.window(d0, d1)
+                mean_w = statistics.mean(watts) if watts else float("nan")
+                energy.append((mean_w * decode, mean_w, len(watts)))
             if tokens is None:
                 tokens = out
             elif not torch.equal(tokens, out):
@@ -383,6 +441,8 @@ def benchmark_one(model, tokenizer, input_ids, args, name, use_graph, override=(
                 flush=True,
             )
         peak = torch.cuda.max_memory_allocated() / (1024 ** 3)
+        if sampler is not None:
+            sampler.stop()
     finally:
         runner.release()
         if originals is not None:
@@ -402,6 +462,11 @@ def benchmark_one(model, tokenizer, input_ids, args, name, use_graph, override=(
         "experts_impl": experts_impl,
         "tokens": tokens,
         "samples_total_s": ";".join(f"{value:.5f}" for value in totals),
+        "decode_j_per_token": (
+            statistics.median(e[0] for e in energy) / (batch * decode_steps) if energy else None),
+        "decode_watts": statistics.median(e[1] for e in energy) if energy else None,
+        "energy_samples": ";".join(f"{e[0] / (batch * decode_steps):.5f}" for e in energy),
+        "power_samples_per_run": min((e[2] for e in energy), default=0),
     }
 
 
@@ -418,6 +483,8 @@ def main():
         "mixtral_cuda_graph_decode_" + datetime.now().strftime("%Y%m%d_%H%M%S") + ".csv"
     )
     print("GPU:", torch.cuda.get_device_name(0), flush=True)
+    if args.energy:
+        print(f"Idle GPU power before loading the model: {idle_watts():.1f} W", flush=True)
     print(
         f"Versions: torch {torch.__version__}, transformers {transformers.__version__}, "
         f"triton {triton.__version__}",
@@ -492,6 +559,10 @@ def main():
                     f"vs reference: {speedup:.2f}x total, {tpot_speedup:.2f}x TPOT; tokens: {message}",
                     flush=True,
                 )
+                if result["decode_j_per_token"] is not None:
+                    print(f"  energy: decode {result['decode_j_per_token']:.4f} J/token "
+                          f"(runs {result['energy_samples']}), mean {result['decode_watts']:.1f} W, "
+                          f">= {result['power_samples_per_run']} power samples per run", flush=True)
                 rows.append({
                     "batch": batch,
                     "implementation": label,
@@ -513,6 +584,11 @@ def main():
                     "capture_ms": f"{result['capture_ms']:.1f}",
                     "peak_gib": f"{result['peak_gib']:.3f}",
                     "samples_total_s": result["samples_total_s"],
+                    "decode_j_per_token": (f"{result['decode_j_per_token']:.5f}"
+                                           if result["decode_j_per_token"] is not None else ""),
+                    "decode_watts": (f"{result['decode_watts']:.2f}"
+                                     if result["decode_watts"] is not None else ""),
+                    "energy_samples_j_per_token": result["energy_samples"],
                     "execution": (override[0] or args.execution) if name in ("triton", "hybrid") else "",
                     "packing": args.packing if name in ("triton", "hybrid") else "",
                     "tile": f"{args.block_m}x{args.block_n}x{args.block_k}w{args.num_warps}"
