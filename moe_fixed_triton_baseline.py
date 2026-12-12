@@ -626,6 +626,123 @@ SMALL_TC_MAX_ROWS = 2
 
 
 @triton.jit
+def small_tc_gate_up_swiglu_kernel(
+    X, W, H, ExpertIds, Counts,
+    INTER: tl.constexpr, K: tl.constexpr, TOP_K: tl.constexpr,
+    BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
+):
+    """small_m_tc_kernel for the gate and up rows of one route, with the SwiGLU epilogue.
+
+    Same padded dot tile and K loop as small_m_tc_kernel (only row 0 is nonzero),
+    the gate and up results are rounded to BF16 exactly as the stored gate_up tensor
+    was, then the bf16-silu SwiGLU of swiglu_kernel_bf16_silu_round is applied and
+    stored to H in BF16. Program (route, 0) also counts the route for its expert.
+    """
+    route = tl.program_id(0)
+    pid_n = tl.program_id(1)
+    token = route // TOP_K
+    expert = tl.load(ExpertIds + route)
+    if pid_n == 0:
+        tl.atomic_add(Counts + expert, 1)
+    rows = tl.arange(0, BLOCK_M)
+    cols = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
+    ks = tl.arange(0, BLOCK_K)
+    col_ok = cols < INTER
+    acc_g = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.float32)
+    acc_u = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.float32)
+    for k_start in range(tl.cdiv(K, BLOCK_K)):
+        k = k_start * BLOCK_K + ks
+        a = tl.load(
+            X + (token + rows[:, None]) * K + k[None, :],
+            mask=(rows[:, None] == 0) & (k[None, :] < K),
+            other=0,
+        )
+        w_base = W + expert * (2 * INTER) * K + k[:, None]
+        bg = tl.load(w_base + cols[None, :] * K, mask=(k[:, None] < K) & col_ok[None, :], other=0)
+        bu = tl.load(w_base + (INTER + cols[None, :]) * K,
+                     mask=(k[:, None] < K) & col_ok[None, :], other=0)
+        acc_g += tl.dot(a, bg)
+        acc_u += tl.dot(a, bu)
+    gate = tl.sum(acc_g, axis=0).to(tl.bfloat16).to(tl.float32)
+    up = tl.sum(acc_u, axis=0).to(tl.bfloat16).to(tl.float32)
+    silu_bf16 = (gate * tl.sigmoid(gate)).to(tl.bfloat16).to(tl.float32)
+    tl.store(H + route * INTER + cols, silu_bf16 * up, mask=col_ok)
+
+
+@triton.jit
+def small_tc_down_combine_kernel(
+    Hbuf, W, Out, Gates, ExpertIds,
+    N: tl.constexpr, K: tl.constexpr, TOP_K: tl.constexpr,
+    BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
+):
+    """small_m_tc_kernel for the down projection of one route, with the FP32 combine.
+
+    The BF16-rounded route output is scaled by the FP32 gate and atomically added
+    into the zeroed FP32 output; with top-2 each element gets two additions onto 0,
+    which is order independent (see fused_down_combine_kernel).
+    """
+    route = tl.program_id(0)
+    pid_n = tl.program_id(1)
+    token = route // TOP_K
+    expert = tl.load(ExpertIds + route)
+    gate = tl.load(Gates + route).to(tl.float32)
+    rows = tl.arange(0, BLOCK_M)
+    cols = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
+    ks = tl.arange(0, BLOCK_K)
+    acc = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.float32)
+    for k_start in range(tl.cdiv(K, BLOCK_K)):
+        k = k_start * BLOCK_K + ks
+        a = tl.load(
+            Hbuf + (route + rows[:, None]) * K + k[None, :],
+            mask=(rows[:, None] == 0) & (k[None, :] < K),
+            other=0,
+        )
+        b = tl.load(
+            W + expert * N * K + k[:, None] + cols[None, :] * K,
+            mask=(k[:, None] < K) & (cols[None, :] < N),
+            other=0,
+        )
+        acc += tl.dot(a, b)
+    y = tl.sum(acc, axis=0).to(tl.bfloat16).to(tl.float32) * gate
+    tl.atomic_add(Out + token * N + cols, y, mask=cols < N)
+
+
+def _small_fused_config(stage):
+    """MOE_SMALL_TC_FUSED_{GATE_UP,DOWN}_CONFIG, else the small-tc config."""
+    text = os.environ.get(f"MOE_SMALL_TC_FUSED_{stage.upper()}_CONFIG", "")
+    if not text:
+        return _small_m_config("small-tc")
+    block_n, block_k, warps, stages = (int(v) for v in text.split(","))
+    return block_n, block_k, warps, (stages or None)
+
+
+def small_tc_fused_moe(x, top_experts, gates, w_gate_up, w_down, top_k):
+    """Per-route decode MoE (1-2 tokens) in four launches: two zero-fills, gate+up+SwiGLU,
+    down+combine. Bit-exact with execution="small-tc" (bf16-silu, fp32 combine) by
+    construction; returns the FP32 combined output and per-expert route counts."""
+    tokens, hidden = x.shape
+    experts, two_inter, k = w_gate_up.shape
+    inter = two_inter // 2
+    routes = tokens * top_k
+    expert_ids = top_experts.reshape(-1)
+    route_gates = gates.reshape(-1)
+    counts = torch.zeros(experts, device=x.device, dtype=torch.int32)
+    out = torch.zeros((tokens, hidden), device=x.device, dtype=torch.float32)
+    h = torch.empty((routes, inter), device=x.device, dtype=x.dtype)
+    bn, bk, warps, stages = _small_fused_config("gate_up")
+    small_tc_gate_up_swiglu_kernel[(routes, triton.cdiv(inter, bn))](
+        x, w_gate_up, h, expert_ids, counts, inter, k, top_k, 16, bn, bk,
+        **_launch_options(warps, stages),
+    )
+    bn, bk, warps, stages = _small_fused_config("down")
+    small_tc_down_combine_kernel[(routes, triton.cdiv(hidden, bn))](
+        h, w_down, out, route_gates, expert_ids, hidden, inter, top_k, 16, bn, bk,
+        **_launch_options(warps, stages),
+    )
+    return out, counts
+
+
+@triton.jit
 def fused_route_sort_kernel(
     ExpertIds, SortedRoutes, Counts, Offsets,
     ROUTES: tl.constexpr, RB: tl.constexpr, E: tl.constexpr,
@@ -962,6 +1079,14 @@ def fixed_grouped_moe(
             execution = "grouped-small-fused"
         else:
             execution = "grouped"
+    elif execution == "adaptive-all-fused":
+        # adaptive-mix-fused with the per-route path fused as well (section 105)
+        if tokens <= SMALL_TC_MAX_ROWS:
+            execution = "small-tc-fused"
+        elif tokens <= adaptive_threshold:
+            execution = "grouped-small-fused"
+        else:
+            execution = "grouped"
     elif execution == "adaptive-mix":
         # Per-row small-TC wins for 1-2 tokens; the expert-grouped kernel wins
         # from 4 tokens (Sections 88-89 on H200).
@@ -986,6 +1111,14 @@ def fixed_grouped_moe(
         if w_gate_up is None:
             w_gate_up = torch.cat((w_gate, w_up), dim=1).contiguous()
         out, counts = fused_small_moe(x, top_experts, gates, w_gate_up, w_down, top_k)
+        return out, top_experts, gates, counts
+
+    if execution == "small-tc-fused":
+        if combine_mode != "fp32" or activation_mode != "bf16-silu" or top_k != 2:
+            raise ValueError("small-tc-fused needs fp32 combine, bf16-silu and top-2")
+        if w_gate_up is None:
+            w_gate_up = torch.cat((w_gate, w_up), dim=1).contiguous()
+        out, counts = small_tc_fused_moe(x, top_experts, gates, w_gate_up, w_down, top_k)
         return out, top_experts, gates, counts
 
     if execution in ("small-gemv", "small-tc", "grouped-small"):
