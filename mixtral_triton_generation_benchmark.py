@@ -739,8 +739,8 @@ def replay_all_stock_expert_calls(
 def main():
     args = parse_args()
     batch_sizes = [int(value) for value in args.batch_sizes.split(",")]
-    if not batch_sizes or min(batch_sizes) < 1 or max(batch_sizes) > len(PROMPTS):
-        raise ValueError(f"Batch sizes must be in 1..{len(PROMPTS)}")
+    if not batch_sizes or min(batch_sizes) < 1:
+        raise ValueError("Batch sizes must be positive")
     if args.prompt_length < 1 or args.new_tokens < 1 or args.repeats < 1:
         raise ValueError("Prompt length, output length, and repeats must be positive")
 

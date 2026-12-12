@@ -409,8 +409,8 @@ def main():
     args = parse_args()
     implementations = parse_implementations(args.implementations)
     batch_sizes = [int(value) for value in args.batch_sizes.split(",")]
-    if min(batch_sizes) < 1 or max(batch_sizes) > len(PROMPTS):
-        raise ValueError(f"Batch sizes must be in 1..{len(PROMPTS)}")
+    if min(batch_sizes) < 1:
+        raise ValueError("Batch sizes must be positive")
     if args.new_tokens < 2 or args.repeats < 1 or args.prompt_length < 1:
         raise ValueError("Need prompt length >= 1, new tokens >= 2, repeats >= 1")
 
