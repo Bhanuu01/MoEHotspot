@@ -70,6 +70,9 @@ def main():
                         help="adaptive threshold for ours (adaptive-mix) and fused (adaptive-mix-fused)")
     parser.add_argument("--fused-execution", default="adaptive-fused")
     parser.add_argument("--fused-threshold", type=int, default=16)
+    parser.add_argument("--captures", type=int, default=1,
+                        help="independent CUDA-graph captures per measurement; the reported "
+                             "time is their median and all values are saved")
     args = parser.parse_args()
     layers = [int(v) for v in args.layers.split(",")]
 
@@ -146,9 +149,14 @@ def main():
                 fused_out = run_fused()
                 f_abs, f_rel, f_exact = compare(fused_out, stock_out)
                 fused_vs_old = bool(torch.equal(fused_out, ours_out))
-                stock_us = graph_time_us(run_stock)
-                ours_us = graph_time_us(run_ours)
-                fused_us = graph_time_us(run_fused)
+                stock_all, ours_all, fused_all = [], [], []
+                for _ in range(args.captures):  # interleaved, a fresh graph each time
+                    stock_all.append(graph_time_us(run_stock))
+                    ours_all.append(graph_time_us(run_ours))
+                    fused_all.append(graph_time_us(run_fused))
+                stock_us = statistics.median(stock_all)
+                ours_us = statistics.median(ours_all)
+                fused_us = statistics.median(fused_all)
                 print(f"| {batch} | {index} | {stock_us:.1f} | {ours_us:.1f} | {fused_us:.1f} | "
                       f"{stock_us / ours_us:.2f}x | {stock_us / fused_us:.2f}x | {exact} | "
                       f"{f_exact} | {fused_vs_old} | {max(max_abs, f_abs):.3e} |", flush=True)
@@ -156,6 +164,7 @@ def main():
                     "hidden": hidden.cpu(), "ids": ids.cpu(), "gates": gates.cpu(),
                     "stock_out": stock_out.cpu(), "stock_us": stock_us, "ours_us": ours_us,
                     "ours_exact": exact, "fused_us": fused_us, "fused_exact": f_exact,
+                    "stock_all": stock_all, "ours_all": ours_all, "fused_all": fused_all,
                 }
     for handle in handles:
         handle.remove()

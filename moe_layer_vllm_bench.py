@@ -55,6 +55,7 @@ def load_fused_experts():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--load", default="moe_layer_capture.pt")
+    parser.add_argument("--captures", type=int, default=1)
     args = parser.parse_args()
     import vllm
     print(f"vllm {vllm.__version__}, torch {torch.__version__}, GPU {torch.cuda.get_device_name(0)}",
@@ -80,7 +81,8 @@ def main():
         try:
             out = run_vllm()
             max_abs, rel, exact = compare(out, call["stock_out"].cuda())
-            vllm_us = graph_time_us(run_vllm)
+            vllm_all = [graph_time_us(run_vllm) for _ in range(args.captures)]
+            vllm_us = statistics.median(vllm_all)
         except Exception as error:
             print(f"| {batch} | {index} | FAILED: {type(error).__name__}: {error} |", flush=True)
             continue
@@ -89,6 +91,13 @@ def main():
               f"{fused_us:.1f} | {vllm_us:.1f} | {call['stock_us'] / vllm_us:.2f}x | "
               f"{vllm_us / fused_us:.2f} | {exact} | {max_abs:.3e} | {rel:.3e} |",
               flush=True)
+        if args.captures > 1 and "fused_all" in call:
+            f_all, v_all = call["fused_all"], vllm_all
+            overlap = max(min(f_all), min(v_all)) <= min(max(f_all), max(v_all))
+            print(f"|   | {index} ranges over {args.captures} captures: fused "
+                  f"{min(f_all):.1f}-{max(f_all):.1f}, vLLM {min(v_all):.1f}-{max(v_all):.1f}, "
+                  f"ours {min(call['ours_all']):.1f}-{max(call['ours_all']):.1f}; "
+                  f"fused/vLLM ranges overlap: {overlap} |", flush=True)
 
 
 if __name__ == "__main__":
