@@ -1,0 +1,154 @@
+"""Capture real Mixtral decode expert calls and time stock vs MoEHotspot per layer.
+
+For each batch size, prefill a 128-token prompt and run one decode step with
+stock experts, capturing for layers --layers the experts-module inputs (hidden
+rows, top-k expert ids, top-k gates) and stock output. Then, on exactly those
+inputs, time inside CUDA graphs:
+  * stock  : the Transformers experts module (grouped_mm on this cluster)
+  * ours   : fixed_grouped_moe, execution adaptive-mix (threshold 16), tuned
+Each result is compared with the captured stock output. Everything needed to
+repeat the measurement elsewhere (inputs, routes, gates, stock outputs, and the
+layer's expert weights) is saved to --save so another venv (vLLM) can time its
+own kernel on identical data without loading the model.
+
+Run on a CUDA GPU:  python moe_layer_capture_bench.py --save moe_layer_capture.pt
+"""
+
+import argparse
+import os
+import statistics
+
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+from mixtral_batch_baseline import PROMPTS, exact_prompt_ids
+from moe_fixed_triton_baseline import fixed_grouped_moe
+
+
+def graph_time_us(fn, iters=200, trials=5):
+    """Median over trials of mean microseconds per replay of a captured graph."""
+    side = torch.cuda.Stream()
+    side.wait_stream(torch.cuda.current_stream())
+    with torch.cuda.stream(side):
+        for _ in range(3):
+            fn()
+    torch.cuda.current_stream().wait_stream(side)
+    graph = torch.cuda.CUDAGraph()
+    with torch.cuda.graph(graph):
+        fn()
+    torch.cuda.synchronize()
+    results = []
+    for _ in range(trials):
+        start = torch.cuda.Event(enable_timing=True)
+        end = torch.cuda.Event(enable_timing=True)
+        start.record()
+        for _ in range(iters):
+            graph.replay()
+        end.record()
+        torch.cuda.synchronize()
+        results.append(start.elapsed_time(end) * 1000.0 / iters)
+    return statistics.median(results)
+
+
+def compare(actual, expected):
+    diff = actual.float() - expected.float()
+    rel = float(diff.norm() / expected.float().norm().clamp_min(1e-12))
+    return float(diff.abs().max()), rel, bool(torch.equal(actual, expected))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--model",
+        default=f"/scratch/{os.environ.get('USER', 'sa9876')}/models/Mixtral-8x7B-Instruct-v0.1",
+    )
+    parser.add_argument("--batch-sizes", default="1,2,4,8,16")
+    parser.add_argument("--layers", default="0,15,31")
+    parser.add_argument("--prompt-length", type=int, default=128)
+    parser.add_argument("--save", default="moe_layer_capture.pt")
+    args = parser.parse_args()
+    layers = [int(v) for v in args.layers.split(",")]
+
+    tokenizer = AutoTokenizer.from_pretrained(args.model, local_files_only=True)
+    model = AutoModelForCausalLM.from_pretrained(
+        args.model, dtype=torch.bfloat16, device_map={"": 0},
+        low_cpu_mem_usage=True, local_files_only=True,
+    )
+    model.eval()
+    print("Experts implementation:", getattr(model.config, "_experts_implementation", "?"), flush=True)
+
+    captured = {}
+    handles = []
+    for index in layers:
+        def hook(module, hook_args, hook_kwargs, output, index=index):
+            values = list(hook_args) + [hook_kwargs[k] for k in
+                                        ("hidden_states", "top_k_index", "top_k_weights")
+                                        if k in hook_kwargs]
+            hidden, ids, gates = values[:3]
+            captured[index] = (
+                hidden.reshape(-1, hidden.shape[-1]).clone(), ids.clone(), gates.clone(),
+                output.reshape(-1, output.shape[-1]).clone(),
+            )
+        handles.append(model.model.layers[index].mlp.experts.register_forward_hook(
+            hook, with_kwargs=True))
+
+    save = {"layers": layers, "weights": {}, "calls": {}}
+    for index in layers:
+        moe = model.model.layers[index].mlp
+        save["weights"][index] = {
+            "gate_up_proj": moe.experts.gate_up_proj.detach().cpu(),
+            "down_proj": moe.experts.down_proj.detach().cpu(),
+            "router": moe.gate.weight.detach().cpu(),
+        }
+
+    print("| batch | layer | stock us | ours us | ours/stock speedup | ours exact | ours max abs | ours rel L2 |")
+    with torch.inference_mode():
+        for batch in (int(v) for v in args.batch_sizes.split(",")):
+            ids_in = torch.tensor(
+                [exact_prompt_ids(tokenizer, p, args.prompt_length) for p in PROMPTS[:batch]],
+                device="cuda:0",
+            )
+            out = model(input_ids=ids_in, use_cache=True)
+            next_ids = out.logits[:, -1, :].argmax(-1, keepdim=True)
+            captured.clear()
+            model(input_ids=next_ids, past_key_values=out.past_key_values, use_cache=True)
+            for index in layers:
+                hidden, ids, gates, stock_out = captured[index]
+                moe = model.model.layers[index].mlp
+                experts = moe.experts
+                gate_up = experts.gate_up_proj
+                inter = gate_up.shape[1] // 2
+
+                def run_stock():
+                    return experts(hidden, ids, gates)
+
+                def run_ours():
+                    result, _, _, _ = fixed_grouped_moe(
+                        hidden, moe.gate.weight, gate_up[:, :inter, :], gate_up[:, inter:, :],
+                        experts.down_proj, top_k=moe.top_k, forced_experts=ids,
+                        forced_gates=gates, w_gate_up=gate_up, packing="padded-vectorized",
+                        execution="adaptive-mix", combine_mode="fp32",
+                        activation_mode="bf16-silu", block_m=32, block_n=128, block_k=64,
+                        num_warps=4, adaptive_threshold=16,
+                    )
+                    return result.to(hidden.dtype)
+
+                ours_out = run_ours()
+                max_abs, rel, exact = compare(ours_out, stock_out)
+                stock_us = graph_time_us(run_stock)
+                ours_us = graph_time_us(run_ours)
+                print(f"| {batch} | {index} | {stock_us:.1f} | {ours_us:.1f} | "
+                      f"{stock_us / ours_us:.2f}x | {exact} | {max_abs:.3e} | {rel:.3e} |", flush=True)
+                save["calls"][(batch, index)] = {
+                    "hidden": hidden.cpu(), "ids": ids.cpu(), "gates": gates.cpu(),
+                    "stock_out": stock_out.cpu(), "stock_us": stock_us, "ours_us": ours_us,
+                    "ours_exact": exact,
+                }
+    for handle in handles:
+        handle.remove()
+    torch.save(save, args.save)
+    print(f"Saved {args.save}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
