@@ -23,7 +23,8 @@ while [ ! -e queue/STOP ]; do
   mv "$next" "queue/done/${name}.sh"
   echo "$(date +%F' '%T) start $name"
   SLURM_JOB_ID=$SLURM_JOB_ID bash "queue/done/${name}.sh" > "logs/${name}_${SLURM_JOB_ID}.out" 2>&1
-  echo "$(date +%F' '%T) end $name exit $?"
+  rc=$?
+  echo "$(date +%F' '%T) end $name exit $rc"
 done
 rm -f queue/STOP
 echo "$(date +%F' '%T) worker stopped"

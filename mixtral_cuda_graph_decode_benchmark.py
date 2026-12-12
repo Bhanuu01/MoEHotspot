@@ -93,6 +93,11 @@ def parse_args():
     parser.add_argument("--num-warps", type=int, default=4)
     parser.add_argument("--adaptive-threshold", type=int, default=12)
     parser.add_argument(
+        "--save-tokens", default="",
+        help="directory: save each implementation's generated tokens per batch as "
+             "tokens_p<prompt>_b<batch>.pt ({label: tensor}) for later agreement checks",
+    )
+    parser.add_argument(
         "--hybrid-prefill-max-rows", type=int, default=64,
         help=("prefill MoE calls with more rows than this go to stock even when within "
               "--hybrid-max-rows (section 102); 0 disables the separate prefill limit"),
@@ -549,6 +554,7 @@ def main():
             )
             reference_tokens = None
             reference_result = None
+            saved_tokens = {}
             for name, use_graph, label, override in implementations:
                 print(f"{label}:", flush=True)
                 try:
@@ -561,6 +567,7 @@ def main():
                     if name not in ("triton", "hybrid") and default_experts != "unknown":
                         set_stock_experts(model, default_experts)
                     continue
+                saved_tokens[label] = result["tokens"].cpu()
                 matches, message = compare_tokens(reference_tokens, result["tokens"])
                 if reference_tokens is None:
                     reference_tokens = result["tokens"]
@@ -620,6 +627,10 @@ def main():
                 })
             if default_experts != "unknown":
                 set_stock_experts(model, default_experts)
+            if args.save_tokens:
+                os.makedirs(args.save_tokens, exist_ok=True)
+                torch.save({"prompt_ids": input_ids.cpu(), "tokens": saved_tokens},
+                           os.path.join(args.save_tokens, f"tokens_p{args.prompt_length}_b{batch}.pt"))
             if args.check_generate and reference_tokens is not None:
                 sequences = model.generate(
                     input_ids=input_ids,

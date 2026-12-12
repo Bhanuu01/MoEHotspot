@@ -37,7 +37,10 @@ ABLATION = [
     ("untuned", "hybrid@grouped+graph", "+ stock prefill (hybrid)"),
     ("untuned", "hybrid@adaptive-mix/16+graph", "+ small-batch kernels"),
     ("untuned", OURS, "+ fused SwiGLU/combine (untuned)"),
-    ("tuned", OURS, "+ launch tuning (final)"),
+    ("tuned", OURS, "+ launch tuning (section 99 configuration)"),
+    # stages added in section 107 (absent from the section 100 files, shown as missing)
+    ("tuned", "hybrid@adaptive-mix-fused/128+graph", "+ fused kernel for 33-128 rows (A, s104)"),
+    ("tuned", "hybrid@adaptive-all-fused/128+graph", "+ fused 1-2 row path (B, s105) = final"),
 ]
 
 
@@ -189,9 +192,16 @@ def ablation(args):
 def energy(args):
     rows = load(args.files)
     points = sorted({(p, b) for (_, p, b, _) in rows})
+    idle = None
+    if args.idle_log:
+        readings = [float(m) for path in sorted(glob.glob(args.idle_log))
+                    for m in re.findall(r"Idle GPU power[^:]*: ([\d.]+) W", open(path).read())]
+        idle = statistics.median(readings)
+        print(f"Idle readings (W): {readings}; median {idle:.1f} W")
     print("\n| prompt | batch | impl | n | decode J/token median (min-max) | mean W | TPOT ms | "
-          "J/token vs stock | vs stock+graph | tokens match stock |")
-    print("|---|---|---|---|---|---|---|---|---|---|")
+          "J/token vs stock | vs stock+graph | tokens match stock |"
+          + (" idle-subtracted J/token | idle-subtracted vs stock |" if idle else ""))
+    print("|---|---|---|---|---|---|---|---|---|---|" + ("---|---|" if idle else ""))
     plot = defaultdict(dict)
     for prompt, batch in points:
         for impl in (STOCK, GRAPH, OURS):
@@ -206,8 +216,19 @@ def energy(args):
             vs_g = paired_ratio(rows, key, ("", prompt, batch, GRAPH), "decode_j_per_token")
             match = sum(r.get("tokens_match_reference") == "True" for r in rs)
             vs = lambda v: fmt(v[0]) + "x" if v and impl != STOCK else "-"
+            extra = ""
+            if idle:
+                def dyn(r):
+                    return float(r["decode_j_per_token"]) * (1 - idle / float(r["decode_watts"]))
+                d = stats([dyn(r) for r in rs])
+                base = {r["_repeat"]: dyn(r) for r in rows.get(("", prompt, batch, STOCK), [])
+                        if r.get("decode_j_per_token")}
+                ratios = [dyn(r) / base[r["_repeat"]] for r in rs if r["_repeat"] in base]
+                extra = (f" {fmt(d, 4)} | " + (fmt(stats(ratios)) + "x" if ratios and impl != STOCK else "-")
+                         + " |")
             print(f"| {prompt} | {batch} | {LABELS[impl]} | {len(rs)} | {fmt(jpt, 4)} | {fmt(watts, 1)} | "
-                  f"{fmt(tpot, 3)} | {vs(vs_s)} | {vs(vs_g) if impl == OURS else '-'} | {match}/{len(rs)} |")
+                  f"{fmt(tpot, 3)} | {vs(vs_s)} | {vs(vs_g) if impl == OURS else '-'} | {match}/{len(rs)} |"
+                  + extra)
             plot[(prompt, batch)][impl] = jpt
     if args.plot:
         import matplotlib
@@ -280,17 +301,30 @@ def compare(args):
         print("| " + " | ".join(out) + " |")
 
 
+def set_ours(name):
+    """Point the errorbars/energy modes at another implementation as 'ours'."""
+    global OURS, LABELS
+    OURS = name
+    LABELS = {STOCK: "stock", GRAPH: "stock+graph", OURS: "ours"}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=("errorbars", "ablation", "energy", "compare"))
     parser.add_argument("files")
     parser.add_argument("--plot", default="")
+    parser.add_argument("--ours", default="", help="errorbars/energy: implementation shown as ours")
+    parser.add_argument("--idle-log", default="",
+                        help="energy: glob of run logs with 'Idle GPU power ... W' lines; adds idle-"
+                             "subtracted J/token = J/token x (1 - idle W / mean W), median idle")
     parser.add_argument("--old", default="", help="compare: old implementation name")
     parser.add_argument("--new", default="", help="compare: new implementation (default: --old)")
     parser.add_argument("--tag-regex", default="", help="compare: regex with one group, on file names")
     parser.add_argument("--old-tag", default="")
     parser.add_argument("--new-tag", default="")
     args = parser.parse_args()
+    if args.ours:
+        set_ours(args.ours)
     {"errorbars": errorbars, "ablation": ablation, "energy": energy,
      "compare": compare}[args.mode](args)
 

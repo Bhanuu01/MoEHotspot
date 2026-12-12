@@ -56,7 +56,18 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--load", default="moe_layer_capture.pt")
     parser.add_argument("--captures", type=int, default=1)
+    parser.add_argument("--energy", type=int, default=0,
+                        help="also measure vLLM energy per call: this many repeats of ~4 s replays; "
+                             "printed next to the stock/ours/fused energy saved by the capture run")
+    parser.add_argument("--energy-csv", default="")
     args = parser.parse_args()
+    sampler = None
+    energy_rows = []
+    if args.energy:
+        from moe_power import PowerSampler, graph_energy, idle_watts
+        idle = idle_watts()
+        print(f"Idle GPU power (vLLM process): {idle:.1f} W", flush=True)
+        sampler = PowerSampler()
     import vllm
     print(f"vllm {vllm.__version__}, torch {torch.__version__}, GPU {torch.cuda.get_device_name(0)}",
           flush=True)
@@ -91,6 +102,20 @@ def main():
               f"{fused_us:.1f} | {vllm_us:.1f} | {call['stock_us'] / vllm_us:.2f}x | "
               f"{vllm_us / fused_us:.2f} | {exact} | {max_abs:.3e} | {rel:.3e} |",
               flush=True)
+        if args.energy and call.get("energy"):
+            v_e = [graph_energy(run_vllm, sampler, est_us=vllm_us) for _ in range(args.energy)]
+            row = {"batch": batch, "layer": index, "idle_w_capture": data.get("idle_watts"),
+                   "idle_w_vllm": idle}
+            for name, values in list(call["energy"].items()) + [("vllm", v_e)]:
+                row[f"{name}_mj"] = 1e3 * statistics.median(e[0] for e in values)
+                row[f"{name}_mj_min"] = 1e3 * min(e[0] for e in values)
+                row[f"{name}_mj_max"] = 1e3 * max(e[0] for e in values)
+                row[f"{name}_w"] = statistics.median(e[1] for e in values)
+                row[f"{name}_us"] = statistics.median(e[2] for e in values)
+            energy_rows.append(row)
+            print(f"|   | {index} energy mJ/call: stock {row['stock_mj']:.3f}, fused {row['fused_mj']:.3f}, "
+                  f"vLLM {row['vllm_mj']:.3f} ({row['vllm_w']:.0f} W); vLLM/fused "
+                  f"{row['vllm_mj'] / row['fused_mj']:.2f} |", flush=True)
         if args.captures > 1 and "fused_all" in call:
             f_all, v_all = call["fused_all"], vllm_all
             overlap = max(min(f_all), min(v_all)) <= min(max(f_all), max(v_all))
@@ -98,6 +123,15 @@ def main():
                   f"{min(f_all):.1f}-{max(f_all):.1f}, vLLM {min(v_all):.1f}-{max(v_all):.1f}, "
                   f"ours {min(call['ours_all']):.1f}-{max(call['ours_all']):.1f}; "
                   f"fused/vLLM ranges overlap: {overlap} |", flush=True)
+    if sampler is not None:
+        sampler.stop()
+    if args.energy_csv and energy_rows:
+        import csv
+        with open(args.energy_csv, "w", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(energy_rows[0]))
+            writer.writeheader()
+            writer.writerows(energy_rows)
+        print(f"Saved {args.energy_csv}", flush=True)
 
 
 if __name__ == "__main__":

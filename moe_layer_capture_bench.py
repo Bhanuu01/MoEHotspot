@@ -73,8 +73,16 @@ def main():
     parser.add_argument("--captures", type=int, default=1,
                         help="independent CUDA-graph captures per measurement; the reported "
                              "time is their median and all values are saved")
+    parser.add_argument("--energy", type=int, default=0,
+                        help="also measure GPU energy per call (J) for stock, ours and fused: "
+                             "this many interleaved repeats of ~4 s back-to-back graph replays")
     args = parser.parse_args()
     layers = [int(v) for v in args.layers.split(",")]
+    sampler = None
+    if args.energy:
+        from moe_power import PowerSampler, graph_energy, idle_watts
+        idle = idle_watts()
+        print(f"Idle GPU power before loading the model: {idle:.1f} W", flush=True)
 
     tokenizer = AutoTokenizer.from_pretrained(args.model, local_files_only=True)
     model = AutoModelForCausalLM.from_pretrained(
@@ -100,6 +108,9 @@ def main():
             hook, with_kwargs=True))
 
     save = {"layers": layers, "weights": {}, "calls": {}}
+    if args.energy:
+        save["idle_watts"] = idle
+        sampler = PowerSampler()
     for index in layers:
         moe = model.model.layers[index].mlp
         save["weights"][index] = {
@@ -160,7 +171,20 @@ def main():
                 print(f"| {batch} | {index} | {stock_us:.1f} | {ours_us:.1f} | {fused_us:.1f} | "
                       f"{stock_us / ours_us:.2f}x | {stock_us / fused_us:.2f}x | {exact} | "
                       f"{f_exact} | {fused_vs_old} | {max(max_abs, f_abs):.3e} |", flush=True)
+                energy = {}
+                if args.energy:
+                    for _ in range(args.energy):  # interleaved
+                        for name, fn, est in (("stock", run_stock, stock_us), ("ours", run_ours, ours_us),
+                                              ("fused", run_fused, fused_us)):
+                            energy.setdefault(name, []).append(graph_energy(fn, sampler, est_us=est))
+                    med = {k: statistics.median(e[0] for e in v) for k, v in energy.items()}
+                    watts = {k: statistics.median(e[1] for e in v) for k, v in energy.items()}
+                    print(f"|   | {index} energy mJ/call (median of {args.energy}): stock "
+                          f"{med['stock'] * 1e3:.3f} ({watts['stock']:.0f} W), ours {med['ours'] * 1e3:.3f} "
+                          f"({watts['ours']:.0f} W), fused {med['fused'] * 1e3:.3f} ({watts['fused']:.0f} W) |",
+                          flush=True)
                 save["calls"][(batch, index)] = {
+                    "energy": energy,
                     "hidden": hidden.cpu(), "ids": ids.cpu(), "gates": gates.cpu(),
                     "stock_out": stock_out.cpu(), "stock_us": stock_us, "ours_us": ours_us,
                     "ours_exact": exact, "fused_us": fused_us, "fused_exact": f_exact,
@@ -168,6 +192,8 @@ def main():
                 }
     for handle in handles:
         handle.remove()
+    if sampler is not None:
+        sampler.stop()
     torch.save(save, args.save)
     print(f"Saved {args.save}", flush=True)
 
