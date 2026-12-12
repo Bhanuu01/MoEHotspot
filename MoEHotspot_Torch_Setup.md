@@ -1854,3 +1854,25 @@ Final configuration ("hybrid adaptive-mix + graph"): stock Transformers experts 
 TTFT is unchanged from stock in every row (within 1%), since prefill runs the stock path. Output throughput at prompt 128, batch 16 is 552 tokens/s versus 369 (stock) and 390 (stock+graph).
 
 Caveats: one H200, one model (Mixtral-8x7B-Instruct, BF16), greedy decoding, fixed synthetic prompts, batch at most 16 (decode Triton path threshold 16; larger batches fall back to grouped Triton decode, not measured here). CUDA-graph capture costs 0.1–0.6 s once per batch shape and is excluded from timings, as is Triton compilation. The comparison against stock+graph is the fair one for the kernel contribution; the comparison against stock (no graph) includes the CUDA-graph benefit, which stock also gets in the bracketed column.
+
+## 91. Memory-bandwidth roofline estimate for the final matrix (2026-12-12)
+
+ESTIMATE, not a measurement (`roofline_estimate.py`). Decode at batch ≤16 is bound by reading weights from HBM, so the useful hardware yardstick is the minimum bytes a decode step must read divided by H200 peak bandwidth (taken as 4.8 TB/s). Per step it counts BF16 attention projections and router for 32 layers, `lm_head`, expert weights for the expected number of distinct experts per layer (uniform top-2 of 8 routing: 8·(1−0.75^B)), and KV-cache reads at the mean decode context. It ignores activations, writes, and cache re-reads, so true traffic is somewhat higher and the true fractions somewhat higher than shown. TPOT values are from job `26342064` (Section 90).
+
+| Prompt | Batch | distinct experts/layer | GB per step | floor ms | implementation TPOT ms (% of roofline) ... |
+| ---: | ---: | ---: | ---: | ---: | --- |
+| 128 | 1 | 2.00 | 25.5 | 5.32 | stock 30.91 (17%); stock+graph 14.60 (36%); hybrid-tc 10.42 (51%); final 10.41 (51%) |
+| 128 | 2 | 3.50 | 42.5 | 8.84 | stock 31.48 (28%); stock+graph 21.09 (42%); hybrid-tc 14.19 (62%); final 14.19 (62%) |
+| 128 | 4 | 5.47 | 64.7 | 13.48 | stock 31.79 (42%); stock+graph 28.10 (48%); hybrid-tc 19.84 (68%); final 19.34 (70%) |
+| 128 | 8 | 7.20 | 84.3 | 17.56 | stock 38.58 (46%); stock+graph 35.79 (49%); hybrid-tc 29.41 (60%); final 24.22 (73%) |
+| 128 | 16 | 7.92 | 92.6 | 19.29 | stock 42.20 (46%); stock+graph 39.80 (48%); hybrid-tc 30.61 (63%); final 27.58 (70%) |
+| 512 | 1 | 2.00 | 25.6 | 5.33 | stock 33.08 (16%); stock+graph 14.18 (38%); hybrid-tc 10.80 (49%); final 10.80 (49%) |
+| 512 | 2 | 3.50 | 42.6 | 8.86 | stock 33.52 (26%); stock+graph 22.23 (40%); hybrid-tc 14.82 (60%); final 14.82 (60%) |
+| 512 | 4 | 5.47 | 64.9 | 13.52 | stock 32.88 (41%); stock+graph 26.49 (51%); hybrid-tc 19.68 (69%); final 18.87 (72%) |
+| 512 | 8 | 7.20 | 84.7 | 17.64 | stock 36.50 (48%); stock+graph 33.58 (53%); hybrid-tc 30.20 (58%); final 23.82 (74%) |
+| 512 | 16 | 7.92 | 93.4 | 19.45 | stock 42.14 (46%); stock+graph 39.71 (49%); hybrid-tc 32.42 (60%); final 29.02 (67%) |
+| 2048 | 1 | 2.00 | 25.8 | 5.37 | stock 31.75 (17%); stock+graph 15.09 (36%); hybrid-tc 11.92 (45%); final 11.91 (45%) |
+| 2048 | 4 | 5.47 | 65.7 | 13.69 | stock 33.13 (41%); stock+graph 30.88 (44%); hybrid-tc 23.79 (58%); final 22.91 (60%) |
+| 2048 | 8 | 7.20 | 86.3 | 17.98 | stock 44.26 (41%); stock+graph 41.58 (43%); hybrid-tc 38.37 (47%); final 31.95 (56%) |
+
+The final configuration reaches roughly 45–74% of the bandwidth floor (51% at batch 1, about 70% at batches 4–16 for prompts up to 512). Graph-captured stock reaches 36–53% and stock 16–48%. Remaining headroom is largest at batch 1 (attention and non-expert kernels plus per-layer launch gaps inside the graph) and at prompt 2048 (KV-cache reads are counted but attention is stock).
