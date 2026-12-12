@@ -1,0 +1,7 @@
+small-tc (unfused) us: t1 196.5, t2 275.1
+fused, small-tc configs: t1 180.9, t2 263.6
+after MOE_SMALL_TC_FUSED_GATE_UP_CONFIG: (441.2592124938965, {'MOE_SMALL_TC_FUSED_GATE_UP_CONFIG': '32,256,2,3'})
+after MOE_SMALL_TC_FUSED_DOWN_CONFIG: (429.6091079711914, {'MOE_SMALL_TC_FUSED_GATE_UP_CONFIG': '32,256,2,3', 'MOE_SMALL_TC_FUSED_DOWN_CONFIG': '64,128,4,4'})
+139 exact of 139 candidates that ran (6 failed to launch)
+BEST exact: {'MOE_SMALL_TC_FUSED_GATE_UP_CONFIG': '32,256,2,3', 'MOE_SMALL_TC_FUSED_DOWN_CONFIG': '64,128,4,4'} total 429.6 us vs unfused 471.6 us; t1 172.5 us (unfused 196.5), t2 257.2 us (unfused 275.1)
+Saved logs/small_fused_tune_26393975.csv and logs/small_fused_best_26393975.env

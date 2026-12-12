@@ -2385,3 +2385,50 @@ End to end (`mixtral_cuda_graph_decode_benchmark.py`, prompt 128, 64 new tokens,
 | 128 | 128 | 3 | 52.43 (52.42-52.44) | 48.45 (48.43-48.49) | 0.924 (0.924-0.925) | 844.01 (842.00-844.83) | 837.34 (833.29-838.03) | 0.991 (0.987-0.995) | 0.938 (0.937-0.939) | 1.15x -> 1.25x | 0/3 |
 
 Result: **pass.** Exact at every gate. Decode TPOT is 7.6-11.2% lower at batch 48-128 in every process (new/old 0.888-0.925), and unchanged at batch 32 (1.000, same kernel). Against stock TPOT at batch 48-128 we go from 1.15-1.31x to 1.25-1.48x. TTFT is unchanged (new/old 0.991-1.003: prefill of 4096+ rows goes to stock in both). Per layer we now beat vLLM at batch 32 and 96 (vLLM 4-8% slower). vLLM is 0-3% faster at batch 48-64 and 3-11% faster at batch 128, down from 21-35% in §96. Token match with stock is 0/3 at these batches for the new path as for the old: stock itself is not repeatable there (gate 2 logs, "Stock repeatability: expert IDs same=False"). The bit-exact claim rests on the route-locked replay.
+
+## 105. Fused per-route path for 1-2 decode rows (small-tc-fused) (H200)
+
+Goal (from the §103 profile): at batch 1-2 our decode uses the per-route small-tc GEMM (82% of HBM peak), plus separate SwiGLU, index_add combine and count kernels, about 9% of MoE time. vLLM was faster per layer at batch 1 (§96). Pass bar: bit-exact and faster.
+
+Change (`moe_fixed_triton_baseline.py`):
+- New execution `small-tc-fused`, two kernels.
+  - `small_tc_gate_up_swiglu_kernel`: the small-tc dot tile and K loop for the gate and up rows of one route, the BF16 rounding of the stored gate_up tensor, and the bf16-silu SwiGLU in the epilogue. It also counts routes per expert.
+  - `small_tc_down_combine_kernel`: the small-tc down projection, with the gate-scaled FP32 atomic combine of §94 (two additions onto zero per element, order independent).
+- Launches per MoE call go from about a dozen (route index setup, two GEMMs, SwiGLU, gate scaling, zero-fill, index_add, count ops) to 4 (two zero-fills, two kernels).
+- New mode `adaptive-all-fused` = adaptive-mix-fused with small-tc-fused for 1-2 rows.
+- Tuned launch configs (`moe_small_fused_tune.py`): gate_up (32, 256, 2 warps, 3 stages), down (64, 128, 4, 4). These are the code defaults (`SMALL_TC_FUSED_CONFIGS`).
+
+Job: worker allocation 26393975, script `20_small_fused` (21 min). Results in `results/small_fused_26393975/`.
+
+Gates:
+1. Bitwise: for every candidate config, the layer output and expert counts equal execution small-tc over 20 random routings at 1 and at 2 tokens. 139/139 candidates that launched were exact (6 did not launch). Synthetic layer time, CUDA graph: 1 token 196.5 → 172.5 us (−12.2%), 2 tokens 275.1 → 257.2 us (−6.5%). The fused kernels with the small-tc configs were already faster (180.9 / 263.6 us).
+2. Route-locked replay on the real model, adaptive-all-fused, prompt 128: 256/256 exact (max abs 0) at batch 1 and 2.
+
+Per layer (real Mixtral layers 0/15/31, prompt 128, median of 5 captures; vLLM not bit-exact):
+
+| batch | layer | stock us | old path (small-tc) us | new (small-tc-fused) us | vLLM us | new vs old (time saved) | stock/new | vLLM time / new time |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 0 | 348.6 | 193.0 | 169.5 | 180.1 | 12.2% | 2.06x | 1.06 |
+| 1 | 15 | 349.9 | 193.8 | 172.1 | 180.2 | 11.2% | 2.03x | 1.05 |
+| 1 | 31 | 344.4 | 193.7 | 171.4 | 182.0 | 11.5% | 2.01x | 1.06 |
+| 2 | 0 | 491.6 | 273.5 | 255.7 | 273.7 | 6.5% | 1.92x | 1.07 |
+| 2 | 15 | 614.7 | 337.1 | 319.1 | 335.5 | 5.3% | 1.93x | 1.05 |
+| 2 | 31 | 616.0 | 337.5 | 319.9 | 336.2 | 5.2% | 1.93x | 1.05 |
+
+End to end (3 processes × 3 repeats, 64 new tokens, hybrid limit 128 / prefill 64). Old = `hybrid@adaptive-mix-fused/32+graph`, new = `hybrid@adaptive-all-fused/32+graph`:
+
+| prompt | batch | n | TPOT old ms | TPOT new ms | TPOT new/old | TTFT old ms | TTFT new ms | TTFT new/old | total new/old | vs stock TPOT old -> new | tokens match stock (new) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 128 | 1 | 3 | 10.34 (10.34-10.34) | 9.64 (9.63-9.64) | 0.933 (0.931-0.933) | 43.02 (43.01-43.52) | 43.17 (43.02-43.51) | 1.000 (1.000-1.004) | 0.937 (0.936-0.937) | 3.26x -> 3.49x | 3/3 |
+| 128 | 2 | 3 | 14.09 (14.09-14.09) | 13.56 (13.56-13.56) | 0.963 (0.963-0.963) | 44.21 (43.91-44.39) | 44.03 (43.74-44.18) | 0.996 (0.995-0.996) | 0.964 (0.964-0.965) | 2.40x -> 2.49x | 3/3 |
+| 512 | 1 | 3 | 10.73 (10.72-10.73) | 10.00 (9.99-10.01) | 0.933 (0.932-0.933) | 58.66 (58.66-58.99) | 58.61 (58.46-58.63) | 0.997 (0.994-1.000) | 0.938 (0.937-0.938) | 3.09x -> 3.32x | 3/3 |
+| 512 | 2 | 3 | 14.70 (14.70-14.71) | 14.20 (14.18-14.21) | 0.966 (0.964-0.966) | 72.47 (72.22-72.51) | 72.27 (72.25-72.65) | 1.001 (0.997-1.002) | 0.968 (0.967-0.968) | 2.28x -> 2.36x | 3/3 |
+| 2048 | 1 | 3 | 11.88 (11.88-11.90) | 11.13 (11.11-11.14) | 0.937 (0.934-0.938) | 121.24 (121.13-121.44) | 121.24 (121.12-121.63) | 1.000 (0.998-1.003) | 0.946 (0.943-0.947) | 2.84x -> 3.03x | 3/3 |
+| 2048 | 2 | 3 | 16.73 (16.73-16.74) | 16.21 (16.21-16.23) | 0.969 (0.969-0.970) | 219.83 (218.61-220.45) | 220.30 (220.00-221.43) | 1.002 (0.998-1.013) | 0.975 (0.975-0.976) | 2.02x -> 2.08x | 3/3 |
+
+Result: **pass.**
+- Exact at both gates.
+- Decode TPOT is 6.3-6.7% lower at batch 1 and 3.1-3.7% lower at batch 2, at all three prompt lengths and in every process.
+- TTFT unchanged (0.996-1.002 median). Generated tokens match stock in 3/3 processes everywhere.
+- Against stock, batch-1 TPOT goes from 3.26x to 3.49x (p128), 3.09x to 3.32x (p512) and 2.84x to 3.03x (p2048).
+- Per layer we now beat vLLM at batch 1 (vLLM 5-6% slower) and batch 2 (5-7% slower). In §96 vLLM was faster at batch 1.
