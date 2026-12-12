@@ -2253,7 +2253,26 @@ Finding:
 
 Tokens. These are 256-token generations. At p128 the stock static-cache reference diverges from stock-default for stock+graph (0/3 at batch 1, 4, 16) and ours (1/3, 0/3, 0/3); at p512 b8 both match 3/3. This is the long-generation stock variation seen in section 95 (differences first appear after 20-108 generated tokens with 128-token prompts). It is not specific to our kernels, since graph-captured stock shows it too. Exactness evidence remains the route-locked replay.
 
-Caveats. Board power from nvidia-smi (20 ms instant readings), not a power meter. Decode phase only (prefill energy not included). One GPU; synthetic prompts; idle power not subtracted (subtracting ~120 W would increase the relative saving).
+Idle-subtracted (dynamic) energy. The headline numbers above use total board power, idle included. Dynamic J/token removes each process's idle reading (119.5-121.3 W, measured before the model loads): it equals total J/token x (mean W − idle W) / mean W. Ratios are medians (min-max) of per-process ratios. Computed by script into `results/energy_26365859/energy_dynamic.md`:
+
+| prompt, batch | impl | total J/token | dynamic J/token (total minus idle) | total vs stock | dynamic vs stock |
+|---|---|---|---|---|---|
+| p128 b1 | stock | 8.857 | 4.954 | - | - |
+| p128 b1 | stock+graph | 6.718 | 4.932 | 0.76x (0.74-0.76) | 1.00x (0.99-1.00) |
+| p128 b1 | ours | 4.831 | 3.542 | 0.55x (0.53-0.55) | 0.71x (0.71-0.72) |
+| p128 b4 | stock | 4.163 | 3.179 | - | - |
+| p128 b4 | stock+graph | 4.048 | 3.154 | 0.98x (0.97-0.98) | 1.00x (0.99-1.00) |
+| p128 b4 | ours | 2.768 | 2.188 | 0.67x (0.66-0.67) | 0.69x (0.69-0.70) |
+| p128 b16 | stock | 1.593 | 1.247 | - | - |
+| p128 b16 | stock+graph | 1.578 | 1.251 | 0.99x (0.99-0.99) | 1.00x (1.00-1.00) |
+| p128 b16 | ours | 1.115 | 0.896 | 0.70x (0.70-0.70) | 0.71x (0.71-0.72) |
+| p512 b8 | stock | 2.459 | 1.897 | - | - |
+| p512 b8 | stock+graph | 2.426 | 1.900 | 0.99x (0.98-0.99) | 1.00x (1.00-1.00) |
+| p512 b8 | ours | 1.730 | 1.373 | 0.70x (0.70-0.71) | 0.72x (0.71-0.73) |
+
+On dynamic energy, ours uses 28-31% less than stock (0.69-0.72x), and CUDA graphs alone save nothing (1.00x). The total-power saving at batch 1 (0.55x) is larger than the dynamic one (0.71x) because finishing sooner also avoids roughly 120 W of baseline power for the time saved. Subtracting idle power therefore makes the relative saving smaller, not larger. An earlier version of this section said the opposite, which was wrong. Both views are reported: total board power is what the GPU actually draws while serving, and dynamic power isolates the work done by the kernels.
+
+Caveats. Board power from nvidia-smi (20 ms instant readings), not a power meter. Decode phase only (prefill energy not included). One GPU; synthetic prompts. Idle is a single 3 s reading per process, taken before the model loads, with the weights not yet in memory.
 
 ## 102. Hybrid row limit 64 -> 128 (in progress, blocked on cluster login)
 
