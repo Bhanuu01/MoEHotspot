@@ -2758,13 +2758,13 @@ Same allocation, 26412093, script `46_serving` (13 min).
 
 Setup:
 - Script: `mixtral_serving_sim.py --hybrid-max-rows 64 --implementations stock-default,stock-grouped_mm+graph,hybrid@adaptive-all-fused/128+graph --rates 0.5,1,2,4 --requests 64`.
-- Same trace as §100:
+- Same trace as §95:
   - 64 Poisson arrivals per rate;
   - prompt mix 128/512/2048 tokens at 50/35/15%;
   - 32-128 output tokens.
 - Static batching: up to 16 requests per batch (8 for 2048-token prompts), padded to buckets 1/2/4/8/16. Seed 0.
 - Setup time (cache allocation, warm-up, graph capture) is excluded from latencies.
-- `--hybrid-max-rows 64` is the serving setting from §100. Batches never exceed 16 requests, so decode calls stay below both 64 and 128 rows, and the dispatch is the same as the 128 limit.
+- `--hybrid-max-rows 64` is the serving setting from §95. Batches never exceed 16 requests, so decode calls stay below both 64 and 128 rows, and the dispatch is the same as the 128 limit.
 - One process.
 - Files: `results/refresh_26412093/refresh_serving_26412093.csv`, `46_serving_26412093.out`, `serving.md`.
 
@@ -2788,9 +2788,9 @@ Findings:
   - Throughput is 1.06x / 1.17x / 1.17x / 1.37x of stock at 0.5 / 1 / 2 / 4 req/s; stock with CUDA graphs reaches 1.04-1.10x.
   - Median end-to-end latency per request is 1.01 / 2.18 / 3.17 / 8.22 s for ours, against 5.39 / 8.59 / 8.05 / 11.20 s for stock. p95 is 2.60-12.47 s against 9.03-20.92 s.
 - Faster service also changes the batches the server forms. At 1 req/s ours runs 48 batches of mean size 1.33, against 21 of 3.05 for stock, because requests wait less. Per-request TPOT therefore mixes kernel speed with batch size.
-- Tokens: per-request tokens differ from the stock run for 9/19/19/14 of 64 requests (ours) and 8/17/17/17 (stock+graph). Different batch compositions change the numerics of stock attention as well (§100).
+- Tokens: per-request tokens differ from the stock run for 9/19/19/14 of 64 requests (ours) and 8/17/17/17 (stock+graph). Different batch compositions change the numerics of stock attention as well (§95).
 - Batch-1 spot check (the first 8 requests run alone through the same server code):
   - stock vs stock+graph: 8/8 identical;
   - ours vs either: 7/8 identical. Request 5 (prompt 128, 94 tokens) first differs at token 73.
-  - In §100's spot check, the same request 5 differed at token 73 between stock and stock+graph, and stock against itself differed on 4 of 16 requests (all 128-token prompts).
+  - In §95's spot check, the same request 5 differed at token 73 between stock and stock+graph, and stock against itself differed on 4 of 16 requests (all 128-token prompts).
   - So this is stock's own run-to-run variation on 128-token prompts, not a kernel difference. Kernel exactness rests on the route-locked replay (§107: 256/256 at 7 batch sizes).
