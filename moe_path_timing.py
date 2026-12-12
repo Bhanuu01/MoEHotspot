@@ -36,6 +36,9 @@ def main():
     parser.add_argument("--model",
                         default=f"/scratch/{os.environ.get('USER', 'sa9876')}/models/Mixtral-8x7B-Instruct-v0.1")
     parser.add_argument("--output-csv", default="path_timing.csv")
+    parser.add_argument("--save-calls", default="",
+                        help="decode mode: save inputs, weights and timings in the per-layer "
+                             "capture format so moe_layer_vllm_bench.py can time vLLM on them")
     args = parser.parse_args()
     torch.manual_seed(0)
     device = "cuda"
@@ -74,20 +77,49 @@ def main():
         if args.mode == "decode":
             counts = [int(t) for t in (args.tokens or
                                        "1,2,3,4,6,8,12,16,24,32,48,64,96,128").split(",")]
-            print("tokens | " + " | ".join(f"{p} us" for p in DECODE_PATHS), flush=True)
+            print("tokens | " + " | ".join(f"{p} us" for p in DECODE_PATHS)
+                  + " | our paths bitwise equal", flush=True)
+            saved = {"layers": [0], "weights": {0: {
+                "gate_up_proj": w_gate_up.cpu(), "down_proj": w_down.cpu(), "router": router.cpu()}},
+                "calls": {}}
+            all_exact = True
             for tokens in counts:
                 x, ids, gates = inputs(tokens)
                 times = {}
+                outs = {}
                 for path in DECODE_PATHS:
                     if path == "grouped-small-fused" and tokens * top_k > 256:
                         continue
+                    if path == "small-tc" and tokens > 128:
+                        continue
+                    if path != "stock":
+                        outs[path] = ours(x, ids, gates, path)
                     fn = ((lambda: experts(x, ids, gates)) if path == "stock"
                           else (lambda p=path: ours(x, ids, gates, p)))
                     times[path] = graph_time_us(fn, iters=100, trials=5)
                     rows.append({"mode": "decode", "tokens": tokens, "path": path,
                                  "us": f"{times[path]:.2f}"})
+                ref = outs["grouped-small"]
+                exact = all(torch.equal(o, ref) for o in outs.values())
+                all_exact &= exact
+                for row in rows:
+                    if row["mode"] == "decode" and row["tokens"] == tokens and row["path"] != "stock":
+                        row["exact"] = exact
                 print(f"{tokens} | " + " | ".join(f"{times.get(p, float('nan')):.1f}"
-                                                  for p in DECODE_PATHS), flush=True)
+                                                  for p in DECODE_PATHS) + f" | {exact}", flush=True)
+                if args.save_calls:
+                    best = min((p for p in times if p != "stock"), key=times.get)
+                    saved["calls"][(tokens, 0)] = {
+                        "hidden": x.cpu(), "ids": ids.cpu(), "gates": gates.cpu(),
+                        "stock_out": experts(x, ids, gates).cpu(),
+                        "stock_us": times["stock"], "ours_us": times[best],
+                        "fused_us": times.get("grouped-small-fused", float("nan")),
+                        "best_path": best,
+                    }
+            print(f"all our paths bitwise equal at every token count: {all_exact}", flush=True)
+            if args.save_calls:
+                torch.save(saved, args.save_calls)
+                print(f"Saved calls to {args.save_calls}", flush=True)
         else:
             counts = [int(t) for t in (args.tokens or "1024,4096,16384").split(",")]
             grid = list(itertools.product((32, 64, 128), (64, 128, 256), (32, 64), (4, 8)))
