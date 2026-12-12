@@ -32,11 +32,17 @@ passes=$(grep -c "exact BF16-boundary outputs=256/256" "logs/bigbatch_validate_$
 echo "Exactness gate: ${passes}/3 batches passed"
 [ "$passes" -eq 3 ] || { echo "GATE 2 FAILED"; exit 1; }
 
-echo "### Step 3: per-layer stock / ours (adaptive-mix thr16: grouped above 16) / fused (thr128)"
-python moe_layer_capture_bench.py --batch-sizes 16,32,64,128 --threshold 16 \
-  --fused-execution adaptive-mix-fused --fused-threshold 128 \
-  --save "/scratch/$USER/moehotspot/bigbatch_capture_${J}.pt"
-rm -f "/scratch/$USER/moehotspot/bigbatch_capture_${J}.pt"
+echo "### Step 3: per-layer stock / ours (adaptive-mix thr16) / fused (adaptive-mix-fused thr128) / vLLM, batch 1-128"
+CAP=/scratch/$USER/moehotspot/bigbatch_capture_${J}.pt
+python moe_layer_capture_bench.py --batch-sizes 1,2,4,8,16,32,64,128 --threshold 16 \
+  --fused-execution adaptive-mix-fused --fused-threshold 128 --save "$CAP" || exit 1
+deactivate
+source venv_vllm/bin/activate
+TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache_vllm python moe_layer_vllm_bench.py --load "$CAP"
+deactivate
+rm -f "$CAP"
+source venv/bin/activate
+[ -f logs/fused_best.env ] && source logs/fused_best.env
 
 echo "### Step 4: end-to-end CUDA-graph decode at batch 32/64/128 (hybrid rows <=128 go to Triton)"
 IMPLS=stock-default,stock-grouped_mm+graph,hybrid@adaptive-mix/16+graph,hybrid@adaptive-mix-fused/32+graph,hybrid@adaptive-mix-fused/128+graph
