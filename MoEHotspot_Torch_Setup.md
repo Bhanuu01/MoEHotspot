@@ -2618,7 +2618,7 @@ Same allocation, 26412093, script `43_ablation` (41 min). Setup:
 - 3 independent processes. Prompt 128 at batch 1, 4, 16, 64 and 128; prompt 512 at batch 8.
 - The stages are added one at a time, in the order the work was done.
 - The first six stages run without the §94 tuned launch configs ("untuned"). The last three run with them ("tuned").
-- At batch 64 and 128 the untuned middle stages (rows 3-6) were not run. Those stages send calls above 16 rows to stock, so there is nothing new to see.
+- At batch 64 and 128 the untuned middle stages (rows 3-6) were not run, to save time. With adaptive threshold 16, every decode call at these batches takes the Triton `grouped` path in all of rows 3-7. The small-batch kernels and fusion act only at 16 rows or fewer, and the launch tuning changes only the fused kernels. So at batch 64 and 128 the step from CUDA graph to the launch-tuning row (-17.0% and -8.4%) is the Triton grouped kernel alone.
 - Command shape: `mixtral_cuda_graph_decode_benchmark.py --implementations <stages> --batch-sizes ... --prompt-length ... --new-tokens 64 --repeats 3`.
 - Table, figure and files: `results/refresh_26412093/ablation.md`, `results/plots/refresh_ablation_h200.png`, `ablation_*.csv`.
 
