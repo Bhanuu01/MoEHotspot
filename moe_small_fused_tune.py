@@ -56,7 +56,7 @@ def main():
         return out, counts
 
     for key in KEYS:
-        os.environ.pop(key, None)
+        os.environ[key] = ""  # empty = small-tc configs
     refs = [run(case, "small-tc") for case in cases]
     base = [time_graph(lambda c=case: run(c, "small-tc"), iters=200) for case in timed]
     names = [f"t{c[0]}" for c in timed]
@@ -65,8 +65,8 @@ def main():
 
     def evaluate(settings, phase):
         for key in KEYS:
-            os.environ.pop(key, None)
-        os.environ.update({k: v for k, v in settings.items() if v})
+            os.environ[key] = ""  # empty = small-tc configs
+        os.environ.update(settings)
         try:
             outs = [run(case, "small-tc-fused") for case in cases]
             exact = all(torch.equal(o, r) for (o, _), (r, _) in zip(outs, refs))
@@ -94,7 +94,7 @@ def main():
                 best = (result[0], settings)
         print(f"after {key}: {best}", flush=True)
     for key in KEYS:
-        os.environ.pop(key, None)
+        os.environ[key] = ""  # empty = small-tc configs
     fields = sorted({k for r in rows for k in r})
     with open(args.output_csv, "w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)

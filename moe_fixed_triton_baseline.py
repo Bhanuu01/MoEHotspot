@@ -707,9 +707,16 @@ def small_tc_down_combine_kernel(
     tl.atomic_add(Out + token * N + cols, y, mask=cols < N)
 
 
+# Best exact launch configs of the section 105 H200 sweep (job 26393975; all 139
+# candidates that launched were bitwise equal to execution="small-tc").
+SMALL_TC_FUSED_CONFIGS = {"gate_up": "32,256,2,3", "down": "64,128,4,4"}
+
+
 def _small_fused_config(stage):
-    """MOE_SMALL_TC_FUSED_{GATE_UP,DOWN}_CONFIG, else the small-tc config."""
-    text = os.environ.get(f"MOE_SMALL_TC_FUSED_{stage.upper()}_CONFIG", "")
+    """MOE_SMALL_TC_FUSED_{GATE_UP,DOWN}_CONFIG, else the section 105 tuned config;
+    an empty value means the small-tc config."""
+    text = os.environ.get(f"MOE_SMALL_TC_FUSED_{stage.upper()}_CONFIG",
+                          SMALL_TC_FUSED_CONFIGS[stage])
     if not text:
         return _small_m_config("small-tc")
     block_n, block_k, warps, stages = (int(v) for v in text.split(","))
