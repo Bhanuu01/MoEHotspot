@@ -32,7 +32,8 @@ python moe_fused_check.py --tokens 1,2,4,8,16,24,32,33,40,48,64,80,96,112,128 | 
 grep -q "for all cases: True" "logs/fused_tall_check_${J}.log" || { echo "GATE 1 FAILED"; exit 1; }
 
 echo "### Gate 2: route-locked replay, adaptive-mix-fused threshold 128 at batch 32/48/64/96/128"
-for spec in "32,48,64,96 " "128 --keep-grouped-mm-decode"; do
+# stock generate() switches decode to batched_mm, which OOMs from batch 96 (job 26393975)
+for spec in "32,48,64 " "96,128 --keep-grouped-mm-decode"; do
   set -- $spec
   python mixtral_triton_generation_benchmark.py ${2:-} \
     --execution adaptive-mix-fused --adaptive-threshold 128 \
