@@ -2717,3 +2717,36 @@ Findings (TPOT step changes, medians):
 - Final vs stock: 3.42x, 1.81x, 1.62x, 1.42x, 1.24x at batch 1, 4, 16, 64, 128; 1.62x at prompt 512 batch 8. These agree with §107 to within 0.04x.
 - Every step of our own kernels helps where it is designed to act and leaves the other batch sizes unchanged.
 - Tokens: every stage matches stock 3/3 at batch 1, 4 and prompt 512 batch 8. At batch 16 and above, stock with CUDA graphs already differs from stock (0/3), as in §107.
+
+## 110. Final numbers, part 4: per-layer MoE time and energy, stock vs ours vs vLLM (H200)
+
+Same allocation, 26412093, script `44_layer` (42 min). Setup:
+- Real MoE layer inputs captured from Mixtral decode at batch 1-128 (layers 0, 15 and 31; 5 captures).
+- Each call is replayed through stock Transformers (`grouped_mm`), our §99 kernels (threshold 16), our final kernels (`adaptive-all-fused`, threshold 128) and vLLM 0.35's `fused_experts`, which runs in its own venv on the same saved inputs.
+- Time per call is the median over captures. Energy per call is the median of 3 graph-replay measurements.
+- Commands: `moe_layer_capture_bench.py --batch-sizes 1,...,128 --threshold 16 --fused-execution adaptive-all-fused --fused-threshold 128 --captures 5 --energy 3`, then `moe_layer_vllm_bench.py --load <capture> --captures 5 --energy 3`.
+- Files: `results/refresh_26412093/44_layer_26412093.out` (full tables, including per-capture ranges), `layer_tables_raw.txt`, `layer_summary.md` (made by `tools/summarize_layer_log.py`), and `refresh_layer_energy_26412093.csv`.
+- Ranges below are over the three layers.
+
+| batch | stock us (layer 0/15/31) | final us | vLLM us | final vs stock | final vs §99 kernels | vLLM time / final time | final energy / stock | vLLM energy / final |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 349/349/344 | 173/174/174 | 183/183/185 | 1.97-2.02x | 1.12-1.14x | 1.05-1.06 | 0.63-0.63 | 1.01-1.02 |
+| 2 | 491/616/616 | 258/327/324 | 277/342/342 | 1.88-1.91x | 1.05-1.07x | 1.04-1.08 | 0.63-0.67 | 1.06-1.08 |
+| 4 | 604/738/738 | 334/408/408 | 342/436/435 | 1.81-1.81x | 1.10-1.11x | 1.02-1.07 | 0.64-0.65 | 1.03-1.07 |
+| 8 | 1034/953/856 | 563/564/485 | 578/578/506 | 1.69-1.84x | 1.07-1.09x | 1.03-1.04 | 0.63-0.65 | 1.02-1.03 |
+| 16 | 959/988/873 | 566/566/487 | 584/580/506 | 1.69-1.79x | 1.07-1.09x | 1.02-1.04 | 0.64-0.65 | 1.02-1.04 |
+| 32 | 1077/945/993 | 650/576/576 | 688/596/596 | 1.64-1.72x | 1.20-1.23x | 1.04-1.06 | 0.64-0.65 | 1.04-1.06 |
+| 48 | 1111/965/974 | 700/620/617 | 666/594/594 | 1.56-1.59x | 1.17-1.19x | 0.95-0.96 | 0.68-0.69 | 0.96-0.96 |
+| 64 | 1082/1014/955 | 703/621/622 | 668/598/609 | 1.53-1.63x | 1.17-1.22x | 0.95-0.98 | 0.67-0.67 | 0.96-0.98 |
+| 96 | 1092/970/969 | 772/687/684 | 790/726/710 | 1.41-1.42x | 1.19-1.27x | 1.02-1.06 | 0.72-0.73 | 1.04-1.06 |
+| 128 | 1068/983/942 | 787/706/717 | 698/623/691 | 1.31-1.39x | 1.22-1.33x | 0.88-0.96 | 0.73-0.76 | 0.88-0.97 |
+
+Findings:
+- Exactness: the final kernels are bit-exact against stock at all 30 batch × layer points (max abs 0), and equal to our §99 kernels. vLLM is not exact anywhere: relative L2 error 2.1e-3 to 3.3e-3, max abs up to 1.0.
+- Final vs stock, per layer call: 1.97-2.02x at batch 1, 1.69-1.91x at batch 2-16, 1.53-1.72x at batch 32-64, 1.31-1.42x at batch 96-128.
+- Energy per call: 0.63-0.67x of stock at batch 1-32 and 0.67-0.76x at batch 48-128.
+- Final vs vLLM: vLLM takes 1.02-1.08x our time at batch 1-32 and at batch 96, so ours is faster.
+  - vLLM is faster at batch 48 and 64 (0.95-0.98) and at batch 128 (0.88-0.96).
+  - Energy follows time: vLLM uses 1.01-1.08x our energy where we are faster and 0.88-0.98x where it is faster.
+- Gain over our own §99 kernels: 1.05-1.14x at batch 1-16 (B and tuning) and 1.17-1.33x at batch 32-128 (A).
+- This agrees with §104-§105, with one change at batch 32: ours now beats vLLM by 4-6%.

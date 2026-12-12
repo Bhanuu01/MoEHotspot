@@ -1,0 +1,156 @@
+Idle GPU power before loading the model: 118.9 W
+| batch | layer | stock us | ours us | fused us | ours/stock | fused/stock | ours exact | fused exact | fused==ours | max abs |
+| 1 | 0 | 349.3 | 196.2 | 172.8 | 1.78x | 2.02x | True | True | True | 0.000e+00 |
+|   | 0 energy mJ/call (median of 3): stock 182.510 (523 W), ours 120.422 (614 W), fused 114.569 (664 W) |
+| 1 | 15 | 349.1 | 195.6 | 174.2 | 1.78x | 2.00x | True | True | True | 0.000e+00 |
+|   | 15 energy mJ/call (median of 3): stock 182.583 (524 W), ours 120.826 (618 W), fused 115.011 (662 W) |
+| 1 | 31 | 344.1 | 197.0 | 174.3 | 1.75x | 1.97x | True | True | True | 0.000e+00 |
+|   | 31 energy mJ/call (median of 3): stock 183.733 (534 W), ours 121.021 (614 W), fused 115.094 (661 W) |
+| 2 | 0 | 491.1 | 276.5 | 257.7 | 1.78x | 1.91x | True | True | True | 0.000e+00 |
+|   | 0 energy mJ/call (median of 3): stock 268.477 (547 W), ours 192.323 (693 W), fused 179.117 (689 W) |
+| 2 | 15 | 615.5 | 342.6 | 327.4 | 1.80x | 1.88x | True | True | True | 0.000e+00 |
+|   | 15 energy mJ/call (median of 3): stock 354.533 (576 W), ours 235.904 (689 W), fused 227.780 (696 W) |
+| 2 | 31 | 615.6 | 342.2 | 324.1 | 1.80x | 1.90x | True | True | True | 0.000e+00 |
+|   | 31 energy mJ/call (median of 3): stock 356.905 (580 W), ours 235.575 (689 W), fused 225.537 (696 W) |
+| 4 | 0 | 603.6 | 371.8 | 334.1 | 1.62x | 1.81x | True | True | True | 0.000e+00 |
+|   | 0 energy mJ/call (median of 3): stock 355.006 (589 W), ours 228.501 (615 W), fused 231.748 (694 W) |
+| 4 | 15 | 738.2 | 449.9 | 407.9 | 1.64x | 1.81x | True | True | True | 0.000e+00 |
+|   | 15 energy mJ/call (median of 3): stock 441.286 (598 W), ours 285.024 (633 W), fused 283.278 (693 W) |
+| 4 | 31 | 737.5 | 450.1 | 407.5 | 1.64x | 1.81x | True | True | True | 0.000e+00 |
+|   | 31 energy mJ/call (median of 3): stock 442.005 (599 W), ours 285.652 (635 W), fused 283.959 (696 W) |
+| 8 | 0 | 1034.2 | 602.3 | 562.7 | 1.72x | 1.84x | True | True | True | 0.000e+00 |
+|   | 0 energy mJ/call (median of 3): stock 623.312 (603 W), ours 398.667 (662 W), fused 393.925 (698 W) |
+| 8 | 15 | 952.6 | 606.1 | 563.8 | 1.57x | 1.69x | True | True | True | 0.000e+00 |
+|   | 15 energy mJ/call (median of 3): stock 608.263 (639 W), ours 400.246 (660 W), fused 394.129 (697 W) |
+| 8 | 31 | 856.3 | 527.2 | 485.1 | 1.62x | 1.77x | True | True | True | 0.000e+00 |
+|   | 31 energy mJ/call (median of 3): stock 531.758 (620 W), ours 342.963 (651 W), fused 339.430 (698 W) |
+| 16 | 0 | 958.6 | 607.0 | 566.0 | 1.58x | 1.69x | True | True | True | 0.000e+00 |
+|   | 0 energy mJ/call (median of 3): stock 614.117 (640 W), ours 402.744 (663 W), fused 396.677 (698 W) |
+| 16 | 15 | 988.5 | 609.2 | 566.4 | 1.62x | 1.75x | True | True | True | 0.000e+00 |
+|   | 15 energy mJ/call (median of 3): stock 619.138 (626 W), ours 404.456 (664 W), fused 396.530 (698 W) |
+| 16 | 31 | 873.4 | 530.3 | 487.2 | 1.65x | 1.79x | True | True | True | 0.000e+00 |
+|   | 31 energy mJ/call (median of 3): stock 537.402 (615 W), ours 348.967 (657 W), fused 341.658 (698 W) |
+| 32 | 0 | 1076.9 | 779.1 | 649.9 | 1.38x | 1.66x | True | True | True | 0.000e+00 |
+|   | 0 energy mJ/call (median of 3): stock 705.242 (655 W), ours 536.534 (686 W), fused 452.916 (696 W) |
+| 32 | 15 | 944.7 | 705.7 | 575.7 | 1.34x | 1.64x | True | True | True | 0.000e+00 |
+|   | 15 energy mJ/call (median of 3): stock 617.863 (654 W), ours 492.604 (692 W), fused 401.916 (698 W) |
+| 32 | 31 | 993.3 | 705.6 | 576.0 | 1.41x | 1.72x | True | True | True | 0.000e+00 |
+|   | 31 energy mJ/call (median of 3): stock 630.370 (635 W), ours 492.141 (691 W), fused 401.760 (698 W) |
+| 48 | 0 | 1111.1 | 815.6 | 700.0 | 1.36x | 1.59x | True | True | True | 0.000e+00 |
+|   | 0 energy mJ/call (median of 3): stock 717.070 (645 W), ours 563.057 (687 W), fused 484.962 (691 W) |
+| 48 | 15 | 964.9 | 735.3 | 620.3 | 1.31x | 1.56x | True | True | True | 0.000e+00 |
+|   | 15 energy mJ/call (median of 3): stock 630.976 (654 W), ours 514.880 (691 W), fused 432.885 (694 W) |
+| 48 | 31 | 974.4 | 734.2 | 616.9 | 1.33x | 1.58x | True | True | True | 0.000e+00 |
+|   | 31 energy mJ/call (median of 3): stock 637.333 (654 W), ours 513.443 (691 W), fused 431.559 (695 W) |
+| 64 | 0 | 1081.5 | 822.2 | 703.4 | 1.32x | 1.54x | True | True | True | 0.000e+00 |
+|   | 0 energy mJ/call (median of 3): stock 723.731 (669 W), ours 573.999 (695 W), fused 487.759 (690 W) |
+| 64 | 15 | 1013.6 | 743.6 | 621.0 | 1.36x | 1.63x | True | True | True | 0.000e+00 |
+|   | 15 energy mJ/call (median of 3): stock 647.006 (638 W), ours 516.988 (682 W), fused 435.667 (694 W) |
+| 64 | 31 | 955.1 | 759.1 | 622.4 | 1.26x | 1.53x | True | True | True | 0.000e+00 |
+|   | 31 energy mJ/call (median of 3): stock 644.261 (675 W), ours 528.576 (697 W), fused 434.495 (695 W) |
+| 96 | 0 | 1092.3 | 915.9 | 772.1 | 1.19x | 1.41x | True | True | True | 0.000e+00 |
+|   | 0 energy mJ/call (median of 3): stock 738.189 (676 W), ours 636.355 (691 W), fused 529.746 (685 W) |
+| 96 | 15 | 969.8 | 871.1 | 687.4 | 1.11x | 1.41x | True | True | True | 0.000e+00 |
+|   | 15 energy mJ/call (median of 3): stock 653.725 (674 W), ours 601.765 (690 W), fused 477.352 (690 W) |
+| 96 | 31 | 969.3 | 860.7 | 684.4 | 1.13x | 1.42x | True | True | True | 0.000e+00 |
+|   | 31 energy mJ/call (median of 3): stock 660.032 (681 W), ours 593.679 (692 W), fused 477.601 (694 W) |
+| 128 | 0 | 1067.7 | 961.0 | 787.0 | 1.11x | 1.36x | True | True | True | 0.000e+00 |
+|   | 0 energy mJ/call (median of 3): stock 740.476 (694 W), ours 672.430 (697 W), fused 560.173 (708 W) |
+| 128 | 15 | 982.7 | 940.7 | 705.7 | 1.04x | 1.39x | True | True | True | 0.000e+00 |
+|   | 15 energy mJ/call (median of 3): stock 670.038 (682 W), ours 649.758 (695 W), fused 488.332 (689 W) |
+| 128 | 31 | 941.8 | 933.6 | 717.2 | 1.01x | 1.31x | True | True | True | 0.000e+00 |
+|   | 31 energy mJ/call (median of 3): stock 654.952 (694 W), ours 652.989 (696 W), fused 496.481 (689 W) |
+Saved /scratch/sa9876/moehotspot/refresh_capture_26412093.pt
+Idle GPU power (vLLM process): 119.9 W
+| batch | layer | stock us | ours us | fused us | vLLM us | vLLM/stock | vLLM time / fused time | vLLM exact | vLLM max abs | vLLM rel L2 |
+| 1 | 0 | 349.3 | 196.2 | 172.8 | 183.0 | 1.91x | 1.06 | False | 9.766e-04 | 3.009e-03 |
+|   | 0 energy mJ/call: stock 182.510, fused 114.569, vLLM 116.055 (635 W); vLLM/fused 1.01 |
+|   | 0 ranges over 5 captures: fused 172.7-172.8, vLLM 182.9-183.1, ours 196.1-196.2; fused/vLLM ranges overlap: False |
+| 1 | 15 | 349.1 | 195.6 | 174.2 | 182.9 | 1.91x | 1.05 | False | 1.562e-02 | 3.325e-03 |
+|   | 15 energy mJ/call: stock 182.583, fused 115.011, vLLM 116.588 (637 W); vLLM/fused 1.01 |
+|   | 15 ranges over 5 captures: fused 174.2-174.3, vLLM 182.9-183.2, ours 195.4-195.9; fused/vLLM ranges overlap: False |
+| 1 | 31 | 344.1 | 197.0 | 174.3 | 184.7 | 1.86x | 1.06 | False | 2.500e-01 | 2.059e-03 |
+|   | 31 energy mJ/call: stock 183.733, fused 115.094, vLLM 117.155 (634 W); vLLM/fused 1.02 |
+|   | 31 ranges over 5 captures: fused 174.2-174.5, vLLM 184.5-184.8, ours 196.9-197.1; fused/vLLM ranges overlap: False |
+| 2 | 0 | 491.1 | 276.5 | 257.7 | 277.1 | 1.77x | 1.08 | False | 9.766e-04 | 2.966e-03 |
+|   | 0 energy mJ/call: stock 268.477, fused 179.117, vLLM 192.833 (695 W); vLLM/fused 1.08 |
+|   | 0 ranges over 5 captures: fused 257.6-257.8, vLLM 277.0-277.3, ours 276.5-276.5; fused/vLLM ranges overlap: False |
+| 2 | 15 | 615.5 | 342.6 | 327.4 | 341.6 | 1.80x | 1.04 | False | 1.562e-02 | 3.195e-03 |
+|   | 15 energy mJ/call: stock 354.533, fused 227.780, vLLM 242.340 (696 W); vLLM/fused 1.06 |
+|   | 15 ranges over 5 captures: fused 327.2-327.4, vLLM 341.5-361.0, ours 342.6-342.8; fused/vLLM ranges overlap: False |
+| 2 | 31 | 615.6 | 342.2 | 324.1 | 342.5 | 1.80x | 1.06 | False | 1.250e-01 | 2.852e-03 |
+|   | 31 energy mJ/call: stock 356.905, fused 225.537, vLLM 242.607 (696 W); vLLM/fused 1.08 |
+|   | 31 ranges over 5 captures: fused 324.0-324.2, vLLM 342.2-360.4, ours 342.1-342.3; fused/vLLM ranges overlap: False |
+| 4 | 0 | 603.6 | 371.8 | 334.1 | 342.1 | 1.76x | 1.02 | False | 1.953e-03 | 3.079e-03 |
+|   | 0 energy mJ/call: stock 355.006, fused 231.748, vLLM 239.322 (697 W); vLLM/fused 1.03 |
+|   | 0 ranges over 5 captures: fused 333.9-334.4, vLLM 341.8-344.9, ours 371.6-371.9; fused/vLLM ranges overlap: False |
+| 4 | 15 | 738.2 | 449.9 | 407.9 | 435.8 | 1.69x | 1.07 | False | 1.562e-02 | 3.173e-03 |
+|   | 15 energy mJ/call: stock 441.286, fused 283.278, vLLM 303.843 (696 W); vLLM/fused 1.07 |
+|   | 15 ranges over 5 captures: fused 407.8-408.0, vLLM 435.6-436.2, ours 449.8-450.3; fused/vLLM ranges overlap: False |
+| 4 | 31 | 737.5 | 450.1 | 407.5 | 435.2 | 1.69x | 1.07 | False | 5.000e-01 | 2.968e-03 |
+|   | 31 energy mJ/call: stock 442.005, fused 283.959, vLLM 303.333 (696 W); vLLM/fused 1.07 |
+|   | 31 ranges over 5 captures: fused 407.4-407.6, vLLM 434.9-435.8, ours 449.9-450.6; fused/vLLM ranges overlap: False |
+| 8 | 0 | 1034.2 | 602.3 | 562.7 | 577.9 | 1.79x | 1.03 | False | 1.953e-03 | 3.037e-03 |
+|   | 0 energy mJ/call: stock 623.312, fused 393.925, vLLM 402.588 (697 W); vLLM/fused 1.02 |
+|   | 0 ranges over 5 captures: fused 562.5-562.8, vLLM 577.6-578.1, ours 602.1-602.7; fused/vLLM ranges overlap: False |
+| 8 | 15 | 952.6 | 606.1 | 563.8 | 578.5 | 1.65x | 1.03 | False | 1.562e-02 | 3.237e-03 |
+|   | 15 energy mJ/call: stock 608.263, fused 394.129, vLLM 403.097 (697 W); vLLM/fused 1.02 |
+|   | 15 ranges over 5 captures: fused 563.6-563.9, vLLM 578.4-578.7, ours 606.0-606.8; fused/vLLM ranges overlap: False |
+| 8 | 31 | 856.3 | 527.2 | 485.1 | 505.9 | 1.69x | 1.04 | False | 1.000e+00 | 3.195e-03 |
+|   | 31 energy mJ/call: stock 531.758, fused 339.430, vLLM 348.269 (689 W); vLLM/fused 1.03 |
+|   | 31 ranges over 5 captures: fused 485.1-485.3, vLLM 505.9-506.0, ours 527.2-527.4; fused/vLLM ranges overlap: False |
+| 16 | 0 | 958.6 | 607.0 | 566.0 | 584.2 | 1.64x | 1.03 | False | 1.953e-03 | 3.125e-03 |
+|   | 0 energy mJ/call: stock 614.117, fused 396.677, vLLM 408.247 (697 W); vLLM/fused 1.03 |
+|   | 0 ranges over 5 captures: fused 566.0-566.2, vLLM 583.6-586.3, ours 607.0-607.5; fused/vLLM ranges overlap: False |
+| 16 | 15 | 988.5 | 609.2 | 566.4 | 580.4 | 1.70x | 1.02 | False | 1.562e-02 | 3.215e-03 |
+|   | 15 energy mJ/call: stock 619.138, fused 396.530, vLLM 406.192 (697 W); vLLM/fused 1.02 |
+|   | 15 ranges over 5 captures: fused 566.1-566.5, vLLM 580.2-585.8, ours 609.0-609.4; fused/vLLM ranges overlap: False |
+| 16 | 31 | 873.4 | 530.3 | 487.2 | 506.2 | 1.73x | 1.04 | False | 1.000e+00 | 3.031e-03 |
+|   | 31 energy mJ/call: stock 537.402, fused 341.658, vLLM 354.967 (698 W); vLLM/fused 1.04 |
+|   | 31 ranges over 5 captures: fused 487.1-487.3, vLLM 506.0-507.5, ours 529.7-530.8; fused/vLLM ranges overlap: False |
+| 32 | 0 | 1076.9 | 779.1 | 649.9 | 687.7 | 1.57x | 1.06 | False | 1.953e-03 | 3.076e-03 |
+|   | 0 energy mJ/call: stock 705.242, fused 452.916, vLLM 478.218 (694 W); vLLM/fused 1.06 |
+|   | 0 ranges over 5 captures: fused 649.8-650.2, vLLM 687.0-689.2, ours 778.8-779.5; fused/vLLM ranges overlap: False |
+| 32 | 15 | 944.7 | 705.7 | 575.7 | 596.1 | 1.58x | 1.04 | False | 3.125e-02 | 3.207e-03 |
+|   | 15 energy mJ/call: stock 617.863, fused 401.916, vLLM 416.057 (697 W); vLLM/fused 1.04 |
+|   | 15 ranges over 5 captures: fused 574.4-576.4, vLLM 595.3-598.7, ours 705.6-706.0; fused/vLLM ranges overlap: False |
+| 32 | 31 | 993.3 | 705.6 | 576.0 | 596.2 | 1.67x | 1.04 | False | 1.000e+00 | 3.205e-03 |
+|   | 31 energy mJ/call: stock 630.370, fused 401.760, vLLM 416.312 (697 W); vLLM/fused 1.04 |
+|   | 31 ranges over 5 captures: fused 574.3-576.3, vLLM 595.6-598.3, ours 705.6-705.9; fused/vLLM ranges overlap: False |
+| 48 | 0 | 1111.1 | 815.6 | 700.0 | 666.0 | 1.67x | 0.95 | False | 3.906e-03 | 3.079e-03 |
+|   | 0 energy mJ/call: stock 717.070, fused 484.962, vLLM 464.915 (692 W); vLLM/fused 0.96 |
+|   | 0 ranges over 5 captures: fused 698.2-701.9, vLLM 663.3-671.3, ours 815.0-815.7; fused/vLLM ranges overlap: False |
+| 48 | 15 | 964.9 | 735.3 | 620.3 | 593.6 | 1.63x | 0.96 | False | 3.125e-02 | 3.213e-03 |
+|   | 15 energy mJ/call: stock 630.976, fused 432.885, vLLM 414.691 (697 W); vLLM/fused 0.96 |
+|   | 15 ranges over 5 captures: fused 619.5-621.3, vLLM 590.5-597.2, ours 735.3-736.1; fused/vLLM ranges overlap: False |
+| 48 | 31 | 974.4 | 734.2 | 616.9 | 593.5 | 1.64x | 0.96 | False | 1.000e+00 | 3.195e-03 |
+|   | 31 energy mJ/call: stock 637.333, fused 431.559, vLLM 414.807 (696 W); vLLM/fused 0.96 |
+|   | 31 ranges over 5 captures: fused 615.1-617.5, vLLM 590.2-597.0, ours 733.5-734.5; fused/vLLM ranges overlap: False |
+| 64 | 0 | 1081.5 | 822.2 | 703.4 | 668.4 | 1.62x | 0.95 | False | 3.906e-03 | 3.099e-03 |
+|   | 0 energy mJ/call: stock 723.731, fused 487.759, vLLM 467.100 (691 W); vLLM/fused 0.96 |
+|   | 0 ranges over 5 captures: fused 701.2-704.9, vLLM 667.2-675.9, ours 813.7-827.5; fused/vLLM ranges overlap: False |
+| 64 | 15 | 1013.6 | 743.6 | 621.0 | 598.5 | 1.69x | 0.96 | False | 6.250e-02 | 3.294e-03 |
+|   | 15 energy mJ/call: stock 647.006, fused 435.667, vLLM 418.425 (696 W); vLLM/fused 0.96 |
+|   | 15 ranges over 5 captures: fused 619.6-621.9, vLLM 595.8-602.5, ours 741.8-745.0; fused/vLLM ranges overlap: False |
+| 64 | 31 | 955.1 | 759.1 | 622.4 | 609.2 | 1.57x | 0.98 | False | 1.000e+00 | 3.160e-03 |
+|   | 31 energy mJ/call: stock 644.261, fused 434.495, vLLM 424.020 (694 W); vLLM/fused 0.98 |
+|   | 31 ranges over 5 captures: fused 617.4-624.7, vLLM 602.2-617.5, ours 758.5-759.6; fused/vLLM ranges overlap: True |
+| 96 | 0 | 1092.3 | 915.9 | 772.1 | 790.4 | 1.38x | 1.02 | False | 3.906e-03 | 3.081e-03 |
+|   | 0 energy mJ/call: stock 738.189, fused 529.746, vLLM 557.173 (694 W); vLLM/fused 1.05 |
+|   | 0 ranges over 5 captures: fused 765.0-772.7, vLLM 784.6-810.1, ours 914.8-922.0; fused/vLLM ranges overlap: False |
+| 96 | 15 | 969.8 | 871.1 | 687.4 | 726.5 | 1.33x | 1.06 | False | 6.250e-02 | 3.225e-03 |
+|   | 15 energy mJ/call: stock 653.725, fused 477.352, vLLM 508.193 (691 W); vLLM/fused 1.06 |
+|   | 15 ranges over 5 captures: fused 686.5-689.2, vLLM 716.9-739.0, ours 858.7-872.2; fused/vLLM ranges overlap: False |
+| 96 | 31 | 969.3 | 860.7 | 684.4 | 709.6 | 1.37x | 1.04 | False | 1.000e+00 | 3.040e-03 |
+|   | 31 energy mJ/call: stock 660.032, fused 477.601, vLLM 495.151 (692 W); vLLM/fused 1.04 |
+|   | 31 ranges over 5 captures: fused 683.5-686.0, vLLM 703.6-713.8, ours 858.8-862.9; fused/vLLM ranges overlap: False |
+| 128 | 0 | 1067.7 | 961.0 | 787.0 | 698.3 | 1.53x | 0.89 | False | 3.906e-03 | 3.116e-03 |
+|   | 0 energy mJ/call: stock 740.476, fused 560.173, vLLM 490.314 (691 W); vLLM/fused 0.88 |
+|   | 0 ranges over 5 captures: fused 783.1-788.7, vLLM 694.5-711.9, ours 957.7-971.0; fused/vLLM ranges overlap: False |
+| 128 | 15 | 982.7 | 940.7 | 705.7 | 623.4 | 1.58x | 0.88 | False | 6.250e-02 | 3.287e-03 |
+|   | 15 energy mJ/call: stock 670.038, fused 488.332, vLLM 438.957 (693 W); vLLM/fused 0.90 |
+|   | 15 ranges over 5 captures: fused 701.8-707.5, vLLM 618.1-640.5, ours 931.0-942.7; fused/vLLM ranges overlap: False |
+| 128 | 31 | 941.8 | 933.6 | 717.2 | 690.6 | 1.36x | 0.96 | False | 1.000e+00 | 3.076e-03 |
+|   | 31 energy mJ/call: stock 654.952, fused 496.481, vLLM 481.410 (690 W); vLLM/fused 0.97 |
+|   | 31 ranges over 5 captures: fused 714.0-719.4, vLLM 681.3-706.1, ours 920.6-935.4; fused/vLLM ranges overlap: False |
+Saved logs/refresh_layer_energy_26412093.csv
