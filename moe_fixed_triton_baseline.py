@@ -886,6 +886,13 @@ def fixed_grouped_moe(
         execution = "grouped-small" if tokens <= adaptive_threshold else "grouped"
     elif execution == "adaptive-fused":
         execution = "grouped-small-fused" if tokens <= adaptive_threshold else "grouped"
+    elif execution == "adaptive-mix-fused":
+        if tokens <= SMALL_TC_MAX_ROWS:
+            execution = "small-tc"
+        elif tokens <= adaptive_threshold:
+            execution = "grouped-small-fused"
+        else:
+            execution = "grouped"
     elif execution == "adaptive-mix":
         # Per-row small-TC wins for 1-2 tokens; the expert-grouped kernel wins
         # from 4 tokens (Sections 88-89 on H200).
