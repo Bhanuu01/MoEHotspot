@@ -1,0 +1,5 @@
+gate_up: best exact (32, 256, 4, 4) total 1763.7 us (486.6, 637.0, 640.0 for tokens 4,8,16)
+gate_up: default total 1798.2 us; exact configs 72/81
+down: best exact (128, 128, 4, 0) total 1790.6 us (488.7, 649.7, 652.2 for tokens 4,8,16)
+down: default total 1797.7 us; exact configs 81/81
+Saved logs/fused_tune_26360965.csv

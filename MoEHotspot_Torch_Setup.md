@@ -1950,3 +1950,34 @@ Total-time speedups vs stock-default: p128 b1 2.92x (mix) / 2.86x (fused); b4 1.
 Findings. (1) The fused kernel is bit-exact by construction and verified (gate 1 and 256/256 replay). (2) At decode batch 8-16 it is slightly faster than vLLM's fused MoE kernel per layer (0.6-2%) while vLLM is not exact. (3) At batch 1-4 vLLM is still 2-7% faster; at 1-2 rows the per-route small-tc kernel beats the fused grouped kernel, which motivates `adaptive-mix-fused`. (4) End to end, fused improves TPOT by 2.6-3.2% at batch 4-16 over adaptive-mix and loses 2.3% at batch 1.
 
 Caveats. Margins vs vLLM are 1-2% and within what a different toolchain could shift: vLLM uses torch 2.14 / triton 3.8, ours torch 2.15 / triton 3.9. Layer-level only for vLLM (vLLM is not a drop-in inside Transformers). One H200, one model. Fused launch configs are untuned (next: `moe_fused_tune.py`).
+
+## 94. Fused-kernel launch tuning and adaptive-mix-fused
+
+Job 26360965 (H200 gh124, 19m13s, COMPLETED 0:0). Logs and CSVs in `results/fused_tune_26360965/`.
+
+Sweep (`moe_fused_tune.py`): 81 configs per fused stage (BLOCK_N 32/64/128 x BLOCK_K 64/128/256 x warps 2/4/8 x stages default/3/4), with the other stage at its default, timed as the full fused layer in a CUDA graph at 4, 8 and 16 tokens. Every config that compiled was bitwise equal to the unfused grouped-small path (gate_up: 72/81 exact, the other 9 were BLOCK_N=128 x BLOCK_K=256 configs that raised OutOfResources; down: 81/81 exact).
+
+- gate_up + SwiGLU: best (32, 256, 4 warps, 4 stages), 1763.7 us summed over 4/8/16 tokens vs default 1798.2.
+- down + combine: best (128, 128, 4 warps, default stages), 1790.6 us vs default 1797.7.
+
+The sweep scores each stage with the other at its default; the combined effect is larger than either alone. With both tuned (env `MOE_FUSED_GATE_UP_CONFIG=32,256,4,4`, `MOE_FUSED_DOWN_CONFIG=128,128,4,0`), synthetic full-layer time adaptive-mix -> fused: 200.3 -> 204.7 us (1 token), 342.2 -> 333.4 (2), 450.5 -> 407.4 (4), 604.4 -> 563.3 (8), 687.3 -> 640.1 (12), 688.6 -> 640.4 (16). Bitwise equal to grouped-small at all six sizes.
+
+New dispatch `adaptive-mix-fused`: small-tc for <=2 rows, fused for 3..threshold, grouped above. Route-locked replay with tuned configs: exact BF16-boundary outputs=256/256 at batch 1, 2, 4, 16 (4/4).
+
+End-to-end (64 new tokens, 5 repeats, medians; TPOT in ms, speedup vs stock-default TPOT):
+
+| workload | stock-default | stock+graph | adaptive-mix | adaptive-mix-fused | fused vs mix |
+|---|---|---|---|---|---|
+| p128 b1 | 30.64 | 14.62 (2.10x) | 10.42 (2.94x) | 10.41 (2.94x) | same path |
+| p128 b2 | 30.80 | 21.81 (1.41x) | 14.22 (2.17x) | 14.22 (2.17x) | same path |
+| p128 b4 | 31.77 | 28.10 (1.13x) | 19.37 (1.64x) | 18.10 (1.76x) | -6.6% |
+| p128 b8 | 38.52 | 35.74 (1.08x) | 24.27 (1.59x) | 22.92 (1.68x) | -5.5% |
+| p128 b16 | 42.81 | 39.92 (1.07x) | 27.65 (1.55x) | 26.32 (1.63x) | -4.8% |
+| p512 b1 | 33.22 | 14.18 (2.34x) | 10.79 (3.08x) | 10.79 (3.08x) | same path |
+| p512 b4 | 31.86 | 26.47 (1.20x) | 18.86 (1.69x) | 17.65 (1.81x) | -6.4% |
+| p512 b8 | 36.14 | 33.53 (1.08x) | 23.83 (1.52x) | 22.51 (1.61x) | -5.6% |
+| p512 b16 | 41.97 | 40.00 (1.05x) | 29.06 (1.44x) | 27.75 (1.51x) | -4.5% |
+
+Versus stock+graph (same CUDA graphs, only the expert kernel differs), adaptive-mix-fused TPOT is 1.40x (p128 b1), 1.53x (b2), 1.55x (b4), 1.56x (b8), 1.52x (b16), 1.31x (p512 b1), 1.50x (b4), 1.49x (b8), 1.44x (b16) faster. TTFT is unchanged (prefill is stock in the hybrid). Tokens match stock exactly at p128 b1/b2/b4 and all p512 batches; at p128 b8 and b16 stock+graph itself differs from stock-default (20/512 and 168/1024 tokens), so token equality is not a usable check there and the route-locked replay is the exactness evidence.
+
+Finding: tuned fusion gives 4.5-6.6% lower TPOT than the previous best at batch 4-16 with no exactness cost; adaptive-mix-fused is the new default decode path.

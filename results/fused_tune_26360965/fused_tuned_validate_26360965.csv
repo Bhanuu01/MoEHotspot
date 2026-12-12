@@ -1,0 +1,9 @@
+implementation,batch_size,prompt_tokens_per_request,new_tokens_per_request,repeats,run_seconds,median_batch_latency_seconds,aggregate_output_tokens_per_second,peak_pytorch_gpu_memory_gib,generation_ids_match_stock,expert_ids_match_stock,gate_weights_exact_stock,gate_max_abs_stock,gate_rms_stock,gate_relative_l2_stock,timed_with_route_variation,packing,adaptive_threshold,block_m,block_n,block_k,num_warps
+transformers,1,128,8,1,0.210653,0.210653,37.977081,87.663809,True,True,True,0.0,0.0,0.0,False,padded-vectorized,16,32,128,64,4
+triton_all_layers_adaptive-mix-fused_bf16_silu_padded-vectorized_bm32_bn128_bk64_w4_mle16,1,128,8,1,0.246463,0.246463,32.459220,87.070256,True,True,True,0.000000000e+00,0.000000000e+00,0.000000000e+00,False,padded-vectorized,16,32,128,64,4
+transformers,2,128,8,1,0.317682,0.317682,50.364795,88.336881,True,True,True,0.0,0.0,0.0,False,padded-vectorized,16,32,128,64,4
+triton_all_layers_adaptive-mix-fused_bf16_silu_padded-vectorized_bm32_bn128_bk64_w4_mle16,2,128,8,1,0.250090,0.250090,63.976876,87.125882,True,True,True,0.000000000e+00,0.000000000e+00,0.000000000e+00,False,padded-vectorized,16,32,128,64,4
+transformers,4,128,8,1,0.518541,0.518541,61.711669,89.724911,True,True,True,0.0,0.0,0.0,False,padded-vectorized,16,32,128,64,4
+triton_all_layers_adaptive-mix-fused_bf16_silu_padded-vectorized_bm32_bn128_bk64_w4_mle16,4,128,8,1,0.242770,0.242770,131.812046,87.237378,True,True,True,0.000000000e+00,0.000000000e+00,0.000000000e+00,False,padded-vectorized,16,32,128,64,4
+transformers,16,128,8,1,1.784549,1.784549,71.726823,97.759925,True,True,True,0.0,0.0,0.0,False,padded-vectorized,16,32,128,64,4
+triton_all_layers_adaptive-mix-fused_bf16_silu_padded-vectorized_bm32_bn128_bk64_w4_mle16,16,128,8,1,0.407776,0.407776,313.897737,87.906354,True,False,False,6.968355179e-02,5.906648819e-04,1.092265460e-03,True,padded-vectorized,16,32,128,64,4
