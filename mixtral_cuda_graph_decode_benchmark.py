@@ -93,6 +93,11 @@ def parse_args():
     parser.add_argument("--num-warps", type=int, default=4)
     parser.add_argument("--adaptive-threshold", type=int, default=12)
     parser.add_argument(
+        "--hybrid-prefill-max-rows", type=int, default=64,
+        help=("prefill MoE calls with more rows than this go to stock even when within "
+              "--hybrid-max-rows (section 102); 0 disables the separate prefill limit"),
+    )
+    parser.add_argument(
         "--hybrid-max-rows",
         type=int,
         default=128,
@@ -334,11 +339,21 @@ class GreedyStaticRunner:
         self.cache = None
 
 
-def make_hybrid_forward(stock_forward, triton_forward, max_rows):
-    """Dispatch on the static token-row count, so CUDA-graph capture sees one path."""
+def make_hybrid_forward(stock_forward, triton_forward, max_rows,
+                        prefill_max_rows=None, batch=None):
+    """Dispatch on the static token-row count, so CUDA-graph capture sees one path.
+
+    With ``batch`` and ``prefill_max_rows`` given, calls of more than prefill_max_rows
+    rows use Triton only if they are decode calls (one row per sequence, rows <= batch);
+    prefill calls (batch x prompt rows) above prefill_max_rows go to stock. Section 102:
+    a 128-row prefill was 8.5% slower on Triton than stock, a 128-row decode 9% faster.
+    """
 
     def forward(hidden_states, top_k_index, top_k_weights):
         rows = hidden_states.numel() // hidden_states.shape[-1]
+        if prefill_max_rows is not None and batch is not None and rows > prefill_max_rows \
+                and rows > batch:
+            return stock_forward(hidden_states, top_k_index, top_k_weights)
         if rows <= max_rows:
             return triton_forward(hidden_states, top_k_index, top_k_weights)
         return stock_forward(hidden_states, top_k_index, top_k_weights)
@@ -400,7 +415,8 @@ def benchmark_one(model, tokenizer, input_ids, args, name, use_graph, override=(
             experts_impl = f"{args.default_experts}-prefill+triton-decode"
             for experts, stock_forward in originals:
                 experts.forward = make_hybrid_forward(
-                    stock_forward, experts.forward, args.hybrid_max_rows
+                    stock_forward, experts.forward, args.hybrid_max_rows,
+                    args.hybrid_prefill_max_rows or None, batch
                 )
     else:
         requested = STOCK_IMPLEMENTATIONS[name] or args.default_experts

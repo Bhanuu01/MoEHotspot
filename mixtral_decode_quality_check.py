@@ -47,6 +47,7 @@ def parse_args():
     parser.add_argument("--block-k", type=int, default=64)
     parser.add_argument("--num-warps", type=int, default=4)
     parser.add_argument("--hybrid-max-rows", type=int, default=128)  # 64 before section 102
+    parser.add_argument("--hybrid-prefill-max-rows", type=int, default=64)
     return parser.parse_args()
 
 
@@ -97,7 +98,8 @@ def main():
             )
             for experts, stock_forward in originals:
                 experts.forward = make_hybrid_forward(
-                    stock_forward, experts.forward, args.hybrid_max_rows
+                    stock_forward, experts.forward, args.hybrid_max_rows,
+                    args.hybrid_prefill_max_rows or None, args.batch_size,
                 )
         try:
             chunks = []
