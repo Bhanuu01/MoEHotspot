@@ -1,0 +1,13 @@
+prompt_length,batch,implementation,status,ttft_ms,tpot_ms,total_s,token_comparison,tokens_match_reference
+128,1,stock-default,ok,42.87,33.470,2.1514,reference,True
+128,1,hybrid@adaptive-mix-fused/16+graph,ok,43.64,10.419,0.7001,exact match,True
+128,1,hybrid@adaptive-mix-fused/128+graph,ok,43.47,10.422,0.7000,exact match,True
+128,1,hybrid@adaptive-all-fused/128+graph,ok,43.40,9.737,0.6569,exact match,True
+128,4,stock-default,ok,57.81,33.418,2.1632,reference,True
+128,4,hybrid@adaptive-mix-fused/16+graph,ok,58.55,18.098,1.1985,exact match,True
+128,4,hybrid@adaptive-mix-fused/128+graph,ok,58.55,18.092,1.1983,exact match,True
+128,4,hybrid@adaptive-all-fused/128+graph,ok,58.61,18.095,1.1989,exact match,True
+128,16,stock-default,ok,119.52,42.193,2.7773,reference,True
+128,16,hybrid@adaptive-mix-fused/16+graph,ok,121.01,26.313,1.7788,"119 of 1024 tokens differ; first at request 0, output position 45",False
+128,16,hybrid@adaptive-mix-fused/128+graph,ok,119.68,26.323,1.7785,"170 of 1024 tokens differ; first at request 1, output position 43",False
+128,16,hybrid@adaptive-all-fused/128+graph,ok,120.38,26.295,1.7778,"125 of 1024 tokens differ; first at request 6, output position 20",False

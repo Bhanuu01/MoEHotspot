@@ -23,6 +23,8 @@ for R in 1 2 3; do
   echo "### Process repeat $R"
   ( unset MOE_FUSED_GATE_UP_CONFIG MOE_FUSED_DOWN_CONFIG
     run untuned "$A" 128 1,4,16; run untuned "$A" 512 8 )
+  # Note: the batch 64,128 call below reuses the CSV name of the batch 1,4,16 call and overwrote it in
+  # job 26412093; those rows were rebuilt from this log with tools/recover_csv_from_log.py (section 109).
   run tuned "$B" 128 1,4,16; run tuned "$B" 512 8; run tuned "$B" 128 64,128
   ( unset MOE_FUSED_GATE_UP_CONFIG MOE_FUSED_DOWN_CONFIG
     python mixtral_cuda_graph_decode_benchmark.py --implementations stock-default,stock-grouped_mm+graph \
