@@ -72,6 +72,13 @@ def parse_args():
     )
     parser.add_argument("--output-csv", default="")
     parser.add_argument(
+        "--keep-grouped-mm-decode",
+        action="store_true",
+        help=("stop generate() from switching stock experts to batched_mm for decoding. "
+              "batched_mm gathers one copy of the expert weights per route, which needs "
+              "about 56 GiB at batch 128 and runs out of memory; grouped_mm does not"),
+    )
+    parser.add_argument(
         "--time-on-route-variation",
         action="store_true",
         help=("allow timing after greedy token IDs match when expert IDs vary, "
@@ -772,6 +779,10 @@ def main():
         local_files_only=True,
     )
     model.eval()
+    if args.keep_grouped_mm_decode:
+        import contextlib
+        model._optimize_model_for_decode = contextlib.nullcontext
+        print("Stock decode keeps grouped_mm (generate() batched_mm switch disabled)", flush=True)
 
     results = []
     for batch_size in batch_sizes:
