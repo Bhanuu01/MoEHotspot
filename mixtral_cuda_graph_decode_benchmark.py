@@ -95,8 +95,10 @@ def parse_args():
     parser.add_argument(
         "--hybrid-max-rows",
         type=int,
-        default=64,
-        help="hybrid: expert calls with at most this many token rows use Triton",
+        default=128,
+        help=("hybrid: expert calls with at most this many token rows use Triton, larger "
+              "calls use stock (default 128 from the section 96/97 crossover; sections "
+              "85-101 ran with 64, which is --hybrid-max-rows 64)"),
     )
     parser.add_argument(
         "--check-generate",

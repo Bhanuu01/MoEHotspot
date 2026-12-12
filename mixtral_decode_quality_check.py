@@ -46,7 +46,7 @@ def parse_args():
     parser.add_argument("--block-n", type=int, default=128)
     parser.add_argument("--block-k", type=int, default=64)
     parser.add_argument("--num-warps", type=int, default=4)
-    parser.add_argument("--hybrid-max-rows", type=int, default=64)
+    parser.add_argument("--hybrid-max-rows", type=int, default=128)  # 64 before section 102
     return parser.parse_args()
 
 

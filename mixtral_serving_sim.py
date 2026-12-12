@@ -58,6 +58,8 @@ def parse_args():
                         default="stock-default,stock-grouped_mm+graph,hybrid@adaptive-mix-fused/16+graph")
     parser.add_argument("--rates", default="0.5,1,2,4")
     parser.add_argument("--requests", type=int, default=64)
+    parser.add_argument("--hybrid-max-rows", type=int, default=128,
+                        help="hybrid row limit (section 95 ran with 64)")
     parser.add_argument("--prompt-mix", default="128:0.5,512:0.35,2048:0.15")
     parser.add_argument("--min-out", type=int, default=32)
     parser.add_argument("--max-out", type=int, default=128)
@@ -229,7 +231,7 @@ def main():
                 )
                 if name == "hybrid":
                     for experts, stock_forward in originals:
-                        experts.forward = make_hybrid_forward(stock_forward, experts.forward, 64)
+                        experts.forward = make_hybrid_forward(stock_forward, experts.forward, args.hybrid_max_rows)
             else:
                 set_stock_experts(model, STOCK_IMPLEMENTATIONS[name] or default_experts)
             try:
