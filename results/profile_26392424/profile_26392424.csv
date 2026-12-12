@@ -1,0 +1,65 @@
+impl,batch,category,graph_us,eager_us,step_us
+stock+graph,1,moe experts,10678.03,11591.45,15003.81
+stock+graph,1,moe router/other,620.49,611.81,15003.81
+stock+graph,1,attention,2663.57,2635.73,15003.81
+stock+graph,1,norms,698.29,649.12,15003.81
+stock+graph,1,lm_head,64.53,63.89,15003.81
+stock+graph,1,other,126.50,117.23,15003.81
+stock+graph,1,gaps,152.41,,15003.81
+stock+graph,1,moe bandwidth GB/s,2111.7,22.549 GB,15003.81
+ours+graph,1,moe experts,6273.65,6711.65,10487.92
+ours+graph,1,moe router/other,621.22,611.67,10487.92
+ours+graph,1,attention,2662.94,2644.88,10487.92
+ours+graph,1,norms,698.86,639.35,10487.92
+ours+graph,1,lm_head,66.05,64.81,10487.92
+ours+graph,1,other,125.61,115.52,10487.92
+ours+graph,1,gaps,39.58,,10487.92
+ours+graph,1,moe bandwidth GB/s,3594.2,22.549 GB,10487.92
+stock+graph,4,moe experts,24357.70,22205.89,28456.15
+stock+graph,4,moe router/other,635.78,641.94,28456.15
+stock+graph,4,attention,3256.73,3224.86,28456.15
+stock+graph,4,norms,894.50,874.69,28456.15
+stock+graph,4,lm_head,65.27,65.36,28456.15
+stock+graph,4,other,135.94,128.08,28456.15
+stock+graph,4,gaps,-889.76,,28456.15
+stock+graph,4,moe bandwidth GB/s,2161.0,52.637 GB,28456.15
+ours+graph,4,moe experts,14020.84,12804.04,18362.01
+ours+graph,4,moe router/other,637.98,641.41,18362.01
+ours+graph,4,attention,3262.95,3214.58,18362.01
+ours+graph,4,norms,894.30,875.15,18362.01
+ours+graph,4,lm_head,65.34,65.93,18362.01
+ours+graph,4,other,137.83,128.15,18362.01
+ours+graph,4,gaps,-657.23,,18362.01
+ours+graph,4,moe bandwidth GB/s,3754.2,52.637 GB,18362.01
+stock+graph,16,moe experts,33923.59,29451.54,40842.65
+stock+graph,16,moe router/other,661.43,655.16,40842.65
+stock+graph,16,attention,5432.17,5409.78,40842.65
+stock+graph,16,norms,1255.14,1231.63,40842.65
+stock+graph,16,lm_head,67.00,66.41,40842.65
+stock+graph,16,other,148.44,138.99,40842.65
+stock+graph,16,gaps,-645.11,,40842.65
+stock+graph,16,moe bandwidth GB/s,2174.8,73.776 GB,40842.65
+ours+graph,16,moe experts,19964.91,17423.27,27055.63
+ours+graph,16,moe router/other,661.74,659.49,27055.63
+ours+graph,16,attention,5447.24,5405.70,27055.63
+ours+graph,16,norms,1266.08,1233.17,27055.63
+ours+graph,16,lm_head,66.74,65.68,27055.63
+ours+graph,16,other,150.87,139.77,27055.63
+ours+graph,16,gaps,-501.94,,27055.63
+ours+graph,16,moe bandwidth GB/s,3695.3,73.776 GB,27055.63
+stock+graph,64,moe experts,33754.71,31663.61,49228.46
+stock+graph,64,moe router/other,698.92,701.60,49228.46
+stock+graph,64,attention,13654.74,13658.19,49228.46
+stock+graph,64,norms,1332.54,1316.78,49228.46
+stock+graph,64,lm_head,69.10,69.83,49228.46
+stock+graph,64,other,150.35,146.18,49228.46
+stock+graph,64,gaps,-431.88,,49228.46
+stock+graph,64,moe bandwidth GB/s,2421.5,81.739 GB,49228.46
+ours+graph,64,moe experts,25535.96,24507.55,40994.41
+ours+graph,64,moe router/other,699.37,692.28,40994.41
+ours+graph,64,attention,13668.01,13648.91,40994.41
+ours+graph,64,norms,1320.51,1302.96,40994.41
+ours+graph,64,lm_head,71.19,71.37,40994.41
+ours+graph,64,other,151.32,145.94,40994.41
+ours+graph,64,gaps,-451.94,,40994.41
+ours+graph,64,moe bandwidth GB/s,3198.2,81.668 GB,40994.41

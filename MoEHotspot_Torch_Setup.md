@@ -2279,3 +2279,32 @@ Caveats. Board power from nvidia-smi (20 ms instant readings), not a power meter
 Code change (local commit 903b16f): `--hybrid-max-rows` now defaults to 128 in `mixtral_cuda_graph_decode_benchmark.py`, `mixtral_decode_quality_check.py` and `mixtral_serving_sim.py` (new flag there; section 95 used a hard-coded 64). Pass `--hybrid-max-rows 64` to get the old behaviour. Sections 85-101 ran with 64, except the section 96 end-to-end runs, which used 128. Check job written: `run_limit128.sbatch`. It runs, in order: gate 1 (bitwise, 1-128 tokens); gate 2 (route-locked replay with adaptive-mix-fused threshold 32 at batch 1/4/16/64/128, needs 5/5); then end to end with limit 64 and limit 128 side by side, 5 processes, at p128 batch 1/4/16 and 64/128.
 
 Stopped 2026-12-12 14:2x UTC: the SSH control connection to login.torch.hpc.nyu.edu is gone ("Control socket ... No such file or directory"), so the job script was not copied and not submitted. Nothing ran on the cluster for this section. To resume: re-open the SSH master login (needs MFA), then copy the three changed scripts and run_limit128.sbatch to /scratch/sa9876/moehotspot/ and `sbatch run_limit128.sbatch`.
+
+## 103. Decode-step profile: where the time goes, and MoE kernel bandwidth (H200)
+
+Job 26392424 (`run_step_profile.sbatch`, H200, 1m37s, COMPLETED 0:0; an earlier attempt, 26391957, crashed because the script replayed the graph more often than the token buffer allowed; fixed). Script `moe_step_profile.py`; summary `plot_step_profile.py` → `results/profile_26392424/summary.md`; figure `results/plots/step_profile_h200.png`; per-kernel CSV `results/profile_26392424/profile_26392424_kernels.csv`. Prompt 128; stock+graph (stock-grouped_mm + CUDA graph) vs ours (adaptive-mix-fused threshold 32, hybrid limit 128, CUDA graph, tuned fused configs).
+
+Method. (1) Eager attribution: forward hooks open a profiler range around each attention block, norm, MoE block and MoE experts module, and around lm_head. Five eager decode steps are profiled. Each kernel is assigned to the innermost range enclosing its CUDA launch, which gives a kernel-name → category table. (2) The decode step is captured as a CUDA graph; 10 replays are traced and each kernel name gets its eager category (every graph kernel name was seen in eager mode; 0.0 us unclassified). (3) The step time is measured separately with CUDA events over 50 untraced replays. Tracing inside graphs inflates kernel durations a little: the traced kernel sum exceeds the untraced step by up to 3.6%. So the shares below are fractions of the traced kernel sum, scaled to the untraced step time. (4) MoE bandwidth = expert weights that must be read per step (32 layers × active experts per layer × 352.3 MB, with active experts measured from the routing of the profiled steps: 2.00, 4.67, 6.54, 7.25 at batch 1/4/16/64) ÷ MoE expert time.
+
+| batch | impl | step ms | moe experts % | attention % | moe router/other % | norms % | lm_head % | other % | MoE expert ms | MoE GB/s (% of 4.8 TB/s) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | stock+graph | 15.00 | 71.9 | 17.9 | 4.2 | 4.7 | 0.4 | 0.9 | 10.79 | 2090 (44%) |
+| 1 | ours+graph | 10.49 | 60.0 | 25.5 | 5.9 | 6.7 | 0.6 | 1.2 | 6.30 | 3581 (75%) |
+| 4 | stock+graph | 28.46 | 83.0 | 11.1 | 2.2 | 3.0 | 0.2 | 0.5 | 23.62 | 2229 (46%) |
+| 4 | ours+graph | 18.36 | 73.7 | 17.2 | 3.4 | 4.7 | 0.3 | 0.7 | 13.54 | 3889 (81%) |
+| 16 | stock+graph | 40.84 | 81.8 | 13.1 | 1.6 | 3.0 | 0.2 | 0.4 | 33.40 | 2209 (46%) |
+| 16 | ours+graph | 27.06 | 72.4 | 19.8 | 2.4 | 4.6 | 0.2 | 0.5 | 19.60 | 3764 (78%) |
+| 64 | stock+graph | 49.23 | 68.0 | 27.5 | 1.4 | 2.7 | 0.1 | 0.3 | 33.46 | 2443 (51%) |
+| 64 | ours+graph | 40.99 | 61.6 | 33.0 | 1.7 | 3.2 | 0.2 | 0.4 | 25.26 | 3233 (67%) |
+
+Findings:
+
+- **MoE experts dominate the step even after our kernels.** They take 60-74% of our decode step (stock: 68-83%). Attention is second: 17-33% of our step and growing with batch (13.7 ms of 41.0 ms at batch 64). Router/top-k/combine plus norms are 5-13% together; lm_head and other ops are about 1%.
+- **Our MoE kernels reach 75-81% of the 4.8 TB/s HBM peak at batch 1-16** (3581-3889 GB/s), versus 44-46% for stock grouped_mm. That bandwidth gap is the source of the speedup. At batch 64 ours reaches 67% (stock 51%).
+- **Where MoE time goes inside our path.** Kernel times from the graph trace, summed over 32 layers:
+  - Batch 4 and 16 (fused path): the two fused GEMM kernels account for 99.7% of MoE time (gate+up+SwiGLU 9.23 / 13.20 ms, down+combine 4.71 / 6.68 ms; route sort 0.04 ms).
+  - Batch 1 (small-tc path): the GEMM kernel is 5.73 ms (3934 GB/s, 82% of peak). The remaining 0.54 ms (9% of MoE time) is separate SwiGLU, scatter and copy ops that the small-tc path does not fuse.
+  - Batch 64 (grouped path): the GEMM kernel is 22.63 ms, and about 2.9 ms (11%) is unfused packing, sort and scatter ops.
+- **Headroom (upper bound, not a measurement).** If MoE reached 90% of HBM peak, the step would shorten by about 1.1 ms at batch 1 (10%), 1.4 ms at batch 4 (7%), 2.5 ms at batch 16 (9%) and 6.4 ms at batch 64 (15%). The largest remaining opportunity is batch 33-128 (grouped path: 67% of peak plus 11% unfused overhead), then the unfused small-tc epilogue at batch 1-2. At batch 4-16 the fused kernels are already at 78-81%.
+
+Caveats. One prompt length; one profiling run (no repeats); the batch-64 stock bar uses stock's grouped_mm decode; bandwidth counts only expert weights (activations and the KV cache are ignored), so true achieved bandwidth is slightly higher; 90% of peak is an assumed practical ceiling.

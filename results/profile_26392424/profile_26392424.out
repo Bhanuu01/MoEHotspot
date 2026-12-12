@@ -1,0 +1,241 @@
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:51,  5.55it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.12it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.69it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.67it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.32it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.39it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.62it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.17it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.55it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.69it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.74it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 24.62it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 24.31it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 24.25it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.69it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 24.56it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.86it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 24.24it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 24.15it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.85it/s]Loading weights:  63%|██████▎   | 183/291 [00:07<00:04, 24.01it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.22it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 23.78it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 23.63it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 24.12it/s]Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 23.92it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 24.14it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.59it/s]Loading weights:  88%|████████▊ | 255/291 [00:10<00:01, 24.03it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.82it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.78it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 26.03it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 24.24it/s]
+GPU NVIDIA H200; torch 2.15.0+cu134; 32 layers; expert weights 352.3 MB
+USDT:2026-12-12 09:44:25 2517185:2517185 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 09:44:25 2517185:2517185 SyncActivityProfilerHandler.cpp:46] profiler_stop
+USDT:2026-12-12 09:44:27 2517185:2517185 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 09:44:27 2517185:2517185 SyncActivityProfilerHandler.cpp:46] profiler_stop
+
+=== stock+graph, batch 1: graph step 15003.8 us; kernel sum 14851.4 us; gaps 152.4 us; kernels not seen in eager 0.0 us; active experts/layer 2.00, routes/layer 2.0
+| category | graph us/step | share of step | eager kernel us/step |
+|---|---|---|---|
+| moe experts | 10678.0 | 71.2% | 11591.4 |
+| moe router/other | 620.5 | 4.1% | 611.8 |
+| attention | 2663.6 | 17.8% | 2635.7 |
+| norms | 698.3 | 4.7% | 649.1 |
+| lm_head | 64.5 | 0.4% | 63.9 |
+| other | 126.5 | 0.8% | 117.2 |
+| gaps (idle inside graph) | 152.4 | 1.0% | |
+MoE experts: 10678.0 us/step for 22.55 GB of expert weights -> 2112 GB/s = 44% of 4.8 TB/s
+/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+USDT:2026-12-12 09:44:30 2517185:2517185 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 09:44:30 2517185:2517185 SyncActivityProfilerHandler.cpp:46] profiler_stop
+USDT:2026-12-12 09:44:32 2517185:2517185 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 09:44:32 2517185:2517185 SyncActivityProfilerHandler.cpp:46] profiler_stop
+MoE expert kernels (graph, us/step, all layers):
+     9491.9  _ZN7cutlass13device_kernelIN2at4cuda6detail25enable_3x_kernel_for_sm9xINS_4gemm6kernel13GemmUniversalINS5_17Gr
+      122.9  void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl<at::native::BinaryFunctor<float, float
+      120.4  void at::native::reduce_kernel<128, 4, at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::nativ
+      114.6  void at::cuda::detail::prepare_grouped_gemm_data<cutlass::bfloat16_t, cutlass::bfloat16_t, cutlass::bfloat16_t
+      112.9  void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::(anonymous namespac
+      106.4  void at::native::bitonicSortKVInPlace<-2, -1, 16, 16, long, long, at::native::LTOp<long, true>, unsigned int>(
+       88.3  void at::native::vectorized_gather_kernel<16, long>(char*, char*, long*, int, long, long, long, long, bool)
+       81.4  void (anonymous namespace)::elementwise_kernel_with_index<int, at::native::arange_cuda_out(c10::Scalar const&,
+       61.1  void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_put_kernel_im
+       50.8  void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_kernel_impl<a
+       46.9  void at_cuda_detail::cub::detail::scan::DeviceScanKernel<at_cuda_detail::cub::detail::scan::policy_selector_fr
+       45.9  void at::cuda::kernelHistogram1D<int, int, long, 1, 2, -1, (at::cuda::CUDAHistogramMemoryType)0, at::cuda::CUD
+       44.8  void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{la
+       44.4  void at::native::vectorized_elementwise_kernel<2, at::native::BUnaryFunctor<long, long, long, at::native::bina
+       36.2  void at_cuda_detail::cub::detail::scan::DeviceScanInitKernel<at_cuda_detail::cub::detail::scan::policy_selecto
+
+=== ours+graph, batch 1: graph step 10487.9 us; kernel sum 10448.3 us; gaps 39.6 us; kernels not seen in eager 0.0 us; active experts/layer 2.00, routes/layer 2.0
+| category | graph us/step | share of step | eager kernel us/step |
+|---|---|---|---|
+| moe experts | 6273.7 | 59.8% | 6711.7 |
+| moe router/other | 621.2 | 5.9% | 611.7 |
+| attention | 2662.9 | 25.4% | 2644.9 |
+| norms | 698.9 | 6.7% | 639.3 |
+| lm_head | 66.1 | 0.6% | 64.8 |
+| other | 125.6 | 1.2% | 115.5 |
+| gaps (idle inside graph) | 39.6 | 0.4% | |
+MoE experts: 6273.7 us/step for 22.55 GB of expert weights -> 3594 GB/s = 75% of 4.8 TB/s
+USDT:2026-12-12 09:44:34 2517185:2517185 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 09:44:34 2517185:2517185 SyncActivityProfilerHandler.cpp:46] profiler_stop
+USDT:2026-12-12 09:44:38 2517185:2517185 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 09:44:38 2517185:2517185 SyncActivityProfilerHandler.cpp:46] profiler_stop
+MoE expert kernels (graph, us/step, all layers):
+     5731.5  small_m_tc_kernel
+      101.1  void at::native::tma_scatter_kernel<at::native::ScatterAddOp, float, long>(float*, float const*, long const*, 
+       59.4  void at::native::_scatter_gather_elementwise_kernel<128, 8, at::native::_cuda_scatter_gather_internal_kernel<t
+       54.8  swiglu_kernel_bf16_silu_round
+       42.9  void at::native::vectorized_elementwise_kernel<2, at::native::converting_copy_kernel_cuda<int, long>(at::Tenso
+       36.2  void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_
+       35.2  void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{la
+       30.7  void at::native::vectorized_elementwise_kernel<4, at::native::FillFunctor<int>, std::array<char*, 1ul>, false>
+       26.4  void (anonymous namespace)::elementwise_kernel_with_index<int, at::native::arange_cuda_out(c10::Scalar const&,
+
+=== stock+graph, batch 4: graph step 28456.2 us; kernel sum 29345.9 us; gaps -889.8 us; kernels not seen in eager 0.0 us; active experts/layer 4.67, routes/layer 8.0
+| category | graph us/step | share of step | eager kernel us/step |
+|---|---|---|---|
+| moe experts | 24357.7 | 85.6% | 22205.9 |
+| moe router/other | 635.8 | 2.2% | 641.9 |
+| attention | 3256.7 | 11.4% | 3224.9 |
+| norms | 894.5 | 3.1% | 874.7 |
+| lm_head | 65.3 | 0.2% | 65.4 |
+| other | 135.9 | 0.5% | 128.1 |
+| gaps (idle inside graph) | -889.8 | -3.1% | |
+MoE experts: 24357.7 us/step for 52.64 GB of expert weights -> 2161 GB/s = 45% of 4.8 TB/s
+USDT:2026-12-12 09:44:39 2517185:2517185 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 09:44:40 2517185:2517185 SyncActivityProfilerHandler.cpp:46] profiler_stop
+USDT:2026-12-12 09:44:42 2517185:2517185 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 09:44:42 2517185:2517185 SyncActivityProfilerHandler.cpp:46] profiler_stop
+MoE expert kernels (graph, us/step, all layers):
+    23131.0  _ZN7cutlass13device_kernelIN2at4cuda6detail25enable_3x_kernel_for_sm9xINS_4gemm6kernel13GemmUniversalINS5_17Gr
+      152.8  void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl<at::native::BinaryFunctor<float, float
+      118.5  void at::native::reduce_kernel<128, 4, at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::nativ
+      117.2  void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::(anonymous namespac
+      113.5  void at::cuda::detail::prepare_grouped_gemm_data<cutlass::bfloat16_t, cutlass::bfloat16_t, cutlass::bfloat16_t
+      112.7  void at::native::bitonicSortKVInPlace<-2, -1, 16, 16, long, long, at::native::LTOp<long, true>, unsigned int>(
+       88.7  void at::native::vectorized_gather_kernel<16, long>(char*, char*, long*, int, long, long, long, long, bool)
+       81.6  void (anonymous namespace)::elementwise_kernel_with_index<int, at::native::arange_cuda_out(c10::Scalar const&,
+       52.6  void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_put_kernel_im
+       50.1  void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_kernel_impl<a
+       46.2  void at_cuda_detail::cub::detail::scan::DeviceScanKernel<at_cuda_detail::cub::detail::scan::policy_selector_fr
+       45.2  void at::cuda::kernelHistogram1D<int, int, long, 1, 2, -1, (at::cuda::CUDAHistogramMemoryType)0, at::cuda::CUD
+       44.7  void at::native::vectorized_elementwise_kernel<2, at::native::BUnaryFunctor<long, long, long, at::native::bina
+       44.6  void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{la
+       35.2  void at_cuda_detail::cub::detail::scan::DeviceScanInitKernel<at_cuda_detail::cub::detail::scan::policy_selecto
+
+=== ours+graph, batch 4: graph step 18362.0 us; kernel sum 19019.2 us; gaps -657.2 us; kernels not seen in eager 0.0 us; active experts/layer 4.67, routes/layer 8.0
+| category | graph us/step | share of step | eager kernel us/step |
+|---|---|---|---|
+| moe experts | 14020.8 | 76.4% | 12804.0 |
+| moe router/other | 638.0 | 3.5% | 641.4 |
+| attention | 3263.0 | 17.8% | 3214.6 |
+| norms | 894.3 | 4.9% | 875.1 |
+| lm_head | 65.3 | 0.4% | 65.9 |
+| other | 137.8 | 0.8% | 128.2 |
+| gaps (idle inside graph) | -657.2 | -3.6% | |
+MoE experts: 14020.8 us/step for 52.64 GB of expert weights -> 3754 GB/s = 78% of 4.8 TB/s
+USDT:2026-12-12 09:44:44 2517185:2517185 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 09:44:44 2517185:2517185 SyncActivityProfilerHandler.cpp:46] profiler_stop
+USDT:2026-12-12 09:44:48 2517185:2517185 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 09:44:49 2517185:2517185 SyncActivityProfilerHandler.cpp:46] profiler_stop
+MoE expert kernels (graph, us/step, all layers):
+     9228.3  fused_gate_up_swiglu_kernel
+     4709.8  fused_down_combine_kernel
+       41.5  fused_route_sort_kernel
+
+=== stock+graph, batch 16: graph step 40842.6 us; kernel sum 41487.8 us; gaps -645.1 us; kernels not seen in eager 0.0 us; active experts/layer 6.54, routes/layer 32.0
+| category | graph us/step | share of step | eager kernel us/step |
+|---|---|---|---|
+| moe experts | 33923.6 | 83.1% | 29451.5 |
+| moe router/other | 661.4 | 1.6% | 655.2 |
+| attention | 5432.2 | 13.3% | 5409.8 |
+| norms | 1255.1 | 3.1% | 1231.6 |
+| lm_head | 67.0 | 0.2% | 66.4 |
+| other | 148.4 | 0.4% | 139.0 |
+| gaps (idle inside graph) | -645.1 | -1.6% | |
+MoE experts: 33923.6 us/step for 73.78 GB of expert weights -> 2175 GB/s = 45% of 4.8 TB/s
+USDT:2026-12-12 09:44:50 2517185:2517185 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 09:44:50 2517185:2517185 SyncActivityProfilerHandler.cpp:46] profiler_stop
+USDT:2026-12-12 09:44:53 2517185:2517185 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 09:44:53 2517185:2517185 SyncActivityProfilerHandler.cpp:46] profiler_stop
+MoE expert kernels (graph, us/step, all layers):
+    32641.5  _ZN7cutlass13device_kernelIN2at4cuda6detail25enable_3x_kernel_for_sm9xINS_4gemm6kernel13GemmUniversalINS5_17Gr
+      150.0  void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl<at::native::BinaryFunctor<float, float
+      142.0  void at::native::reduce_kernel<128, 4, at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::nativ
+      123.1  void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::(anonymous namespac
+      123.0  void at::native::bitonicSortKVInPlace<-2, -1, 16, 16, long, long, at::native::LTOp<long, true>, unsigned int>(
+      116.8  void at::cuda::detail::prepare_grouped_gemm_data<cutlass::bfloat16_t, cutlass::bfloat16_t, cutlass::bfloat16_t
+       95.2  void at::native::vectorized_gather_kernel<16, long>(char*, char*, long*, int, long, long, long, long, bool)
+       80.2  void (anonymous namespace)::elementwise_kernel_with_index<int, at::native::arange_cuda_out(c10::Scalar const&,
+       54.2  void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_put_kernel_im
+       53.6  void at_cuda_detail::cub::detail::scan::DeviceScanKernel<at_cuda_detail::cub::detail::scan::policy_selector_fr
+       48.3  void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_kernel_impl<a
+       45.1  void at::cuda::kernelHistogram1D<int, int, long, 1, 2, -1, (at::cuda::CUDAHistogramMemoryType)0, at::cuda::CUD
+       44.7  void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{la
+       42.7  void at::native::vectorized_elementwise_kernel<2, at::native::BUnaryFunctor<long, long, long, at::native::bina
+       36.2  void at_cuda_detail::cub::detail::scan::DeviceScanInitKernel<at_cuda_detail::cub::detail::scan::policy_selecto
+
+=== ours+graph, batch 16: graph step 27055.6 us; kernel sum 27557.6 us; gaps -501.9 us; kernels not seen in eager 0.0 us; active experts/layer 6.54, routes/layer 32.0
+| category | graph us/step | share of step | eager kernel us/step |
+|---|---|---|---|
+| moe experts | 19964.9 | 73.8% | 17423.3 |
+| moe router/other | 661.7 | 2.4% | 659.5 |
+| attention | 5447.2 | 20.1% | 5405.7 |
+| norms | 1266.1 | 4.7% | 1233.2 |
+| lm_head | 66.7 | 0.2% | 65.7 |
+| other | 150.9 | 0.6% | 139.8 |
+| gaps (idle inside graph) | -501.9 | -1.9% | |
+MoE experts: 19964.9 us/step for 73.78 GB of expert weights -> 3695 GB/s = 77% of 4.8 TB/s
+USDT:2026-12-12 09:44:55 2517185:2517185 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 09:44:56 2517185:2517185 SyncActivityProfilerHandler.cpp:46] profiler_stop
+USDT:2026-12-12 09:45:00 2517185:2517185 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 09:45:01 2517185:2517185 SyncActivityProfilerHandler.cpp:46] profiler_stop
+MoE expert kernels (graph, us/step, all layers):
+    13197.0  fused_gate_up_swiglu_kernel
+     6675.2  fused_down_combine_kernel
+       46.0  fused_route_sort_kernel
+
+=== stock+graph, batch 64: graph step 49228.5 us; kernel sum 49660.3 us; gaps -431.9 us; kernels not seen in eager 0.0 us; active experts/layer 7.25, routes/layer 128.0
+| category | graph us/step | share of step | eager kernel us/step |
+|---|---|---|---|
+| moe experts | 33754.7 | 68.6% | 31663.6 |
+| moe router/other | 698.9 | 1.4% | 701.6 |
+| attention | 13654.7 | 27.7% | 13658.2 |
+| norms | 1332.5 | 2.7% | 1316.8 |
+| lm_head | 69.1 | 0.1% | 69.8 |
+| other | 150.3 | 0.3% | 146.2 |
+| gaps (idle inside graph) | -431.9 | -0.9% | |
+MoE experts: 33754.7 us/step for 81.74 GB of expert weights -> 2422 GB/s = 50% of 4.8 TB/s
+USDT:2026-12-12 09:45:02 2517185:2517185 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 09:45:03 2517185:2517185 SyncActivityProfilerHandler.cpp:46] profiler_stop
+USDT:2026-12-12 09:45:08 2517185:2517185 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 09:45:08 2517185:2517185 SyncActivityProfilerHandler.cpp:46] profiler_stop
+MoE expert kernels (graph, us/step, all layers):
+    32159.7  _ZN7cutlass13device_kernelIN2at4cuda6detail25enable_3x_kernel_for_sm9xINS_4gemm6kernel13GemmUniversalINS5_17Gr
+      226.8  void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::(anonymous namespac
+      172.1  void at::native::reduce_kernel<128, 4, at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::nativ
+      164.8  void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl<at::native::BinaryFunctor<float, float
+      142.4  void at::native::warpMergeSortKVInPlace<-2, -1, 128, 16, long, long, at::native::LTOp<long, true>, unsigned in
+      121.2  void at::native::vectorized_gather_kernel<16, long>(char*, char*, long*, int, long, long, long, long, bool)
+      118.1  void at::cuda::detail::prepare_grouped_gemm_data<cutlass::bfloat16_t, cutlass::bfloat16_t, cutlass::bfloat16_t
+       80.7  void (anonymous namespace)::elementwise_kernel_with_index<int, at::native::arange_cuda_out(c10::Scalar const&,
+       58.6  void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_put_kernel_im
+       53.6  void at_cuda_detail::cub::detail::scan::DeviceScanKernel<at_cuda_detail::cub::detail::scan::policy_selector_fr
+       50.8  void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_kernel_impl<a
+       49.8  void at::native::vectorized_elementwise_kernel<2, at::native::BUnaryFunctor<long, long, long, at::native::bina
+       47.5  void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{la
+       45.2  void at::cuda::kernelHistogram1D<int, int, long, 1, 2, -1, (at::cuda::CUDAHistogramMemoryType)0, at::cuda::CUD
+       35.2  void at_cuda_detail::cub::detail::scan::DeviceScanInitKernel<at_cuda_detail::cub::detail::scan::policy_selecto
+
+=== ours+graph, batch 64: graph step 40994.4 us; kernel sum 41446.3 us; gaps -451.9 us; kernels not seen in eager 0.0 us; active experts/layer 7.24, routes/layer 128.0
+| category | graph us/step | share of step | eager kernel us/step |
+|---|---|---|---|
+| moe experts | 25536.0 | 62.3% | 24507.6 |
+| moe router/other | 699.4 | 1.7% | 692.3 |
+| attention | 13668.0 | 33.3% | 13648.9 |
+| norms | 1320.5 | 3.2% | 1303.0 |
+| lm_head | 71.2 | 0.2% | 71.4 |
+| other | 151.3 | 0.4% | 145.9 |
+| gaps (idle inside graph) | -451.9 | -1.1% | |
+MoE experts: 25536.0 us/step for 81.67 GB of expert weights -> 3198 GB/s = 67% of 4.8 TB/s
+MoE expert kernels (graph, us/step, all layers):
+    22631.3  grouped_mm_kernel
+      447.9  swiglu_kernel_bf16_silu_round
+      297.5  void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_kernel_impl<a
+      215.2  void at::native::unrolled_elementwise_kernel<at::native::CUDAFunctor_add<long>, std::array<char*, 3ul>, 4, Tri
+      146.6  void at_cuda_detail::cub::detail::scan::DeviceScanKernel<at_cuda_detail::cub::detail::scan::policy_selector_fr
+      143.5  void at::native::warpMergeSortKVInPlace<-2, -1, 128, 16, long, long, at::native::LTOp<long, true>, unsigned in
+      141.0  void at::native::vectorized_elementwise_kernel<2, at::native::converting_copy_kernel_cuda<int, long>(at::Tenso
+      128.1  void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_put_kernel_im
+      128.0  void at::native::vectorized_gather_kernel<16, long>(char*, char*, long*, int, long, long, long, long, bool)
+      110.8  void at::native::tma_scatter_kernel<at::native::ScatterAddOp, float, long>(float*, float const*, long const*, 
+      105.1  void (anonymous namespace)::elementwise_kernel_with_index<int, at::native::arange_cuda_out(c10::Scalar const&,
+      101.1  void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{la
+       86.9  void at::native::vectorized_elementwise_kernel<4, at::native::BUnaryFunctor<int, int, int, at::native::binary_
+       84.8  void at_cuda_detail::cub::detail::scan::DeviceScanInitKernel<at_cuda_detail::cub::detail::scan::policy_selecto
+       74.4  void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctorOnSelf_add<int>, std::array<char*, 2u
+       69.3  void at::native::reduce_kernel<512, 1, at::native::ReduceOp<long, at::native::func_wrapper_t<long, at::native:
+       69.3  void at::native::index_elementwise_kernel<128, 4, at::native::gpu_index_kernel<at::native::index_kernel_impl<a
+       68.4  void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_
+       53.7  void at::native::_scatter_gather_elementwise_kernel<128, 8, at::native::_cuda_scatter_gather_internal_kernel<t
+       51.2  void (anonymous namespace)::elementwise_kernel_with_index<int, at::native::arange_cuda_out(c10::Scalar const&,
+       50.5  void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl<at::native::(anonymous namespace)::Com
+       39.1  void at::native::vectorized_elementwise_kernel<2, at::native::(anonymous namespace)::launch_clamp_scalar(at::T
+       33.9  void at::native::vectorized_elementwise_kernel<2, at::native::converting_copy_kernel_cuda<bool, long>(at::Tens
+       32.8  void at::native::vectorized_elementwise_kernel<4, at::native::AUnaryFunctor<int, int, int, at::native::binary_
+       27.5  void at::native::vectorized_elementwise_kernel<4, at::native::FillFunctor<int>, std::array<char*, 1ul>, false>
+Saved logs/profile_26392424.csv and logs/profile_26392424_kernels.csv
