@@ -2111,3 +2111,47 @@ Job 26363430 (`moe_path_timing.py --mode prefill`, H200, CUDA-graph replay, synt
 Finding. Prefill MoE calls are large, compute-bound GEMMs where cuBLAS is already efficient; the best Triton tiling reaches 92-96% of stock speed and never passes it, and the gap widens with size. This is the reason for the hybrid design (section 86): stock grouped_mm for prefill (and any call above the row limit), our kernels only for decode, where calls are small and memory/launch bound. Section 97's rows sweep places the decode-to-stock crossover between 129 and 256 rows. Prefill expert computation is therefore unchanged from stock, so no TTFT difference in the end-to-end tables comes from a faster prefill kernel.
 
 Caveats. Synthetic inputs and uniform random routing (real prefill routing is less balanced, which would affect both paths); one GPU; tile sweep only (no split-K, no persistent kernels, no FP8), so a better Triton prefill kernel may exist, but building one is outside this project's scope.
+
+## 99. Report numbers with error bars: gates, quality, per-layer vs vLLM, end-to-end matrix
+
+Final configuration for all rows: stock prefill, adaptive-mix-fused decode (small-tc for 1-2 rows, tuned fused kernel for 3-16), hybrid row limit 64, CUDA-graph decode, fused configs of section 94. Jobs 26363458 (`run_report_layer.sbatch`, 12m40s, COMPLETED 0:0; `results/report_layer_26363458/`) and 26363460 (`run_report_e2e.sbatch`, H200 gh122, 42m50s, COMPLETED 0:0, no tracebacks or failed rows; `results/report_e2e_26363460/`). Tables are produced by `analyze_e2e.py errorbars` (`results/report_e2e_26363460/errorbars.md`); figure `results/plots/report_e2e_errorbars_h200.png`.
+
+**Gates (26363458).** (1) Synthetic bitwise: fused equal to grouped-small at 1, 2, 4, 8, 12, 16 tokens. (2) Route-locked all-layer replay: 256/256 exact, max abs 0, at batch 1, 2, 4, 8 and 16 (5/5). Stock was repeatable at batch 1-8 (same expert IDs, exact gates) and changed 6 routed rows at batch 16, within stock's own variation.
+
+**Quality (26363458), 16 prompts x 512 tokens, last 64 teacher-forced through the decode path:**
+
+| batch | top-1 agreement with stock | mean KL(stock‖ours) | mean KL(stock‖stock repeat) | NLL ours − stock |
+|---|---|---|---|---|
+| 1 | 100.00% | 1.646e-5 | 1.613e-5 | +1.6e-5 |
+| 4 | 100.00% | 1.769e-5 | 2.056e-5 | −1.7e-4 |
+| 16 | 100.00% | 2.501e-5 | 1.542e-5 | +4.9e-5 |
+
+At batch 16 the KL is 1.6x the stock-vs-stock value (both near 2e-5, perplexity 1.0128 for both); at batch 1 and 4 it is equal or lower.
+
+**Per layer vs vLLM, 5 independent CUDA-graph captures each (26363458)** (layers 0, 15, 31; ranges are min-max over captures): fused vs vLLM ranges do not overlap at batch 1 (vLLM 6-7% faster: fused 195.5-198.1 us, vLLM 182.7-185.1 us), overlap at batch 2 on layers 0 and 15 (tie), and do not overlap at batch 4, 8, 16 on all three layers with ours faster (2-6% at batch 4, 2-4% at 8 and 16). Capture-to-capture spread is under 0.5% for every path, so these margins are beyond measurement noise on this GPU. Ours is bitwise exact; vLLM's relative L2 error is 2.1e-3 to 3.3e-3.
+
+**End-to-end matrix, 5 independent processes** (fresh model load and graph capture each) x 3 timed generations, 64 new tokens. Each cell: median over processes (min-max). Speedups are the median (min-max) of per-process ratios. "End-to-end time" includes prefill.
+
+15 files
+| prompt | batch | stock TPOT ms | stock+graph TPOT ms | ours TPOT ms | TPOT speedup vs stock | vs stock+graph | end-to-end time speedup vs stock | vs stock+graph | tokens equal to stock |
+|---|---|---|---|---|---|---|---|---|---|
+| 128 | 1 | 32.23 (31.98-33.65) | 14.61 (14.61-14.62) | 10.43 (10.42-10.43) | 3.09 (3.07-3.23)x | 1.40 (1.40-1.40)x | 2.96 (2.94-3.10)x | 1.38 (1.38-1.38)x | 5/5 |
+| 128 | 2 | 32.81 (32.16-33.41) | 21.86 (21.86-21.86) | 14.24 (14.24-14.25) | 2.30 (2.26-2.34)x | 1.53 (1.53-1.54)x | 2.24 (2.20-2.28)x | 1.51 (1.51-1.51)x | 5/5 |
+| 128 | 4 | 32.62 (31.94-32.75) | 28.07 (28.06-28.07) | 18.11 (18.10-18.11) | 1.80 (1.76-1.81)x | 1.55 (1.55-1.55)x | 1.76 (1.73-1.77)x | 1.52 (1.52-1.52)x | 5/5 |
+| 128 | 8 | 38.45 (38.29-38.64) | 35.85 (35.82-35.87) | 22.91 (22.86-22.96) | 1.68 (1.67-1.69)x | 1.57 (1.56-1.57)x | 1.64 (1.64-1.66)x | 1.54 (1.53-1.54)x | 0/5 |
+| 128 | 16 | 42.59 (42.35-42.69) | 39.94 (39.89-39.95) | 26.32 (26.32-26.34) | 1.62 (1.61-1.62)x | 1.52 (1.52-1.52)x | 1.57 (1.57-1.58)x | 1.48 (1.48-1.48)x | 0/5 |
+| 512 | 1 | 32.13 (31.71-33.33) | 14.19 (14.19-14.20) | 10.81 (10.80-10.83) | 2.97 (2.93-3.08)x | 1.31 (1.31-1.31)x | 2.84 (2.78-2.92)x | 1.29 (1.29-1.29)x | 5/5 |
+| 512 | 2 | 32.91 (32.33-33.44) | 22.30 (22.30-22.31) | 14.83 (14.83-14.84) | 2.22 (2.18-2.26)x | 1.50 (1.50-1.50)x | 2.13 (2.09-2.16)x | 1.47 (1.47-1.47)x | 5/5 |
+| 512 | 4 | 32.31 (32.03-33.05) | 26.49 (26.48-26.50) | 17.65 (17.64-17.66) | 1.83 (1.82-1.87)x | 1.50 (1.50-1.50)x | 1.75 (1.74-1.79)x | 1.45 (1.45-1.45)x | 5/5 |
+| 512 | 8 | 36.21 (36.17-36.45) | 33.60 (33.58-33.61) | 22.53 (22.53-22.54) | 1.61 (1.61-1.62)x | 1.49 (1.49-1.49)x | 1.53 (1.52-1.54)x | 1.43 (1.42-1.43)x | 5/5 |
+| 512 | 16 | 41.85 (41.83-42.15) | 40.06 (39.71-40.09) | 27.76 (27.75-27.77) | 1.51 (1.51-1.52)x | 1.44 (1.43-1.44)x | 1.41 (1.41-1.42)x | 1.36 (1.35-1.36)x | 5/5 |
+| 2048 | 1 | 32.16 (30.78-32.78) | 15.17 (15.16-15.17) | 11.96 (11.95-11.96) | 2.69 (2.58-2.74)x | 1.27 (1.27-1.27)x | 2.46 (2.36-2.50)x | 1.23 (1.23-1.23)x | 5/5 |
+| 2048 | 2 | 32.56 (32.14-32.88) | 24.05 (24.03-24.05) | 16.84 (16.83-16.85) | 1.93 (1.91-1.95)x | 1.43 (1.43-1.43)x | 1.77 (1.75-1.79)x | 1.35 (1.35-1.35)x | 5/5 |
+| 2048 | 4 | 33.15 (33.13-33.22) | 30.53 (30.50-30.93) | 21.69 (21.67-21.72) | 1.53 (1.53-1.53)x | 1.41 (1.41-1.43)x | 1.40 (1.40-1.40)x | 1.31 (1.31-1.33)x | 5/5 |
+| 2048 | 8 | 44.40 (44.35-44.46) | 41.55 (41.52-41.57) | 30.63 (30.61-30.67) | 1.45 (1.45-1.45)x | 1.36 (1.35-1.36)x | 1.31 (1.31-1.31)x | 1.24 (1.24-1.25)x | 5/5 |
+
+Summary: ours is faster than stock at every point, 1.31-2.96x in end-to-end time (1.45-3.09x in TPOT), and faster than graph-captured stock, 1.23-1.54x end to end (1.27-1.57x TPOT). The process-to-process spread (max/min − 1) of our median TPOT is at most 0.41% (e.g. 10.42-10.43 ms at p128 b1); stock without graphs varies by up to 6.5% between processes. The smallest per-process speedup over stock+graph in the whole matrix is 1.23x, so every win is far outside the run-to-run spread. TTFT is unchanged from stock (prefill is stock): within 1.8% of stock-default at every point.
+
+Tokens. Ours produced exactly the stock-default tokens in every process at 12 of 14 points. At prompt 128, batch 8 and 16 the stock static-cache reference differs from stock-default for stock+graph as well (0/5 for both), the known BF16 reference nondeterminism of section 90; the replay gate (256/256 at batch 8 and 16) is the evidence there.
+
+Caveats. One H200 node (gh122); 64 output tokens; greedy decoding; batch at most 16 here (32-128 in section 96); vLLM compared per layer only (its full engine was not run end to end, because its scheduler, paged attention and kernels differ in ways that would not isolate the MoE kernel).
