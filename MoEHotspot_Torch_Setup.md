@@ -1822,3 +1822,35 @@ Prompt 512 tokens were exact versus stock in every row; prompt 128 batches 8 and
 | adaptive-gs/16 | 16 | 100.00% | 1.99e-5 | 2.06e-5 | 1.0128 / 1.0127 |
 
 The Triton decode path is indistinguishable from stock run-to-run noise: identical top-1 predictions everywhere and KL of the same order as stock against itself. (Perplexity near 1 reflects the repetitive filler text of the fixed prompts; the point is the A/B/C comparison, not the absolute value.)
+
+## 90. Final configuration: exact, same quality, 1.27x–2.90x end to end over stock and 1.21x–1.47x over graph-captured stock (2026-12-12)
+
+Final configuration ("hybrid adaptive-mix + graph"): stock Transformers experts (grouped_mm) for prefill; for decode, Triton small-tc (1–2 token rows) or expert-grouped small-M (3–16 rows) with the tuned launch configs of Section 89; FP32 combine, bf16-silu activation; each decode step captured once into a CUDA graph and replayed. Job `26342064` (`tandon_advanced`, `gh129`, H200; `run_final_matrix.sbatch`; 45m26s, exit 0, no FAILED lines or tracebacks; files `results/final_26342064/`, plots `results/plots/cuda_graph_p{128,512,2048}.png` via `plot_cuda_graph_results.py`).
+
+**Exactness gate** (generation benchmark, `--execution adaptive-mix --adaptive-threshold 16`, prompt 128, 8 tokens): route-locked all-layer replay exact `256/256` (max abs 0) at batches 1, 2, 4, and 16; greedy IDs matched stock at all four. Batches 1, 2, 4 also matched stock exactly in expert IDs and gates; batch 16 had 14 changed routed rows, within stock's own run-to-run variation (Section 88).
+
+**Quality** (16 prompts × 512 tokens, last 64 teacher-forced through the decode path): top-1 agreement with stock 100.00% at batches 1, 4, and 16; mean KL(stock‖hybrid) 1.64e-5, 1.60e-5, 2.94e-5 versus stock‖stock 1.84e-5, 1.40e-5, 2.75e-5; perplexity equal to stock within 1.5e-4 in mean NLL.
+
+**Evaluation matrix**, 64 output tokens, five repeats (three for prompt 2048). Speedup is median end-to-end time versus stock (no graph) and, in brackets, versus stock grouped_mm + CUDA graph. "adaptive-tc" is the Section 86 hybrid; it now also uses the tuned small-tc launch, which explains its faster batch-1/2 TPOT than in Section 86.
+
+| Prompt | Batch | stock TPOT / total | stock+graph TPOT | hybrid adaptive-tc TPOT | **final TPOT** | **final total, speedup** | Tokens |
+| ---: | ---: | --- | ---: | ---: | ---: | --- | --- |
+| 128 | 1 | 30.91 ms / 1.990 s | 14.60 | 10.42 | **10.41** | 0.700 s, **2.84x [1.38x]** | exact |
+| 128 | 2 | 31.48 / 2.027 | 21.09 | 14.19 | **14.19** | 0.938 s, **2.16x [1.46x]** | exact |
+| 128 | 4 | 31.79 / 2.060 | 28.10 | 19.84 | **19.34** | 1.276 s, **1.61x [1.43x]** | exact |
+| 128 | 8 | 38.58 / 2.502 | 35.79 | 29.41 | **24.22** | 1.598 s, **1.57x [1.46x]** | differ* |
+| 128 | 16 | 42.20 / 2.776 | 39.80 | 30.61 | **27.58** | 1.856 s, **1.50x [1.42x]** | differ* |
+| 512 | 1 | 33.08 / 2.143 | 14.18 | 10.80 | **10.80** | 0.739 s, **2.90x [1.29x]** | exact |
+| 512 | 2 | 33.52 / 2.184 | 22.23 | 14.82 | **14.82** | 1.007 s, **2.17x [1.46x]** | exact |
+| 512 | 4 | 32.88 / 2.189 | 26.49 | 19.68 | **18.87** | 1.308 s, **1.67x [1.37x]** | exact |
+| 512 | 8 | 36.50 / 2.515 | 33.58 | 30.20 | **23.82** | 1.717 s, **1.46x [1.36x]** | exact |
+| 512 | 16 | 42.14 / 3.066 | 39.71 | 32.42 | **29.02** | 2.242 s, **1.37x [1.30x]** | exact |
+| 2048 | 1 | 31.75 / 2.153 | 15.09 | 11.92 | **11.91** | 0.872 s, **2.47x [1.23x]** | exact |
+| 2048 | 4 | 33.13 / 2.505 | 30.88 | 23.79 | **22.91** | 1.860 s, **1.35x [1.27x]** | exact |
+| 2048 | 8 | 44.26 / 3.635 | 41.58 | 38.37 | **31.95** | 2.863 s, **1.27x [1.21x]** | exact |
+
+\* Prompt 128, batches 8 and 16: every implementation, including stock+graph, differs from the stock reference, and the stock static-cache reference itself differs from `model.generate()` (20/512 and 114/1024 tokens) while batches 1, 2, 4 match it exactly. These are BF16 nondeterminism in the reference; the route-locked replay and the quality check above are the correctness evidence there.
+
+TTFT is unchanged from stock in every row (within 1%), since prefill runs the stock path. Output throughput at prompt 128, batch 16 is 552 tokens/s versus 369 (stock) and 390 (stock+graph).
+
+Caveats: one H200, one model (Mixtral-8x7B-Instruct, BF16), greedy decoding, fixed synthetic prompts, batch at most 16 (decode Triton path threshold 16; larger batches fall back to grouped Triton decode, not measured here). CUDA-graph capture costs 0.1–0.6 s once per batch shape and is excluded from timings, as is Triton compilation. The comparison against stock+graph is the fair one for the kernel contribution; the comparison against stock (no graph) includes the CUDA-graph benefit, which stock also gets in the bracketed column.
