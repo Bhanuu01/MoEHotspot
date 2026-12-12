@@ -2749,4 +2749,4 @@ Findings:
   - vLLM is faster at batch 48 and 64 (0.95-0.98) and at batch 128 (0.88-0.96).
   - Energy follows time: vLLM uses 1.01-1.08x our energy where we are faster and 0.88-0.98x where it is faster.
 - Gain over our own §99 kernels: 1.05-1.14x at batch 1-16 (B and tuning) and 1.17-1.33x at batch 32-128 (A).
-- This agrees with §104-§105, with one change at batch 32: ours now beats vLLM by 4-6%.
+- This agrees with §104-§105: ours is faster at batch 1-32 and 96, and vLLM is faster at 48-64 and 128.
