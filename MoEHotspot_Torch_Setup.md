@@ -35,7 +35,7 @@ Later, SSH reported that the login host key had changed. NYU Torch documentation
 
 ```bash
 scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-  "/Users/bhanujakarumuru/Documents/ChatGPT/Efficient AI/moe_correctness_smoke.py" \
+  "<repo>/moe_correctness_smoke.py" \
   sa9876@login.torch.hpc.nyu.edu:/scratch/sa9876/moehotspot/
 ```
 
@@ -157,14 +157,14 @@ GPU matmul OK: torch.Size([512, 512])
 The scripts live in the local project folder:
 
 ```text
-/Users/bhanujakarumuru/Documents/ChatGPT/Efficient AI/
+<repo>/
 ```
 
 An attempt to run `scp` from the remote HPC shell failed because the Mac path does not exist on the HPC server. Run `scp` from **Mac Terminal** instead. Example used for the smoke-test script:
 
 ```bash
 scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-  "/Users/bhanujakarumuru/Documents/ChatGPT/Efficient AI/moe_correctness_smoke.py" \
+  "<repo>/moe_correctness_smoke.py" \
   sa9876@login.torch.hpc.nyu.edu:/scratch/sa9876/moehotspot/
 ```
 
@@ -342,7 +342,7 @@ From the Mac, the updated file was copied to Torch's data-transfer node with:
 
 ```bash
 scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-  "/Users/bhanujakarumuru/Documents/ChatGPT/Efficient AI/moe_fixed_triton_baseline.py" \
+  "<repo>/moe_fixed_triton_baseline.py" \
   sa9876@dtn.torch.hpc.nyu.edu:/scratch/sa9876/moehotspot/
 ```
 
@@ -1701,7 +1701,7 @@ Local CPU check (tiny random Mixtral, Transformers 5.27.1): the static-cache loo
 Commands. From the Mac, copy the updated files:
 
 ```bash
-cd "/Users/bhanujakarumuru/Documents/ChatGPT/Efficient AI"
+cd "<repo>"
 scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
   mixtral_cuda_graph_decode_benchmark.py mixtral_triton_generation_benchmark.py \
   moe_fixed_triton_baseline.py mixtral_batch_baseline.py \
@@ -1883,7 +1883,7 @@ The final configuration reaches roughly 45–74% of the bandwidth floor (51% at 
 
 Scripts: `moe_layer_capture_bench.py` (main venv: capture real decode expert calls, time stock and MoEHotspot), `moe_layer_vllm_bench.py` (separate `venv_vllm`: time vLLM on the same saved calls), `run_vllm_layer_bench.sbatch`. For each batch, a 128-token prompt is prefilled with stock and one decode step is run; for layers 0, 15, and 31 the experts-module inputs (hidden rows, top-2 expert IDs, gates) and stock output are captured. Each implementation is then timed on exactly those inputs inside a CUDA graph (median of five trials of 200 replays) and compared with the captured stock output. Implementations: stock Transformers experts (grouped_mm); MoEHotspot final decode path (`adaptive-mix`, threshold 16, tuned launches, FP32 combine); vLLM `fused_experts(hidden, w13, w2, topk_weights, topk_ids)` with Transformers' `gate_up_proj` as `w13` (gate rows first) and `down_proj` as `w2`, BF16, SiLU-and-mul, vLLM's default kernel configuration.
 
-vLLM environment: separate venv `/scratch/sa9876/moehotspot/venv_vllm` (vllm 0.35.0, torch 2.14.0+cu130, triton 3.8.0, transformers 5.25.1; main venv unchanged: torch 2.15.0+cu134, triton 3.9.0). Installing on the login node was killed (exit 137, `results/archive/vllm_install/`), so the job installs it on the compute node. Job `26355237` (40m27s) measured stock and MoEHotspot but every vLLM call failed with `TypeError: fused_experts() got an unexpected keyword argument 'inplace'` (the benchmark passed an argument removed in vLLM 0.35); fixed and rerun as job `26358473` (`gh117`, 4m59s, exit 0). Files: `results/archive/vllm_layer_26355237/`, `results/archive/vllm_layer_26358473/`.
+vLLM environment: separate venv `/scratch/sa9876/moehotspot/venv_vllm` (vllm 0.35.0, torch 2.14.0+cu130, triton 3.8.0, transformers 5.25.1; main venv unchanged: torch 2.15.0+cu134, triton 3.9.0). Installing on the login node was killed (exit 137; that install log is not kept), so the job installs it on the compute node. Job `26355237` (40m27s) measured stock and MoEHotspot but every vLLM call failed with `TypeError: fused_experts() got an unexpected keyword argument 'inplace'` (the benchmark passed an argument removed in vLLM 0.35); fixed and rerun as job `26358473` (`gh117`, 4m59s, exit 0). Files: `results/archive/vllm_layer_26355237/`, `results/archive/vllm_layer_26358473/`.
 
 Job `26358473`, microseconds per expert-layer call:
 

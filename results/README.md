@@ -26,6 +26,6 @@ name is the Slurm job id. Every number in `MoEHotspot_Torch_Setup.md` is compute
 | `archive/gsmall_26340527/` | 88 | grouped-small kernel check | superseded by 93-94 |
 | `archive/quality_26340614/`, `archive/tune_26341265/` | 89 | early quality check, small-M launch tuning | superseded by 99 |
 | `archive/final_26342064/` | 90 | earlier final matrix | superseded by 99 and 106 |
-| `archive/vllm_install/`, `archive/vllm_layer_26355237/`, `archive/vllm_layer_26358473/` | 92 | vLLM install log and first per-layer comparison | superseded by 99, 104, 105 |
+| `archive/vllm_layer_26355237/`, `archive/vllm_layer_26358473/` | 92 | first per-layer comparison with vLLM | superseded by 99, 104, 105 |
 | `archive/fused_26359069/` | 93 | first fused kernel, untuned | superseded by 94 |
 | `archive/plots/` | 90 | plots of the section 90 matrix | superseded |
