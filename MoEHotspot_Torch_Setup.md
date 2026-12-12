@@ -2274,11 +2274,49 @@ On dynamic energy, ours uses 28-31% less than stock (0.69-0.72x), and CUDA graph
 
 Caveats. Board power from nvidia-smi (20 ms instant readings), not a power meter. Decode phase only (prefill energy not included). One GPU; synthetic prompts. Idle is a single 3 s reading per process, taken before the model loads, with the weights not yet in memory.
 
-## 102. Hybrid row limit 64 -> 128 (in progress, blocked on cluster login)
+## 102. Hybrid row limit 64 -> 128, with a separate prefill limit of 64 (H200)
 
-Code change (local commit 903b16f): `--hybrid-max-rows` now defaults to 128 in `mixtral_cuda_graph_decode_benchmark.py`, `mixtral_decode_quality_check.py` and `mixtral_serving_sim.py` (new flag there; section 95 used a hard-coded 64). Pass `--hybrid-max-rows 64` to get the old behaviour. Sections 85-101 ran with 64, except the section 96 end-to-end runs, which used 128. Check job written: `run_limit128.sbatch`. It runs, in order: gate 1 (bitwise, 1-128 tokens); gate 2 (route-locked replay with adaptive-mix-fused threshold 32 at batch 1/4/16/64/128, needs 5/5); then end to end with limit 64 and limit 128 side by side, 5 processes, at p128 batch 1/4/16 and 64/128.
+Question: should MoE calls of 65-128 rows go to our kernels instead of stock? The §96/§97 crossover put the switch to stock between 129 and 256 rows. Sections 85-101 ran with 64 (the §96 end-to-end runs used 128).
 
-Stopped 2026-12-12 14:2x UTC: the SSH control connection to login.torch.hpc.nyu.edu is gone ("Control socket ... No such file or directory"), so the job script was not copied and not submitted. Nothing ran on the cluster for this section. To resume: re-open the SSH master login (needs MFA), then copy the three changed scripts and run_limit128.sbatch to /scratch/sa9876/moehotspot/ and `sbatch run_limit128.sbatch`.
+Job 26391078 (`run_limit128.sbatch`, 56 min, COMPLETED). Results in `results/limit128_26391078/` and `summary.md` there.
+- Gate 1: bitwise check at 1-128 tokens, True.
+- Gate 2: route-locked replay 256/256 at batch 1/4/16/64/128 (5/5).
+- End to end: ours (`hybrid@adaptive-mix-fused/32+graph`) with limit 64 vs limit 128, 5 processes × 3 repeats, prompt 128. Old = limit 64, new = limit 128:
+
+| prompt | batch | n | TPOT old ms | TPOT new ms | TPOT new/old | TTFT old ms | TTFT new ms | TTFT new/old | total new/old | vs stock TPOT old -> new | tokens match stock (new) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 128 | 1 | 5 | 10.34 (10.33-10.34) | 10.34 (10.33-10.34) | 1.000 (0.998-1.001) | 43.85 (43.59-44.01) | 47.58 (45.30-50.13) | 1.085 (1.033-1.139) | 1.005 (1.000-1.009) | 3.26x -> 3.21x | 5/5 |
+| 128 | 4 | 5 | 17.86 (17.86-17.87) | 17.87 (17.86-17.87) | 1.000 (1.000-1.001) | 58.60 (58.45-58.80) | 58.42 (58.26-58.87) | 0.997 (0.994-1.001) | 1.000 (0.999-1.001) | 1.88x -> 1.85x | 5/5 |
+| 128 | 16 | 5 | 25.99 (25.96-26.00) | 26.00 (25.98-26.01) | 1.000 (1.000-1.001) | 119.38 (119.22-119.57) | 118.90 (118.55-119.64) | 0.997 (0.993-1.001) | 1.000 (0.999-1.000) | 1.63x -> 1.63x | 0/5 |
+| 128 | 64 | 5 | 39.00 (38.98-39.01) | 39.01 (39.00-39.02) | 1.000 (1.000-1.001) | 412.14 (411.56-412.56) | 412.21 (412.07-413.33) | 1.001 (1.000-1.003) | 1.000 (1.000-1.001) | 1.30x -> 1.30x | 0/5 |
+| 128 | 128 | 5 | 57.55 (57.52-57.63) | 52.42 (52.40-52.45) | 0.911 (0.909-0.912) | 835.12 (833.79-835.23) | 844.18 (839.96-848.56) | 1.012 (1.006-1.016) | 0.930 (0.928-0.931) | 1.05x -> 1.16x | 0/5 |
+
+Limit 128 speeds up batch-128 decode by 8.9% (every process 0.909-0.912). But it slows the batch-1, prompt-128 prefill by 8.5% (43.85 → 47.58 ms, per-process range +3% to +14%). That prefill is one 128-row call per layer, which moves from stock to our kernels, and stock is faster for prefill (§98: our best prefill tiling is 0.92-0.96x of stock). So the plain switch fails the pass bar (TTFT must not get worse).
+
+Fix: a separate prefill limit. `make_hybrid_forward` takes `prefill_max_rows` and `batch`. Calls with more than prefill_max_rows rows go to stock unless they are decode calls (rows <= batch: one row per sequence). New flag `--hybrid-prefill-max-rows` (default 64; 0 disables) in `mixtral_cuda_graph_decode_benchmark.py` and `mixtral_decode_quality_check.py`; `mixtral_serving_sim.py` (mixed prefill/decode batches) still uses one limit. Final configuration: limit 128 for decode, 64 for prefill.
+
+Check (worker allocation 26393975, script `15_limit_split`, 3 processes, batch 1 and 128, prompt 128; `results/limit128_26391078/split_26393975/`). L64 / L128 = one limit for both; split = 128 decode / 64 prefill. Old = L64, new = split:
+
+| prompt | batch | n | TPOT old ms | TPOT new ms | TPOT new/old | TTFT old ms | TTFT new ms | TTFT new/old | total new/old | vs stock TPOT old -> new | tokens match stock (new) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 128 | 1 | 3 | 10.33 (10.33-10.34) | 10.34 (10.33-10.34) | 1.001 (0.999-1.001) | 43.68 (43.59-44.08) | 43.60 (43.41-43.68) | 0.994 (0.991-1.000) | 1.000 (0.998-1.001) | 3.24x -> 3.30x | 3/3 |
+| 128 | 128 | 3 | 57.61 (57.61-57.61) | 52.42 (52.41-52.47) | 0.910 (0.910-0.911) | 832.70 (830.69-833.62) | 841.79 (840.55-844.38) | 1.013 (1.009-1.013) | 0.929 (0.928-0.929) | 1.05x -> 1.15x | 0/3 |
+
+Old = L128, new = split:
+
+| prompt | batch | n | TPOT old ms | TPOT new ms | TPOT new/old | TTFT old ms | TTFT new ms | TTFT new/old | total new/old | vs stock TPOT old -> new | tokens match stock (new) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 128 | 1 | 3 | 10.34 (10.33-10.34) | 10.34 (10.33-10.34) | 1.000 (1.000-1.000) | 49.08 (48.81-49.09) | 43.60 (43.41-43.68) | 0.889 (0.888-0.890) | 0.992 (0.992-0.993) | 3.26x -> 3.30x | 3/3 |
+| 128 | 128 | 3 | 52.45 (52.44-52.46) | 52.42 (52.41-52.47) | 0.999 (0.999-1.001) | 843.94 (841.70-844.04) | 841.79 (840.55-844.38) | 0.997 (0.996-1.003) | 0.999 (0.999-1.000) | 1.15x -> 1.15x | 0/3 |
+
+Result: **pass with the split.**
+- Batch-1 TTFT is back to the limit-64 value (split/L64 0.994; split/L128 0.889).
+- The batch-128 decode gain is kept (split/L64 TPOT 0.910; split/L128 0.999).
+- Batch 4/16/64 TPOT and TTFT did not change with the limit (first table, new/old 0.997-1.003).
+- One small open point: batch-128 TTFT is 1.2-1.3% higher with limit 128 or split than with limit 64, consistently (split/L64 1.009-1.013 per process). The prefill calls of that run (16384 rows) go to stock in all three settings, so the dispatch itself is not the cause; I have not found what is. Total time at batch 128 is still 7.1% lower (0.929).
+- Token match with stock at batch 128 is 0/3 or 0/5 in every setting; stock itself is not repeatable at that batch (§96). Exactness rests on gate 2.
+
+Superseded numbers: §99-§101 (limit 64) are unchanged at batch ≤64, since only batch 128 decode and 65-128-row prefill differ. Section 104 then replaced the 33-128-row kernel; its runs already use limit 128 / prefill 64.
 
 ## 103. Decode-step profile: where the time goes, and MoE kernel bandwidth (H200)
 

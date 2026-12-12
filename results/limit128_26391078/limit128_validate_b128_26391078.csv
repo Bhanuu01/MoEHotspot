@@ -1,0 +1,3 @@
+implementation,batch_size,prompt_tokens_per_request,new_tokens_per_request,repeats,run_seconds,median_batch_latency_seconds,aggregate_output_tokens_per_second,peak_pytorch_gpu_memory_gib,generation_ids_match_stock,expert_ids_match_stock,gate_weights_exact_stock,gate_max_abs_stock,gate_rms_stock,gate_relative_l2_stock,timed_with_route_variation,packing,adaptive_threshold,block_m,block_n,block_k,num_warps
+transformers,128,128,8,1,1.123805,1.123805,911.189708,93.250378,True,True,True,0.0,0.0,0.0,False,padded-vectorized,32,32,128,64,4
+triton_all_layers_adaptive-mix-fused_bf16_silu_padded-vectorized_bm32_bn128_bk64_w4_mle32,128,128,8,1,2.158849,2.158849,474.326798,94.150563,True,False,False,1.744996309e-01,1.094141756e-03,2.023858692e-03,True,padded-vectorized,32,32,128,64,4
