@@ -651,10 +651,43 @@ def fused_route_sort_kernel(
 
 
 @triton.jit
+def _fused_tile(Counts, Offsets, BLOCK_M: tl.constexpr, E: tl.constexpr, TILE_GRID: tl.constexpr):
+    """Rows this program handles: (expert, start, count, m_lo, m_hi).
+
+    TILE_GRID=False: program axis 0 is the expert and the program loops over all of
+    its row tiles. TILE_GRID=True: axis 0 enumerates row tiles of all experts in
+    expert order (tiles of expert e are ceil(count_e / BLOCK_M)), so each program
+    does one tile and tall batches get more parallel programs. Either way each
+    output element sees the same K loop, so results are bit-identical.
+    """
+    pid = tl.program_id(0)
+    if TILE_GRID:
+        expert = -1
+        m_lo = 0
+        seen = 0
+        for e in tl.static_range(E):
+            c = tl.load(Counts + e)
+            nt = (c + BLOCK_M - 1) // BLOCK_M
+            hit = (pid >= seen) & (pid < seen + nt)
+            expert = tl.where(hit, e, expert)
+            m_lo = tl.where(hit, (pid - seen) * BLOCK_M, m_lo)
+            seen += nt
+        safe = tl.maximum(expert, 0)
+        count = tl.where(expert >= 0, tl.load(Counts + safe), 0)
+        start = tl.load(Offsets + safe)
+        m_hi = tl.minimum(m_lo + BLOCK_M, count)
+        return safe, start, count, m_lo, m_hi
+    count = tl.load(Counts + pid)
+    start = tl.load(Offsets + pid)
+    return pid, start, count, 0, count
+
+
+@triton.jit
 def fused_gate_up_swiglu_kernel(
     X, W, H, SortedRoutes, Counts, Offsets,
     INTER: tl.constexpr, K: tl.constexpr, TOP_K: tl.constexpr,
     BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
+    E: tl.constexpr = 8, TILE_GRID: tl.constexpr = False,
 ):
     """Expert-grouped gate+up projection with the bf16-silu SwiGLU in the epilogue.
 
@@ -663,16 +696,14 @@ def fused_gate_up_swiglu_kernel(
     exactly as storing the gate_up tensor did, then applies the same SwiGLU
     arithmetic as swiglu_kernel_bf16_silu_round. Only H is written.
     """
-    expert = tl.program_id(0)
-    pid_n = tl.program_id(1)
-    count = tl.load(Counts + expert)
-    if count == 0:
+    expert, start, count, m_lo, m_hi = _fused_tile(Counts, Offsets, BLOCK_M, E, TILE_GRID)
+    if m_hi <= m_lo:
         return
-    start = tl.load(Offsets + expert)
+    pid_n = tl.program_id(1)
     cols = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
     ks = tl.arange(0, BLOCK_K)
     col_ok = cols < INTER
-    for m_start in range(0, count, BLOCK_M):
+    for m_start in range(m_lo, m_hi, BLOCK_M):
         local = m_start + tl.arange(0, BLOCK_M)
         valid = local < count
         route = tl.load(SortedRoutes + start + local, mask=valid, other=0)
@@ -706,6 +737,7 @@ def fused_down_combine_kernel(
     Hbuf, W, Out, Gates, SortedRoutes, Counts, Offsets,
     N: tl.constexpr, K: tl.constexpr, TOP_K: tl.constexpr,
     BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
+    E: tl.constexpr = 8, TILE_GRID: tl.constexpr = False,
 ):
     """Expert-grouped down projection with the router-weighted FP32 combine.
 
@@ -715,15 +747,13 @@ def fused_down_combine_kernel(
     and FP32 addition is commutative, so the result is identical to index_add_
     in any order: (0 + a) + b == (0 + b) + a == a + b.
     """
-    expert = tl.program_id(0)
-    pid_n = tl.program_id(1)
-    count = tl.load(Counts + expert)
-    if count == 0:
+    expert, start, count, m_lo, m_hi = _fused_tile(Counts, Offsets, BLOCK_M, E, TILE_GRID)
+    if m_hi <= m_lo:
         return
-    start = tl.load(Offsets + expert)
+    pid_n = tl.program_id(1)
     cols = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
     ks = tl.arange(0, BLOCK_K)
-    for m_start in range(0, count, BLOCK_M):
+    for m_start in range(m_lo, m_hi, BLOCK_M):
         local = m_start + tl.arange(0, BLOCK_M)
         valid = local < count
         route = tl.load(SortedRoutes + start + local, mask=valid, other=0)
@@ -768,8 +798,16 @@ def _fit_stages(stages, per_stage_bytes):
     return stages
 
 
-def _fused_config(stage):
-    text = os.environ.get(f"MOE_FUSED_{stage.upper()}_CONFIG", "")
+# Calls with more than FUSED_TALL_MIN_ROUTES routes (more than 32 tokens with top-2)
+# may use their own launch settings ("tall"): MOE_FUSED_TALL_{GATE_UP,DOWN}_CONFIG,
+# MOE_FUSED_TALL_BLOCK_M and MOE_FUSED_TALL_GRID ("tiles" or "loop"). Unset means the
+# same settings as smaller calls, i.e. the behaviour before section 104.
+FUSED_TALL_MIN_ROUTES = 64
+
+
+def _fused_config(stage, tall=False):
+    text = os.environ.get(f"MOE_FUSED_TALL_{stage.upper()}_CONFIG", "") if tall else ""
+    text = text or os.environ.get(f"MOE_FUSED_{stage.upper()}_CONFIG", "")
     block_n, block_k, warps, stages = (
         (int(v) for v in text.split(",")) if text else FUSED_CONFIGS[stage]
     )
@@ -799,23 +837,31 @@ def fused_small_moe(x, top_experts, gates, w_gate_up, w_down, top_k):
     )
     # Rows per tile: decode-sized calls use 16; larger batches use taller tiles so each
     # expert's weights are streamed fewer times. M tiling does not change the K order.
+    tall = routes > FUSED_TALL_MIN_ROUTES
     block_m = int(os.environ.get("MOE_FUSED_BLOCK_M", "0")) or (
         16 if routes <= 64 else 32 if routes <= 128 else 64)
+    if tall:
+        block_m = int(os.environ.get("MOE_FUSED_TALL_BLOCK_M", "0")) or block_m
+    tile_grid = tall and os.environ.get("MOE_FUSED_TALL_GRID", "loop") == "tiles"
+    # tile grid: an upper bound on the number of row tiles; extra programs exit at once
+    grid0 = triton.cdiv(routes, block_m) + experts if tile_grid else experts
     out = torch.zeros((tokens, hidden), device=x.device, dtype=torch.float32)
     h = torch.empty((routes, inter), device=x.device, dtype=x.dtype)
-    bn, bk, warps, stages = _fused_config("gate_up")
+    bn, bk, warps, stages = _fused_config("gate_up", tall)
     if block_m > 16:
         stages = _fit_stages(stages, (block_m * bk + 2 * bk * bn) * x.element_size())
-    fused_gate_up_swiglu_kernel[(experts, triton.cdiv(inter, bn))](
+    fused_gate_up_swiglu_kernel[(grid0, triton.cdiv(inter, bn))](
         x, w_gate_up, h, sorted_routes, counts, offsets,
-        inter, k, top_k, block_m, bn, bk, **_launch_options(warps, stages),
+        inter, k, top_k, block_m, bn, bk, experts, tile_grid,
+        **_launch_options(warps, stages),
     )
-    bn, bk, warps, stages = _fused_config("down")
+    bn, bk, warps, stages = _fused_config("down", tall)
     if block_m > 16:
         stages = _fit_stages(stages, (block_m * bk + bk * bn) * x.element_size())
-    fused_down_combine_kernel[(experts, triton.cdiv(hidden, bn))](
+    fused_down_combine_kernel[(grid0, triton.cdiv(hidden, bn))](
         h, w_down, out, route_gates, sorted_routes, counts, offsets,
-        hidden, inter, top_k, block_m, bn, bk, **_launch_options(warps, stages),
+        hidden, inter, top_k, block_m, bn, bk, experts, tile_grid,
+        **_launch_options(warps, stages),
     )
     return out, counts
 
