@@ -23,11 +23,17 @@ python moe_fused_check.py --tokens 16,24,32,48,64,96,128 | tee "logs/bigbatch_ch
 grep -q "for all cases: True" "logs/bigbatch_check_${J}.log" || { echo "GATE 1 FAILED"; exit 1; }
 
 echo "### Step 2: route-locked replay, adaptive-mix-fused threshold 128 at batch 32/64/128"
-python mixtral_triton_generation_benchmark.py \
-  --execution adaptive-mix-fused --adaptive-threshold 128 \
-  --packing padded-vectorized --block-m 32 --block-n 128 --block-k 64 --num-warps 4 \
-  --batch-sizes 32,64,128 --prompt-length 128 --new-tokens 8 --repeats 1 \
-  --time-on-route-variation --output-csv "logs/bigbatch_validate_${J}.csv" | tee "logs/bigbatch_validate_${J}.log"
+# Batch 128 uses a 32-token prompt: with 128 tokens the stock generate() prefill in this
+# script needs a 56 GiB allocation and runs out of memory. Decode-call exactness does not
+# depend on prompt length (the decode experts see one row per sequence either way).
+for spec in "32,64 128" "128 32"; do
+  set -- $spec
+  python mixtral_triton_generation_benchmark.py \
+    --execution adaptive-mix-fused --adaptive-threshold 128 \
+    --packing padded-vectorized --block-m 32 --block-n 128 --block-k 64 --num-warps 4 \
+    --batch-sizes "$1" --prompt-length "$2" --new-tokens 8 --repeats 1 \
+    --time-on-route-variation --output-csv "logs/bigbatch_validate_p${2}_${J}.csv"
+done | tee "logs/bigbatch_validate_${J}.log"
 passes=$(grep -c "exact BF16-boundary outputs=256/256" "logs/bigbatch_validate_${J}.log")
 echo "Exactness gate: ${passes}/3 batches passed"
 [ "$passes" -eq 3 ] || { echo "GATE 2 FAILED"; exit 1; }
