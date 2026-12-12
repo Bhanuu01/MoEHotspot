@@ -1981,3 +1981,32 @@ End-to-end (64 new tokens, 5 repeats, medians; TPOT in ms, speedup vs stock-defa
 Versus stock+graph (same CUDA graphs, only the expert kernel differs), adaptive-mix-fused TPOT is 1.40x (p128 b1), 1.53x (b2), 1.55x (b4), 1.56x (b8), 1.52x (b16), 1.31x (p512 b1), 1.50x (b4), 1.49x (b8), 1.44x (b16) faster. TTFT is unchanged (prefill is stock in the hybrid). Tokens match stock exactly at p128 b1/b2/b4 and all p512 batches; at p128 b8 and b16 stock+graph itself differs from stock-default (20/512 and 168/1024 tokens), so token equality is not a usable check there and the route-locked replay is the exactness evidence.
 
 Finding: tuned fusion gives 4.5-6.6% lower TPOT than the previous best at batch 4-16 with no exactness cost; adaptive-mix-fused is the new default decode path.
+
+## 95. Serving-style simulation (Poisson arrivals, static batching)
+
+Jobs 26360966 (serving, H200 gh122, 28m07s, COMPLETED 0:0), 26363088 and 26363376 (batch-1 spot checks, COMPLETED 0:0). Script `mixtral_serving_sim.py`; logs and CSV in `results/serving_26360966/`. Fused configs from section 94 (`MOE_FUSED_GATE_UP_CONFIG=32,256,4,4`, `MOE_FUSED_DOWN_CONFIG=128,128,4,0`).
+
+Setup. 64 requests per rate, Poisson arrivals at 0.5, 1, 2, 4 requests/s (seeded; the identical trace is replayed for every implementation). Prompt length 128 / 512 / 2048 tokens with probability 0.5 / 0.35 / 0.15, output length uniform in 32-128 tokens, greedy. Static batching: when the GPU is free the server takes the oldest waiting request plus waiting requests with the same prompt length, up to 16 (8 for 2048-token prompts), pads to a bucket in {1, 2, 4, 8, 16} and runs prefill plus decode until the longest request in the batch finishes; each request completes at its own last token. GPU time is measured with CUDA events; the queue runs on a virtual clock driven by those measurements. One-time setup per implementation (static caches, warm-up, CUDA-graph capture for every bucket and prompt length) is excluded: 22.5 s stock, 8.6 s stock+graph, 10.5 s ours. Implementations: stock-default (Transformers, grouped_mm experts, no graph), stock-grouped_mm+graph, and ours = hybrid stock prefill + adaptive-mix-fused decode (threshold 16) + CUDA graph.
+
+Results (p50 / p95 / p99; TPOT p50 in ms):
+
+| rate (req/s) | implementation | batches (mean size) | TTFT (s) | E2E latency (s) | TPOT p50 | throughput (tok/s) |
+|---|---|---|---|---|---|---|
+| 0.5 | stock | 42 (1.52) | 2.31 / 7.01 / 8.74 | 5.07 / 9.04 / 11.94 | 31.64 | 38.9 |
+| 0.5 | stock+graph | 62 (1.03) | 0.16 / 2.80 / 3.98 | 1.66 / 3.98 / 5.20 | 15.74 | 40.3 |
+| 0.5 | ours | 62 (1.03) | 0.06 / 1.65 / 2.69 | 1.08 / 2.79 / 3.53 | 10.81 | 40.9 |
+| 1 | stock | 20 (3.20) | 5.49 / 11.21 / 11.86 | 8.76 / 14.13 / 15.97 | 34.51 | 69.5 |
+| 1 | stock+graph | 32 (2.00) | 2.45 / 6.60 / 7.61 | 4.29 / 8.60 / 11.00 | 22.58 | 71.9 |
+| 1 | ours | 45 (1.42) | 1.09 / 3.02 / 3.20 | 2.20 / 3.96 / 4.23 | 13.09 | 77.2 |
+| 2 | stock | 12 (5.33) | 5.59 / 10.87 / 12.46 | 7.60 / 14.10 / 15.64 | 41.57 | 107.5 |
+| 2 | stock+graph | 13 (4.92) | 3.14 / 10.87 / 12.26 | 6.00 / 13.06 / 15.07 | 33.74 | 114.7 |
+| 2 | ours | 22 (2.91) | 1.95 / 5.72 / 6.44 | 3.27 / 7.22 / 8.15 | 19.46 | 129.6 |
+| 4 | stock | 9 (7.11) | 8.44 / 18.25 / 19.40 | 11.11 / 20.83 / 21.95 | 43.01 | 138.5 |
+| 4 | stock+graph | 9 (7.11) | 7.25 / 15.81 / 17.28 | 10.10 / 19.19 / 19.97 | 39.60 | 154.1 |
+| 4 | ours | 10 (6.40) | 5.70 / 10.57 / 11.32 | 8.10 / 12.59 / 13.15 | 26.28 | 189.5 |
+
+p99 end-to-end latency, ours vs stock+graph / stock: 3.53 vs 5.20 / 11.94 s (0.5 req/s), 4.23 vs 11.00 / 15.97 s (1), 8.15 vs 15.07 / 15.64 s (2), 13.15 vs 19.97 / 21.95 s (4). Throughput at 4 req/s: 189.5 vs 154.1 / 138.5 tok/s (+23% / +37%). Faster decode also shortens queueing, so tail TTFT improves more than per-token speed: at 1 req/s p99 TTFT is 3.20 s vs 7.61 s (stock+graph) and 11.86 s (stock).
+
+Correctness. (a) In the serving runs, per-request tokens vs the stock-default run differ for 13/14/17/6 of 64 requests (stock+graph) and 17/14/19/11 (ours) at the four rates. A faster server forms different batches (for example 62 batches of ~1 vs 42 of ~1.5 at 0.5 req/s), so the same request runs at a different batch size and stock Transformers is not batch-invariant; this comparison therefore mixes batching with kernel effects. (b) Batch-1 spot check (job 26363376): the first 16 requests of the trace, each run alone through the same server code, for stock-default twice, stock+graph, and ours twice. stock-default vs stock-default: 12/16 identical. Every pair of runs, including ours vs stock+graph (10/16 and 13/16) and ours vs ours (12/16), agrees on 10-13 of 16. All differing requests have 128-token prompts and first diverge at generated token 21-108; all 512- and 2048-token requests are identical in every pair. So the token differences are explained by stock's own run-to-run variation in this setting; ours differs from stock no more than stock differs from itself. The kernel-level exactness evidence remains the route-locked replay (256/256, sections 93-94), which removes this variation by feeding identical expert inputs.
+
+Caveats. Static batching only (no continuous batching, no preemption); same-length batching (no padding masks); a single GPU; synthetic arrivals and prompts; 64 requests per rate, so p99 rests on very few requests; virtual clock (host overhead between batches is not counted). The root cause of stock's run-to-run token variation at batch 1 with 128-token prompts over up to 128 generated tokens was not isolated; earlier repeatability checks used 8-64 generated tokens and did not show it.
