@@ -1,0 +1,12 @@
+name, memory.total [MiB]
+NVIDIA H200, 143771 MiB
+2026-12-12 10:22:39 start 10_fused_tall
+2026-12-12 10:32:50 end 10_fused_tall exit 0
+2026-12-12 10:32:50 start 12_fused_tall_resume
+2026-12-12 11:03:04 end 12_fused_tall_resume exit 0
+2026-12-12 11:03:04 start 15_limit_split
+2026-12-12 11:18:34 end 15_limit_split exit 0
+2026-12-12 11:18:34 start 20_small_fused
+2026-12-12 11:39:07 end 20_small_fused exit 0
+2026-12-12 11:44:07 start 30_final_check
+2026-12-12 12:03:22 end 30_final_check exit 0

@@ -2432,3 +2432,36 @@ Result: **pass.**
 - TTFT unchanged (0.996-1.002 median). Generated tokens match stock in 3/3 processes everywhere.
 - Against stock, batch-1 TPOT goes from 3.26x to 3.49x (p128), 3.09x to 3.32x (p512) and 2.84x to 3.03x (p2048).
 - Per layer we now beat vLLM at batch 1 (vLLM 5-6% slower) and batch 2 (5-7% slower). In §96 vLLM was faster at batch 1.
+
+## 106. Final configuration, all changes together (H200)
+
+Final: `hybrid@adaptive-all-fused/128+graph`.
+- Decode: fused per-route kernels for 1-2 rows (§105), the fused kernel for 3-128 rows with the tall settings (§104), stock above 128 rows.
+- Prefill: above 64 rows on stock (§102).
+- CUDA-graph decode.
+- Tuned launch settings are the code defaults.
+
+Worker allocation 26393975, script `30_final_check` (19 min). Results in `results/final_26393975/`.
+
+Gates:
+1. Bitwise, fused vs grouped-small, tokens 1-128: True.
+2. Route-locked replay with adaptive-all-fused threshold 128: 256/256 exact at batch 1, 2, 4, 16, 64, 96 and 128 (7/7).
+
+End to end, prompt 128, 64 new tokens, 3 processes × 3 repeats. TPOT is the median over processes (min-max in brackets); ratios are medians of per-process ratios. "§99 config" = `hybrid@adaptive-mix-fused/16+graph`, run here with limit 128 / prefill 64, so it shows the kernel changes of §104-105 only:
+
+| batch | stock ms | stock+graph ms | §99 config ms | final ms | final vs stock | final vs stock+graph | final vs §99 config | TTFT final ms (vs stock) |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 34.00 (32.78-34.14) | 14.62 (14.62-14.64) | 10.34 (10.34-10.35) | 9.64 (9.63-9.64) | 3.53x | 1.52x | 6.8% less time | 43.16 (1.004) |
+| 4 | 33.57 (32.62-33.95) | 28.11 (28.11-28.11) | 17.87 (17.86-17.88) | 17.87 (17.87-17.87) | 1.88x | 1.57x | 0.0% less time | 58.17 (1.004) |
+| 16 | 42.61 (42.23-42.69) | 40.07 (40.06-40.07) | 25.99 (25.98-25.99) | 26.00 (25.99-26.00) | 1.64x | 1.54x | 0.0% less time | 118.82 (1.002) |
+| 64 | 50.67 (50.35-50.91) | 47.83 (47.81-47.83) | 38.99 (38.99-39.02) | 35.11 (35.11-35.13) | 1.44x | 1.36x | 10.0% less time | 414.37 (1.006) |
+| 128 | 60.56 (60.23-60.78) | 57.59 (57.58-57.59) | 52.42 (52.41-52.44) | 48.44 (48.42-48.45) | 1.25x | 1.19x | 7.6% less time | 838.78 (1.008) |
+
+- Exact throughout.
+- Final TPOT vs stock: 3.53x at batch 1, 1.88x at batch 4, 1.64x at batch 16, 1.44x at batch 64 and 1.25x at batch 128.
+- Vs stock with CUDA graphs: 1.19-1.57x.
+- Vs the §99 configuration: 6.8% less decode time at batch 1, 10.0% at batch 64 and 7.6% at batch 128. Batch 4 and 16 are unchanged (same kernels).
+- TTFT is within 0.8% of stock at every batch. Batch 64-128 TTFT is 0.6-0.8% above stock (the small batch-128 prefill difference noted in §102).
+- Generated tokens match stock in 3/3 processes at batch 1 and 4. At batch 16+ stock itself is not repeatable (§96), and exactness rests on gate 2.
+
+The allocation was released after this run (queue/STOP).
