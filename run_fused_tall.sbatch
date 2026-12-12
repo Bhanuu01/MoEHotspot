@@ -18,6 +18,8 @@ source venv/bin/activate
 export TRITON_DEFAULT_FP_FUSION=1
 export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
 source logs/fused_best.env
+# The new kernel code was staged while an earlier job was still importing the old file.
+cp staged/moe_fixed_triton_baseline.py moe_fixed_triton_baseline.py
 
 echo "### Step 1: tune tall settings (exact candidates only)"
 python moe_fused_tall_tune.py --tokens 40,48,64,96,128 \
