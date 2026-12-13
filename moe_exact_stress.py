@@ -107,14 +107,21 @@ def main():
     layers = model.model.layers
     print("experts implementation (load):", getattr(model.config, "_experts_implementation", "?"), flush=True)
 
+    from mixtral_cuda_graph_decode_benchmark import set_stock_experts
+
     def set_impl(name):
-        model.set_experts_implementation(name)
+        active = set_stock_experts(model, name)
+        print(f"stock experts implementation set to {name} (config reports {active})", flush=True)
 
     # real activation scale and gate dtype from one real call
     seen = {}
 
     def hook(mod, a, kw, out, idx=None):
         vals = list(a) + [kw[k] for k in ("hidden_states", "top_k_index", "top_k_weights") if k in kw]
+        rows = vals[0].reshape(-1, vals[0].shape[-1]).shape[0]
+        if rows > args.max_rows:  # never reaches our kernels; do not keep it in memory
+            seen.setdefault(idx, []).append(None)
+            return
         seen.setdefault(idx, []).append(tuple(v.detach().clone() for v in vals[:3]) + (out.detach().clone(),))
 
     handles = [layers[i].mlp.experts.register_forward_hook(
@@ -161,15 +168,17 @@ def main():
             nxt = out.logits[:, -1, :].argmax(-1, keepdim=True)
             model(input_ids=nxt, past_key_values=out.past_key_values, use_cache=True)
             for i, calls in seen.items():
-                for step, (h, ids, gates, sout) in enumerate(calls):
-                    h2 = h.reshape(-1, h.shape[-1])
-                    if h2.shape[0] > args.max_rows:
+                for step, call in enumerate(calls):
+                    if call is None:
                         continue
+                    h, ids, gates, sout = call
+                    h2 = h.reshape(-1, h.shape[-1])
                     check("C real calls", i, h2, ids, gates, sout.reshape(-1, sout.shape[-1]),
                           f"real b{b} {'prefill' if step == 0 else 'decode'}")
             print(f"C real batch {b} done, cases {stats['cases']}, mismatches {len(stats['mismatches'])}", flush=True)
-        scale = float(seen[0][-1][0].float().std())
-        gate_dtype = seen[0][-1][2].dtype
+        last = [c for c in seen[0] if c is not None][-1]
+        scale = float(last[0].float().std())
+        gate_dtype = last[2].dtype
         for h in handles:
             h.remove()
         print(f"activation std (layer 0, decode) {scale:.4f}, gate dtype {gate_dtype}", flush=True)
