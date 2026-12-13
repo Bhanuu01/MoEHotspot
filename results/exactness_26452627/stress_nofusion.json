@@ -1,0 +1,33 @@
+{
+ "cases": 8256,
+ "elements": 547880960,
+ "mismatches": [],
+ "by_part": {
+  "C real calls": {
+   "cases": 192,
+   "elements": 2883584,
+   "mismatches": 0
+  },
+  "A grouped_mm": {
+   "cases": 1984,
+   "elements": 134086656,
+   "mismatches": 0
+  },
+  "B grouped_mm": {
+   "cases": 2048,
+   "elements": 138412032,
+   "mismatches": 0
+  },
+  "A batched_mm": {
+   "cases": 1984,
+   "elements": 134086656,
+   "mismatches": 0
+  },
+  "B batched_mm": {
+   "cases": 2048,
+   "elements": 138412032,
+   "mismatches": 0
+  }
+ },
+ "seconds": 84.976322889328
+}

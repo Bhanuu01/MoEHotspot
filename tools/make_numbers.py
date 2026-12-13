@@ -117,7 +117,11 @@ w("\n## 6. vLLM engine end to end, reference only, not bit-exact (section 117)\n
 w(open(os.path.join(R, "vllm_e2e.md")).read().strip())
 w("")
 
-w("## 7. Limits\n")
+w("## 7. Exactness (sections 116, 119, 120)\n")
+w("- Route-locked all-layer replay vs stock, counting sort: 256/256 exact BF16 outputs at batch 1, 2, 4, 16, 48, 64, 96, 128 (section 116).")
+w(open("results/exactness_26452627/exactness.md").read().replace("### ", "#### ").strip())
+w("")
+w("## 8. Limits\n")
 w("- Out of memory, all implementations, all processes: " + ", ".join(f"prompt {p} × batch {b}" for p, b in sorted(oom)) + ".")
 w("  Batch × prompt >= 131k tokens exceeds H200 memory in stock Transformers' one-shot prefill: 120-126 GiB "
   "was allocated when the next 7 GiB (131,072 tokens) or 14 GiB (262,144 tokens) request failed; model weights "
@@ -127,6 +131,10 @@ miss = sorted(k for k in speed if k not in energy)
 w(f"- Speed only, no energy measurement ({len(miss)} points)" + (": " + ", ".join(f"p{p} b{b}" for p, b in miss) if miss else "") + ".")
 w("- Prefill (TTFT) is unchanged by design: prefill calls above 64 rows use stock's MoE.")
 w("- One GPU type (H200), one model, synthetic prompts; serving is a static-batch simulation.")
+w("")
+w("## 9. Counting route sort, NOT the default (section 116)\n")
+rs = open("results/routesort_26452627/routesort.md").read()
+w(rs[rs.index("## End to end"):].replace("## ", "#### ").strip())
 open(OUT, "w").write("\n".join(L) + "\n")
 print("wrote", OUT, len(speed), "speed points,", len(energy), "energy points")
 

@@ -30,6 +30,10 @@ Energy: 256 new tokens, 3 processes (sections 108, 114, 118). Every final number
 - Energy per generated token, measured at all 37 points that fit in memory (sections 108, 114, 118): 0.53-0.94x of stock at prompts 128-2048 × batch 1-128 (30 points), 0.67-0.89x at prompts 8192-32768 (5 points), and 1.00x at batch 192/256, where ours hands over to stock.
 - Per MoE layer, our kernels read expert weights at 75-81% of HBM peak at batch 1-16 (stock 44-46%; section 103).
 - Against vLLM's fused MoE kernel on the same real layer calls (section 110): vLLM takes 2-8% longer at batch 1-32 and 96, and 2-12% less at 48-64 and 128. vLLM is not bit-exact.
+- Exactness stress test (section 119): 0 of 72,640 cases differ from stock in any bit: every row count, all 32 layers, cancellation/subnormal/Inf/NaN inputs, both stock paths. Also 0 of 8,256 with Triton FP fusion off.
+- Batch invariance (section 120): a row's MoE output never changed with batch size (1-128) or position, in 2,880 placements.
+- The vLLM engine end to end (section 117) is faster than ours: ours takes 1.12-3.17x vLLM's time per token. It is a whole re-engineered serving engine and not bit-exact; ours is an exact drop-in MoE layer for Transformers.
+- Optional counting route sort (section 116, not the default): exact, and 2.4-5.9% faster end to end at batch 96/128.
 - Limit: batch × prompt >= 131k tokens runs out of memory in stock's one-shot prefill for every implementation (section 113).
 
 ![speedup](results/plots/refresh_speed_all_h200.png)

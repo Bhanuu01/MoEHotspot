@@ -1,0 +1,111 @@
+name, memory.total [MiB]
+NVIDIA H200, 143771 MiB
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:23,  3.45it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:27, 10.24it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:21, 12.39it/s]Loading weights:  10%|█         | 30/291 [00:02<00:19, 13.71it/s]Loading weights:  13%|█▎        | 39/291 [00:03<00:17, 14.28it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:16, 14.63it/s]Loading weights:  20%|█▉        | 57/291 [00:04<00:15, 14.73it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:15, 14.44it/s]Loading weights:  26%|██▌       | 75/291 [00:05<00:14, 14.53it/s]Loading weights:  26%|██▋       | 77/291 [00:05<00:14, 14.87it/s]Loading weights:  29%|██▉       | 84/291 [00:06<00:14, 14.56it/s]Loading weights:  32%|███▏      | 93/291 [00:06<00:13, 14.80it/s]Loading weights:  35%|███▌      | 102/291 [00:07<00:12, 15.16it/s]Loading weights:  38%|███▊      | 111/291 [00:07<00:11, 15.02it/s]Loading weights:  41%|████      | 120/291 [00:08<00:11, 14.93it/s]Loading weights:  44%|████▍     | 129/291 [00:09<00:10, 15.43it/s]Loading weights:  47%|████▋     | 138/291 [00:09<00:10, 15.24it/s]Loading weights:  51%|█████     | 147/291 [00:10<00:09, 15.30it/s]Loading weights:  54%|█████▎    | 156/291 [00:10<00:08, 15.34it/s]Loading weights:  57%|█████▋    | 165/291 [00:11<00:08, 15.18it/s]Loading weights:  60%|█████▉    | 174/291 [00:12<00:07, 15.46it/s]Loading weights:  63%|██████▎   | 183/291 [00:12<00:07, 15.27it/s]Loading weights:  66%|██████▌   | 192/291 [00:13<00:06, 15.29it/s]Loading weights:  67%|██████▋   | 194/291 [00:13<00:06, 15.59it/s]Loading weights:  69%|██████▉   | 201/291 [00:13<00:05, 15.34it/s]Loading weights:  72%|███████▏  | 210/291 [00:14<00:05, 15.44it/s]Loading weights:  75%|███████▌  | 219/291 [00:14<00:04, 15.43it/s]Loading weights:  78%|███████▊  | 228/291 [00:15<00:04, 15.29it/s]Loading weights:  81%|████████▏ | 237/291 [00:16<00:03, 15.43it/s]Loading weights:  85%|████████▍ | 246/291 [00:16<00:02, 15.50it/s]Loading weights:  88%|████████▊ | 255/291 [00:17<00:02, 15.56it/s]Loading weights:  91%|█████████ | 264/291 [00:17<00:01, 15.81it/s]Loading weights:  94%|█████████▍| 273/291 [00:18<00:01, 15.78it/s]Loading weights:  97%|█████████▋| 282/291 [00:18<00:00, 16.43it/s]Loading weights: 100%|██████████| 291/291 [00:18<00:00, 15.42it/s]
+experts implementation (load): grouped_mm
+stock experts implementation set to grouped_mm (config reports grouped_mm)
+C real batch 1 done, cases 128, mismatches 0
+C real batch 2 done, cases 256, mismatches 0
+C real batch 3 done, cases 320, mismatches 0
+C real batch 8 done, cases 384, mismatches 0
+C real batch 33 done, cases 448, mismatches 0
+C real batch 64 done, cases 512, mismatches 0
+C real batch 100 done, cases 576, mismatches 0
+C real batch 128 done, cases 640, mismatches 0
+activation std (layer 0, decode) 0.1182, gate dtype torch.float32
+stock experts implementation set to grouped_mm (config reports grouped_mm)
+grouped_mm layer 0 done, cases 17024, mismatches 0, 807 s
+grouped_mm layer 7 done, cases 20608, mismatches 0, 815 s
+grouped_mm layer 15 done, cases 40576, mismatches 0, 860 s
+grouped_mm layer 23 done, cases 44672, mismatches 0, 870 s
+grouped_mm layer 31 done, cases 64640, mismatches 0, 914 s
+stock experts implementation set to batched_mm (config reports batched_mm)
+batched_mm layer 0 done, cases 66688, mismatches 0, 924 s
+batched_mm layer 7 done, cases 67136, mismatches 0, 926 s
+batched_mm layer 15 done, cases 69632, mismatches 0, 938 s
+batched_mm layer 23 done, cases 70144, mismatches 0, 940 s
+batched_mm layer 31 done, cases 72640, mismatches 0, 952 s
+{
+ "C real calls": {
+  "cases": 640,
+  "elements": 189530112,
+  "mismatches": 0
+ },
+ "B grouped_mm": {
+  "cases": 24576,
+  "elements": 6492782592,
+  "mismatches": 0
+ },
+ "B grouped_mm rows>128": {
+  "cases": 24576,
+  "elements": 19377684480,
+  "mismatches": 0
+ },
+ "A grouped_mm": {
+  "cases": 7424,
+  "elements": 1961361408,
+  "mismatches": 0
+ },
+ "A grouped_mm rows>128": {
+  "cases": 7424,
+  "elements": 5853675520,
+  "mismatches": 0
+ },
+ "B batched_mm": {
+  "cases": 6144,
+  "elements": 415236096,
+  "mismatches": 0
+ },
+ "A batched_mm": {
+  "cases": 1856,
+  "elements": 125435904,
+  "mismatches": 0
+ }
+}
+TOTAL cases 72640, output elements 34415706112, mismatches 0
+exact for all cases: True
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:23,  3.45it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:26, 10.46it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:21, 12.54it/s]Loading weights:  10%|█         | 30/291 [00:02<00:19, 13.60it/s]Loading weights:  13%|█▎        | 39/291 [00:03<00:18, 13.82it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:16, 14.70it/s]Loading weights:  20%|█▉        | 57/291 [00:04<00:15, 14.78it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:15, 14.65it/s]Loading weights:  26%|██▌       | 75/291 [00:05<00:14, 14.50it/s]Loading weights:  29%|██▉       | 84/291 [00:06<00:14, 14.59it/s]Loading weights:  32%|███▏      | 93/291 [00:06<00:13, 14.76it/s]Loading weights:  35%|███▌      | 102/291 [00:07<00:12, 14.73it/s]Loading weights:  38%|███▊      | 111/291 [00:07<00:11, 15.08it/s]Loading weights:  41%|████      | 120/291 [00:08<00:11, 14.46it/s]Loading weights:  44%|████▍     | 129/291 [00:09<00:10, 15.37it/s]Loading weights:  47%|████▋     | 138/291 [00:09<00:09, 15.40it/s]Loading weights:  51%|█████     | 147/291 [00:10<00:09, 15.42it/s]Loading weights:  54%|█████▎    | 156/291 [00:10<00:08, 15.24it/s]Loading weights:  57%|█████▋    | 165/291 [00:11<00:08, 15.29it/s]Loading weights:  60%|█████▉    | 174/291 [00:12<00:07, 15.35it/s]Loading weights:  63%|██████▎   | 183/291 [00:12<00:07, 15.36it/s]Loading weights:  66%|██████▌   | 192/291 [00:13<00:06, 15.37it/s]Loading weights:  67%|██████▋   | 194/291 [00:13<00:06, 15.66it/s]Loading weights:  69%|██████▉   | 201/291 [00:13<00:05, 15.37it/s]Loading weights:  72%|███████▏  | 210/291 [00:14<00:05, 15.17it/s]Loading weights:  75%|███████▌  | 219/291 [00:14<00:04, 15.45it/s]Loading weights:  78%|███████▊  | 228/291 [00:15<00:04, 15.64it/s]Loading weights:  81%|████████▏ | 237/291 [00:16<00:03, 15.01it/s]Loading weights:  85%|████████▍ | 246/291 [00:16<00:02, 15.32it/s]Loading weights:  88%|████████▊ | 255/291 [00:17<00:02, 15.55it/s]Loading weights:  91%|█████████ | 264/291 [00:17<00:01, 15.52it/s]Loading weights:  94%|█████████▍| 273/291 [00:18<00:01, 15.48it/s]Loading weights:  97%|█████████▋| 282/291 [00:18<00:00, 16.06it/s]Loading weights: 100%|██████████| 291/291 [00:18<00:00, 15.34it/s]
+experts implementation (load): grouped_mm
+stock experts implementation set to grouped_mm (config reports grouped_mm)
+C real batch 1 done, cases 64, mismatches 0
+C real batch 2 done, cases 128, mismatches 0
+C real batch 8 done, cases 192, mismatches 0
+activation std (layer 0, decode) 0.1119, gate dtype torch.float32
+stock experts implementation set to grouped_mm (config reports grouped_mm)
+grouped_mm layer 7 done, cases 704, mismatches 0, 61 s
+grouped_mm layer 15 done, cases 3200, mismatches 0, 65 s
+grouped_mm layer 23 done, cases 3712, mismatches 0, 65 s
+grouped_mm layer 31 done, cases 4224, mismatches 0, 66 s
+stock experts implementation set to batched_mm (config reports batched_mm)
+batched_mm layer 7 done, cases 4736, mismatches 0, 69 s
+batched_mm layer 15 done, cases 7232, mismatches 0, 80 s
+batched_mm layer 23 done, cases 7744, mismatches 0, 83 s
+batched_mm layer 31 done, cases 8256, mismatches 0, 85 s
+{
+ "C real calls": {
+  "cases": 192,
+  "elements": 2883584,
+  "mismatches": 0
+ },
+ "A grouped_mm": {
+  "cases": 1984,
+  "elements": 134086656,
+  "mismatches": 0
+ },
+ "B grouped_mm": {
+  "cases": 2048,
+  "elements": 138412032,
+  "mismatches": 0
+ },
+ "A batched_mm": {
+  "cases": 1984,
+  "elements": 134086656,
+  "mismatches": 0
+ },
+ "B batched_mm": {
+  "cases": 2048,
+  "elements": 138412032,
+  "mismatches": 0
+ }
+}
+TOTAL cases 8256, output elements 547880960, mismatches 0
+exact for all cases: True

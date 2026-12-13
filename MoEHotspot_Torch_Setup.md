@@ -3214,3 +3214,126 @@ Findings:
 - The saving shrinks with prompt length, as the speedup does (§113): attention, which we don't change, takes a larger share of each step. At batch 1: 0.53x (prompt 128) → 0.67x (8192) → 0.89x (32768).
 - With idle power removed, ours is 0.69-0.95x of stock at batch ≤ 128 (the ratio rises most at batch 1, by up to 0.18, because stock's slower decode spends more idle energy per token). So most of the saving is in the decode work itself, not only in shorter idle time.
 - Tokens match stock in 3/3 processes at every new point with prompt ≥ 512. At prompt 128 × 192/256, ours and stock+graph both differ from stock (0/3), the same prompt-128 behaviour as §107/§108 (stock's own path changes tokens there).
+
+## 119. Exactness stress test: ours vs stock, bitwise, 72,640 cases + 8,256 with FP fusion off (H200)
+
+Job 26452627 (worker 2, step `54_exact_stress`, 04:35-04:53 cluster time = 09:35-09:53 UTC on 2026-12-13). Owner's request at 06:00 UTC. Script `moe_exact_stress.py` (prepared earlier, queued on the owner's OK).
+- What is compared: on real Mixtral weights, ours (`fixed_grouped_moe`, the final `adaptive-all-fused`, hand-over 128) and stock Transformers' own experts module get the same hidden states, expert ids and gates. The BF16 outputs are compared bit for bit (NaN positions must match).
+- Every case runs twice, once with each route sort (pairs = default, counting = §116), so the cases below count both.
+- Stock is run with `grouped_mm` (what stock uses for batched decode/prefill) and, up to 32 rows, with `batched_mm` (stock's per-route path). `set_stock_experts` checks that the switch took.
+- Parts:
+  - **A:** every row count 1-256 on all 32 layers, one input kind and one routing per row count, rotating.
+  - **B:** layers 0, 15, 31: every row count × all 8 input kinds × all 4 routings.
+  - **C:** real calls: the prefill and first decode step of real prompts (prompt 128, batch 1, 2, 3, 8, 33, 64, 100, 128), all 32 layers. Calls above 256 rows (prefill at batch ≥ 3) are skipped.
+- Input kinds:
+  - normal at the measured activation scale (std 0.118), uniform, heavy-tailed;
+  - huge/tiny values with alternating signs, where the result depends on the order of additions;
+  - subnormals, all zeros;
+  - one +Inf per row, one NaN per row.
+- Routings: random, skewed, all tokens on one expert pair, round robin. Gates: softmax of random logits, plus (1, 0) and (0.5, 0.5) rows.
+- Rows 129-256 ("rows>128"): in the real system these never reach our kernels (the hybrid hands them to stock). Here they run our older Triton grouped kernel, so that part tests code the final config doesn't use and is reported separately.
+- Second pass: `TRITON_DEFAULT_FP_FUSION=0` (Triton may not contract multiply-add into FMA), own Triton cache, layer 15 in full (part B), all layers in part A, rows ≤ 32, real decode calls at batch 1, 2, 8. This tests one assumption of the exactness argument: that the results don't depend on the compiler fusing operations.
+- Files: `results/exactness_26452627/stress_main.{json,log}`, `stress_nofusion.{json,log}`, `54_exact_stress_26452627.out`; table by `tools/stress_report.py` → `exactness.md`.
+
+#### Exactness stress test, Triton FP fusion on (the configuration measured everywhere)
+
+File `stress_main.json`; 16 min. Each case is run with both route sorts.
+
+| part | cases | output elements | cases not bit-identical |
+|---|---|---|---|
+| A batched_mm | 1,856 | 125,435,904 | 0 |
+| A grouped_mm | 7,424 | 1,961,361,408 | 0 |
+| A grouped_mm rows>128 | 7,424 | 5,853,675,520 | 0 |
+| B batched_mm | 6,144 | 415,236,096 | 0 |
+| B grouped_mm | 24,576 | 6,492,782,592 | 0 |
+| B grouped_mm rows>128 | 24,576 | 19,377,684,480 | 0 |
+| C real calls | 640 | 189,530,112 | 0 |
+| **total** | **72,640** | **34,415,706,112** | **0** |
+
+
+#### Exactness stress test, TRITON_DEFAULT_FP_FUSION=0 (layer 15 in full, rows <= 32)
+
+File `stress_nofusion.json`; 1 min. Each case is run with both route sorts.
+
+| part | cases | output elements | cases not bit-identical |
+|---|---|---|---|
+| A batched_mm | 1,984 | 134,086,656 | 0 |
+| A grouped_mm | 1,984 | 134,086,656 | 0 |
+| B batched_mm | 2,048 | 138,412,032 | 0 |
+| B grouped_mm | 2,048 | 138,412,032 | 0 |
+| C real calls | 192 | 2,883,584 | 0 |
+| **total** | **8,256** | **547,880,960** | **0** |
+
+Findings:
+- **0 of 72,640 cases differ from stock in any bit** (34.4 billion output elements). This covers:
+  - every row count 1-128 that reaches our kernels, all 32 layers, both route sorts;
+  - both stock paths;
+  - order-sensitive (cancellation), subnormal, zero, Inf and NaN inputs.
+  Our older grouped kernel at 129-256 rows is also exact.
+- **With Triton FP fusion off: 0 of 8,256 cases differ.** So exactness does not depend on Triton fusing multiply-adds, at least at rows ≤ 32 on layer 15 in full and all layers in part A.
+- What this is and isn't:
+  - It is a large empirical test: no proof covers cuBLAS, which is closed source.
+  - It complements the route-locked replays (§64, and 256/256 at every batch size in §116) with far more inputs, including adversarial ones.
+  - It does not cover other GPUs or other Triton/PyTorch versions. Real prefill calls above 256 rows were skipped; the final config sends prefill above 64 rows to stock anyway.
+
+## 120. Batch invariance: does a row's MoE output depend on the rest of the batch? (H200)
+
+Job 26452627 (worker 2, step `55_batch_invariance`, 04:53-04:54 cluster time = 09:53-09:54 UTC on 2026-12-13). Owner's request at 06:00 UTC. Script `moe_batch_invariance.py` (new, 108 lines).
+- Real decode rows: prompt 128, batch 128, first decode step; hidden state, top-2 ids and gates captured at layers 0, 15, 31.
+- For 16 random target rows per layer:
+  - compute the output alone (1 row);
+  - then 5 times per batch size, put the row at a random position among random other real rows, at batch 2, 3, 4, 8, 16, 32, 33, 48, 64, 65, 96, 128 (the sizes cross every kernel switch: 1-2 rows small-tc-fused, 3-128 grouped-small-fused, the tall grid above 64 routes).
+  - Compare the target row's output bits with the alone output.
+- Implementations:
+  - ours (final config, default pairs sort);
+  - stock `grouped_mm`;
+  - stock `batched_mm` (batch ≤ 32 only: it copies the expert weights once per route).
+- 240 placements per implementation and batch size. Files: `results/exactness_26452627/batch_invariance.{json,log}`, `55_batch_invariance_26452627.out`; table by `tools/stress_report.py`.
+- The vLLM cells (default and batch-invariant mode) need the separate vLLM environment and were left for later, as the owner asked.
+
+#### Batch invariance: one row alone vs the same row inside a batch of random real rows
+
+| implementation | batch | placements tested | row's output changed | largest change |
+|---|---|---|---|---|
+| ours | 2 | 240 | 0 | 0.000e+00 |
+| ours | 3 | 240 | 0 | 0.000e+00 |
+| ours | 4 | 240 | 0 | 0.000e+00 |
+| ours | 8 | 240 | 0 | 0.000e+00 |
+| ours | 16 | 240 | 0 | 0.000e+00 |
+| ours | 32 | 240 | 0 | 0.000e+00 |
+| ours | 33 | 240 | 0 | 0.000e+00 |
+| ours | 48 | 240 | 0 | 0.000e+00 |
+| ours | 64 | 240 | 0 | 0.000e+00 |
+| ours | 65 | 240 | 0 | 0.000e+00 |
+| ours | 96 | 240 | 0 | 0.000e+00 |
+| ours | 128 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 2 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 3 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 4 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 8 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 16 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 32 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 33 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 48 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 64 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 65 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 96 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 128 | 240 | 0 | 0.000e+00 |
+| stock batched_mm | 2 | 240 | 0 | 0.000e+00 |
+| stock batched_mm | 3 | 240 | 0 | 0.000e+00 |
+| stock batched_mm | 4 | 240 | 0 | 0.000e+00 |
+| stock batched_mm | 8 | 240 | 0 | 0.000e+00 |
+| stock batched_mm | 16 | 240 | 0 | 0.000e+00 |
+| stock batched_mm | 32 | 240 | 0 | 0.000e+00 |
+
+- ours: 0/2880 placements changed the row's output bits.
+- stock grouped_mm: 0/2880 placements changed the row's output bits.
+- stock batched_mm: 0/1440 placements changed the row's output bits.
+
+Findings:
+- **Ours: 0 of 2,880 placements changed the row's output**, from 1 row to 128.
+  - The 1-row output comes from a different kernel (small-tc-fused) than the batched one (grouped-small-fused, tall grid above 64 routes), so this also shows the kernels agree with each other bit for bit.
+  - This matches the design: each output element has a fixed K order and the FP32 combine is 0 + a + b.
+- **Stock grouped_mm (0/2,880) and stock batched_mm (0/1,440) are also batch-invariant on these layer calls.** So at the MoE layer, neither ours nor stock changes a row's result with batch size or position.
+- Therefore the run-to-run token differences at prompt 128 (§107, §108, §116) don't come from the MoE layer of either implementation; they arise elsewhere in the model step. This is consistent with gates 1-3 of §116.
+- Limits: 3 layers, decode rows at prompt 128, batch ≤ 128, one GPU. It tests the MoE layer only, not attention or the other matmuls.

@@ -1,0 +1,15 @@
+name, memory.total [MiB]
+NVIDIA H200, 143771 MiB
+2026-12-12 23:43:40 start 50_planA_diag
+2026-12-12 23:50:54 end 50_planA_diag exit 0
+2026-12-12 23:50:55 start 51_energy_ext2
+2026-12-13 03:20:24 end 51_energy_ext2 exit 0
+2026-12-13 03:20:24 start 53_routesort
+2026-12-13 04:34:53 end 53_routesort exit 0
+2026-12-13 04:34:53 start 54_exact_stress
+2026-12-13 04:53:01 end 54_exact_stress exit 0
+2026-12-13 04:53:01 start 55_batch_invariance
+2026-12-13 04:54:14 end 55_batch_invariance exit 0
+2026-12-13 04:54:14 start 59_stop
+2026-12-13 04:54:14 end 59_stop exit 0
+2026-12-13 04:54:14 worker stopped
