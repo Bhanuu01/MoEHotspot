@@ -1,6 +1,6 @@
 # MoEHotspot: final presentation outline (draft)
 
-NYU SAI Lab final presentation, 2026-12-16, about 20 min plus 5 min Q&A. Rubric order: introduction, background, methodology, evaluation, conclusion. Every number below is taken from `MoEHotspot_Torch_Setup.md`; the section is given in brackets. All measurements are on one NVIDIA H200 with Mixtral-8x7B-Instruct in BF16.
+NYU SAI Lab final presentation, 2026-12-16, about 20 min plus 5 min Q&A. Rubric order: introduction, background, methodology, evaluation, conclusion. Every number below is taken from `MoEHotspot_Torch_Setup.md` (final numbers: sections 107-120, collected in `results/NUMBERS.md`); the section is given in brackets. All measurements are on one NVIDIA H200 with Mixtral-8x7B-Instruct in BF16.
 
 This is a draft for review. Wording and layout are still to be decided with the presenter.
 
@@ -21,7 +21,7 @@ This is a draft for review. Wording and layout are still to be decided with the 
 - Figure idea: rows per MoE call, decode vs prefill.
 
 ## 4. Related work (1:00)
-- vLLM fused MoE kernel (Triton): fast, but not bit-exact (relative error ~3e-3) [§92, §99].
+- vLLM fused MoE kernel (Triton): fast, but not bit-exact (relative L2 error 2.1e-3 to 3.3e-3) [§110].
 - MegaBlocks (block-sparse MoE training), CUDA graphs, Triton.
 - Our angle: exact at the BF16 boundary, single GPU, works inside stock Transformers.
 
@@ -30,45 +30,48 @@ This is a draft for review. Wording and layout are still to be decided with the 
 - Diagram: router → dispatch on row count → kernel → combine.
 
 ## 6. Method: kernels and adaptive dispatch (2:00)
-- 1-2 rows: per-route small kernel (small-tc).
-- 3-32 rows: fused kernel. It sorts routes by expert, computes gate+up with SwiGLU in the epilogue, then down-projection with FP32 combine, in 4 launches [§93].
-- 33-128 rows: grouped kernel. Above 128 rows: stock.
+- 1-2 rows: fused per-route small kernel (small-tc-fused) [§105].
+- 3-128 rows: fused kernel. It sorts routes by expert, computes gate+up with SwiGLU in the epilogue, then down-projection with FP32 combine [§93]; above 64 routes it uses a tall tile-parallel grid [§104].
+- Above 128 rows in decode (and above 64 rows in prefill): stock.
 - The choice depends only on the row count, which is known before launch, so dispatch is graph-safe with no GPU→CPU sync.
 - The thresholds are measured [§96 rows sweep] and explained by a cost model [§97].
 
 ## 7. Method: how exactness is kept and checked (1:30)
 - Same rounding points as stock (BF16 after each GEMM, FP32 combine), so every path gives identical bits.
-- Three checks:
-  1. All paths are bitwise equal at 1-2048 rows [§96].
-  2. Route-locked replay: all 256 real stock expert calls are reproduced bit for bit at batch 1-128 [§96, §99].
-  3. Teacher-forced quality: 100% top-1 agreement, with KL at the stock-vs-stock noise level [§99].
+- Checks:
+  1. All of our paths are bitwise equal to each other at 1-2048 rows [§96].
+  2. Route-locked replay: all 256 real stock expert calls are reproduced bit for bit at batch 1-128 [§107, §116].
+  3. Stress test: 0 of 72,640 cases differ from stock in any bit (every row count, all 32 layers, cancellation/subnormal/Inf/NaN inputs); 0 of 8,256 with Triton FP fusion off [§119].
+  4. Batch invariance: a row's output never changed with batch size or position, 0 of 2,880 placements [§120].
+  5. Teacher-forced quality: 100% top-1 agreement, with KL at the stock-vs-stock noise level [§99].
+- Equality with cuBLAS is verified empirically, not proven (cuBLAS is closed source).
 
 ## 8. Evaluation setup (0:45)
 - One H200 (143 GB), torch 2.15, Transformers 5.22.2, Triton 3.9.
 - Baselines: stock Transformers; stock + CUDA graph (fair, graph-captured); vLLM's MoE kernel (per layer).
-- Each point is the median of 5 fresh processes, with min-max shown [§99].
+- Each point is the median of 5 fresh processes (3 for the extension points), with min-max shown [§107, §113].
 
 ## 9. Headline result: end to end (2:00)
-- Figure: `results/plots/report_e2e_errorbars_h200.png`.
-- 1.31-2.96x faster than stock and 1.23-1.54x faster than graph-captured stock, in end-to-end time, at every point (prompts 128/512/2048, batch 1-16) [§99].
-- Run-to-run spread of our TPOT is at most 0.41%, so the smallest win (1.23x) is far outside noise.
-- Larger batches: 1.50x / 1.27x / 1.15x vs stock at batch 32 / 64 / 128 [§96].
+- Figures: `results/plots/refresh_e2e_errorbars_h200.png`, `results/plots/refresh_speed_all_h200.png`.
+- Prompt 128, batch 1-128: time per output token 1.24-3.38x lower than stock and 1.18-1.59x lower than graph-captured stock [§107].
+- Prompts 512-2048: 1.12-3.34x vs stock; prompt 8192: 1.22-2.11x; prompt 32768: 1.24x [§107, §113].
+- Batch 192/256: ours hands over to stock above 128 rows, so it equals stock + CUDA graph (1.00x) [§113].
+- Time to first token within 2.1% of stock [§107].
 
 ## 10. Ablation: what each idea contributes (1:30)
-- Figure: `results/plots/ablation_h200.png` [§100].
-- CUDA graphs: −57% TPOT at batch 1. Small-batch kernels: −43% at batch 1, −10 to −18% at batch 4-16. Fusion plus tuning: a further −4 to −6% at batch 4-16. Stock prefill: TTFT up to 2.1x better than Triton prefill.
+- Figure: `results/plots/refresh_ablation_h200.png` [§109].
+- CUDA graphs: −56% TPOT at batch 1. Small-batch kernels: −43% at batch 1, −10 to −18% at batch 4-16. Fusion: −2.5 to −3.1% and launch tuning a further −1.6 to −4.0% at batch 4-16. Fused kernel for 33-128 rows: −9.8% / −7.3% at batch 64 / 128. Fused 1-2 row path: −6.6% at batch 1. Stock prefill: no TPOT change, lower total time at longer prompts.
 
 ## 11. Versus vLLM's MoE kernel (1:30)
-- Per layer, real Mixtral calls, 5 captures each [§99, §96]:
-  - batch 1: vLLM is 6-7% faster;
-  - batch 2: tie;
-  - **batch 4-32: ours is 2-6% faster**, with ranges that do not overlap;
-  - batch 64-128: vLLM is faster.
+- Per layer, real Mixtral calls, 5 captures each [§110]:
+  - **batch 1-32 and 96: ours is faster** (vLLM takes 1.02-1.08x our time);
+  - batch 48-64 and 128: vLLM is faster (0.88-0.98x our time).
 - Ours is bit-exact; vLLM is not.
+- vLLM's whole engine end to end is faster than ours at every point (ours takes 1.12-3.17x its time per token), and not bit-exact [§117].
 
 ## 12. Serving and energy (1:30)
-- Serving simulation, Poisson arrivals: p99 latency at 1 req/s is 4.2 s vs 11.0 s (stock+graph) and 16.0 s (stock); throughput at 4 req/s is +23% / +37% [§95].
-- Energy: 30-45% less GPU energy per generated token than stock, and 28-32% less than stock+graph [§101]. Figure: `results/plots/energy_h200.png`.
+- Serving simulation, Poisson arrivals: throughput 1.06x / 1.17x / 1.17x / 1.37x of stock at 0.5 / 1 / 2 / 4 req/s; median end-to-end latency 2.18 s vs 8.59 s (stock) at 1 req/s [§111].
+- Energy per generated token at all 37 points that fit in memory: 0.53-0.94x of stock at prompts 128-2048 × batch 1-128, 0.67-0.89x at prompts 8192-32768 [§108, §114, §118]. Figure: `results/plots/refresh_energy_all_h200.png`.
 
 ## 13. Scaling limits and the cost model (1:00)
 - Rows sweep to 2048: our kernels win up to 128 rows; stock wins from 256 (prefill sizes) [§96].
@@ -79,10 +82,10 @@ This is a draft for review. Wording and layout are still to be decided with the 
 - Limitations:
   - One model, one GPU type.
   - Static batching only.
-  - vLLM compared per layer, not end to end.
+  - vLLM's engine is faster end to end; ours is a drop-in MoE layer for Transformers, not a serving engine [§117].
   - Prefill is not accelerated (best Triton tiling reaches 0.92-0.96x of stock) [§98].
   - Stock's own tokens vary at large batches, so the replay check is the exactness evidence there.
-- Conclusion: an exact, drop-in MoE decode path. It is 1.31-2.96x faster end to end at batch 1-16 (1.15x at batch 128), beats vLLM's kernel at batch 4-32, and uses 30-45% less energy per token.
+- Conclusion: an exact, drop-in MoE decode path. It is 1.24-3.38x faster than stock per output token at prompt 128 × batch 1-128, beats vLLM's MoE kernel at batch 1-32 and 96, and uses 0.53-0.94x of stock's energy per token [§107, §110, §118].
 
 ---
 
@@ -91,4 +94,6 @@ This is a draft for review. Wording and layout are still to be decided with the 
 - Why batched_mm OOMs at batch 128: stock copies expert weights per route (56 GiB) [§96].
 - Prefill tile sweep table [§98].
 - Quality table (KL, NLL) [§99].
-- Per-layer vLLM table with min-max ranges [§99].
+- Per-layer vLLM table with min-max ranges [§110].
+- Counting route sort: exact, 2.4-5.9% faster end to end at batch 96/128; a tested option, not the default [§116].
+- Out-of-memory points (prompt 1024 × 128, prompt 2048 × 64/128): stock's one-shot prefill [§113].

@@ -65,7 +65,10 @@ rounding, and an FP32 top-2 combine whose two additions onto zero are order inde
 | `moe_step_profile.py`, `moe_cost_model.py`, `moe_path_timing.py` | step profile, per-path cost model, path timing |
 | `moe_*_tune.py`, `pick_launch_configs.py` | launch-config tuners (bitwise-checked candidates only) |
 | `analyze_e2e.py`, `plot_step_profile.py` | tables and figures from the result CSVs |
-| `MoEHotspot_Torch_Setup.md` | full experiment log: every command, result and caveat (sections 1-106+) |
+| `moe_exact_stress.py`, `moe_batch_invariance.py` | exactness stress test (section 119) and batch-invariance test (section 120) |
+| `moe_route_sort_check.py`, `moe_planA_diag.py` | route-sort check (section 116); per-layer kernel diagnosis vs vLLM (section 115) |
+| `tools/` | table and figure scripts: `make_numbers.py` (results/NUMBERS.md), `energy_complete.py`, `vllm_compare.py`, `routesort_report.py`, `stress_report.py` |
+| `MoEHotspot_Torch_Setup.md` | full experiment log: every command, result and caveat (sections 1-120; final numbers in 107-120) |
 | `results/` | raw results per GPU job, indexed in `results/README.md` (superseded runs in `results/archive/`) |
 | `jobs/` | Slurm scripts, one per experiment |
 | `tools/diagnostics/` | early correctness and profiling diagnostics |
