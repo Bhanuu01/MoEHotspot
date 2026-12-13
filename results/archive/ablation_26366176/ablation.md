@@ -43,4 +43,4 @@
 | + small-batch kernels | 3 | 23.807 (23.802-23.817) | -13.6% | 1.721 (1.720-1.722) | 1.54x | 3/3 |
 | + fused SwiGLU/combine (untuned) | 3 | 23.153 (23.122-23.158) | -2.7% | 1.680 (1.678-1.680) | 1.58x | 3/3 |
 | + launch tuning (final) | 3 | 22.511 (22.511-22.521) | -2.8% | 1.639 (1.639-1.640) | 1.63x | n/a (separate process) |
-Saved results/plots/ablation_h200.png
+Saved results/archive/plots/ablation_h200.png

@@ -2,10 +2,11 @@
 
 One script per experiment, for the NYU Torch H200 nodes (account and paths inside). Copy the needed
 script and the Python files to the cluster working directory (`/scratch/$USER/moehotspot`) and submit
-from there, e.g. `sbatch run_report_e2e.sbatch`; each writes `logs/<name>_<jobid>.*`, which were copied
+from there, e.g. `sbatch run_report_layer.sbatch`; each writes `logs/<name>_<jobid>.*`, which were copied
 into `results/<name>_<jobid>/`. The log section that used each script names it.
 
 - `run_worker.sbatch`: one long allocation that runs queued scripts from `queue/` back to back
   (used from section 104 on); `queue_final/` holds the scripts of the final-numbers refresh.
-- `run_worker_q.sbatch`: a second worker on its own queue folder (`QDIR`, default `queue2/`); `queue2/` holds the steps of job 26452627 (sections 115, 116, 118-120); `queue2_hold/` holds a vLLM step that was not run.
+- `run_worker_q.sbatch`: a second worker on its own queue folder (`QDIR`, default `queue2/`); `queue2/` holds the steps of job 26452627 (sections 115, 116, 118-120); `archive/queue2_hold/` holds a vLLM step that was never run.
 - `run_gpu_port.sbatch`: re-tunes the launch configs on a different GPU (uses `pick_launch_configs.py`).
+- `archive/`: scripts of experiments whose results are archived or superseded (sections 84-101; see `archive/README.md`).

@@ -12,21 +12,23 @@ name is the Slurm job id. Every number in `MoEHotspot_Torch_Setup.md` is compute
 | `planA_26452627/` | 115 | per-layer diagnosis vs vLLM at batch 48-128 (kernel breakdown, bandwidth) | final |
 | `routesort_26452627/` | 116 | counting route sort: exactness gates, per-layer and end-to-end timing (not the default) | final |
 | `exactness_26452627/` | 119, 120 | exactness stress test (72,640 + 8,256 cases) and batch-invariance test | **final** |
-| `serving_26360966/` | 95 | serving simulation (Poisson arrivals, static batching) | superseded by 111 |
 | `fused_tune_26360965/` | 94 | launch-config sweep of the fused kernels (source of the tuned configs) | report |
 | `bigbatch_26365263/` | 96 | batch 32-128 gates, per-layer vs vLLM, end to end | report (per-layer at 33-128 superseded by 104) |
 | `rows_26364746/` | 96, 97 | per-layer sweep 1-2048 rows incl. vLLM; cost-model fits | report |
 | `paths_26363430/` | 97, 98 | per-path timing, cost model, prefill tiling | report |
-| `report_e2e_26363460/` | 99 | end-to-end matrix, 5 processes, error bars | superseded by 107 |
 | `report_layer_26363458/` | 99 | gates, quality, per-layer vs vLLM, 5 captures | report |
-| `ablation_26366176/` | 100 | ablation waterfall | superseded by 109 |
-| `energy_26365859/` | 101 | energy per token (total and idle-subtracted) | superseded by 108, 114, 118 |
 | `limit128_26391078/` | 102 | hybrid row limit 64 vs 128, prefill/decode split | report |
 | `profile_26392424/` | 103 | decode-step profile, MoE bandwidth | report |
 | `fused_tall_26393975/` | 104 | fused kernel for 33-128 rows | report |
 | `small_fused_26393975/` | 105 | fused per-route path for 1-2 rows | report |
 | `final_26393975/` | 106 | final configuration, gates and end to end | report |
-| `plots/` | 97-103 | figures | `refresh_*.png` are the final figures (107-118); the others belong to sections 97-103 |
+| `plots/` | 97-118 | figures: `refresh_*.png` are the final figures (107-118); `cost_model*`, `step_profile` belong to sections 97 and 103 | report |
+| `archive/serving_26360966/` | 95 | serving simulation (Poisson arrivals, static batching) | superseded by 111 |
+| `archive/report_e2e_26363460/` | 99 | end-to-end matrix, 5 processes, error bars | superseded by 107 |
+| `archive/ablation_26366176/` | 100 | ablation waterfall | superseded by 109 |
+| `archive/energy_26365859/` | 101 | energy per token (total and idle-subtracted) | superseded by 108, 114, 118 |
+| `archive/plots/` | 90, 99-101, 108 | figures of the superseded runs (section 90 matrix, `report_e2e_errorbars`, `ablation`, `energy`, and the 5-point `refresh_energy`) | superseded by the `refresh_*` figures |
+| `archive/refresh_26412093/` | 108, 114 | the 5-point and 23-point energy tables | superseded by `refresh_26452627/energy_complete.md` (37 points, 118) |
 | `archive/cuda_graph_26337754/` | 85 | first CUDA-graph decode runs | superseded by 99 |
 | `archive/hybrid_26339474/`, `archive/hybrid_long_26340300/` | 86, 87 | first hybrid prefill/decode runs | superseded by 99 |
 | `archive/gsmall_26340527/` | 88 | grouped-small kernel check | superseded by 93-94 |
@@ -34,4 +36,3 @@ name is the Slurm job id. Every number in `MoEHotspot_Torch_Setup.md` is compute
 | `archive/final_26342064/` | 90 | earlier final matrix | superseded by 99 and 106 |
 | `archive/vllm_layer_26355237/`, `archive/vllm_layer_26358473/` | 92 | first per-layer comparison with vLLM | superseded by 99, 104, 105 |
 | `archive/fused_26359069/` | 93 | first fused kernel, untuned | superseded by 94 |
-| `archive/plots/` | 90 | plots of the section 90 matrix | superseded |

@@ -3,6 +3,8 @@
 This log records the commands run, the outputs observed, the scripts created, and the current next step. One-time Microsoft device-login PINs are intentionally omitted.
 
 > Repository layout note (2026-12-12): job scripts (`run_*.sbatch`, `run_*.sh`, `queue_final/`) now live in `jobs/`; early diagnostic scripts in `tools/diagnostics/`; result folders superseded by later sections in `results/archive/` (see `results/README.md`). Paths below have been updated; job scripts are referred to by file name and are run from the cluster working directory.
+>
+> Archive note (2026-12-13): result folders, figures and job scripts replaced by the final sections (107-120) were moved to `results/archive/` and `jobs/archive/` (indexed in `results/README.md` and `jobs/archive/README.md`). Paths in this log point to their current location; no numbers changed.
 
 ## Current status (updated 2026-12-13): final numbers complete
 
@@ -2008,7 +2010,7 @@ Finding: tuned fusion gives 4.5-6.6% lower TPOT than the previous best at batch 
 
 ## 95. Serving-style simulation (Poisson arrivals, static batching)
 
-Jobs 26360966 (serving, H200 gh122, 28m07s, COMPLETED 0:0), 26363088 and 26363376 (batch-1 spot checks, COMPLETED 0:0). Script `mixtral_serving_sim.py`; logs and CSV in `results/serving_26360966/`. Fused configs from section 94 (`MOE_FUSED_GATE_UP_CONFIG=32,256,4,4`, `MOE_FUSED_DOWN_CONFIG=128,128,4,0`).
+Jobs 26360966 (serving, H200 gh122, 28m07s, COMPLETED 0:0), 26363088 and 26363376 (batch-1 spot checks, COMPLETED 0:0). Script `mixtral_serving_sim.py`; logs and CSV in `results/archive/serving_26360966/`. Fused configs from section 94 (`MOE_FUSED_GATE_UP_CONFIG=32,256,4,4`, `MOE_FUSED_DOWN_CONFIG=128,128,4,0`).
 
 Setup. 64 requests per rate, Poisson arrivals at 0.5, 1, 2, 4 requests/s (seeded; the identical trace is replayed for every implementation). Prompt length 128 / 512 / 2048 tokens with probability 0.5 / 0.35 / 0.15, output length uniform in 32-128 tokens, greedy. Static batching: when the GPU is free the server takes the oldest waiting request plus waiting requests with the same prompt length, up to 16 (8 for 2048-token prompts), pads to a bucket in {1, 2, 4, 8, 16} and runs prefill plus decode until the longest request in the batch finishes; each request completes at its own last token. GPU time is measured with CUDA events; the queue runs on a virtual clock driven by those measurements. One-time setup per implementation (static caches, warm-up, CUDA-graph capture for every bucket and prompt length) is excluded: 22.5 s stock, 8.6 s stock+graph, 10.5 s ours. Implementations: stock-default (Transformers, grouped_mm experts, no graph), stock-grouped_mm+graph, and ours = hybrid stock prefill + adaptive-mix-fused decode (threshold 16) + CUDA graph.
 
@@ -2138,7 +2140,7 @@ Caveats. Synthetic inputs and uniform random routing (real prefill routing is le
 
 ## 99. Report numbers with error bars: gates, quality, per-layer vs vLLM, end-to-end matrix
 
-Final configuration for all rows: stock prefill, adaptive-mix-fused decode (small-tc for 1-2 rows, tuned fused kernel for 3-16), hybrid row limit 64, CUDA-graph decode, fused configs of section 94. Jobs 26363458 (`run_report_layer.sbatch`, 12m40s, COMPLETED 0:0; `results/report_layer_26363458/`) and 26363460 (`run_report_e2e.sbatch`, H200 gh122, 42m50s, COMPLETED 0:0, no tracebacks or failed rows; `results/report_e2e_26363460/`). Tables are produced by `analyze_e2e.py errorbars` (`results/report_e2e_26363460/errorbars.md`); figure `results/plots/report_e2e_errorbars_h200.png`.
+Final configuration for all rows: stock prefill, adaptive-mix-fused decode (small-tc for 1-2 rows, tuned fused kernel for 3-16), hybrid row limit 64, CUDA-graph decode, fused configs of section 94. Jobs 26363458 (`run_report_layer.sbatch`, 12m40s, COMPLETED 0:0; `results/report_layer_26363458/`) and 26363460 (`run_report_e2e.sbatch`, H200 gh122, 42m50s, COMPLETED 0:0, no tracebacks or failed rows; `results/archive/report_e2e_26363460/`). Tables are produced by `analyze_e2e.py errorbars` (`results/archive/report_e2e_26363460/errorbars.md`); figure `results/archive/plots/report_e2e_errorbars_h200.png`.
 
 **Gates (26363458).** (1) Synthetic bitwise: fused equal to grouped-small at 1, 2, 4, 8, 12, 16 tokens. (2) Route-locked all-layer replay: 256/256 exact, max abs 0, at batch 1, 2, 4, 8 and 16 (5/5). Stock was repeatable at batch 1-8 (same expert IDs, exact gates) and changed 6 routed rows at batch 16, within stock's own variation.
 
@@ -2182,7 +2184,7 @@ Caveats. One H200 node (gh122); 64 output tokens; greedy decoding; batch at most
 
 ## 100. Ablation: what each design step contributes (H200)
 
-Job 26366176 (`run_ablation.sbatch`, H200 gh133, 23m51s, COMPLETED 0:0, no tracebacks; `results/ablation_26366176/`). Each idea is added one at a time at four representative points, prompt 128 batch 1/4/16 and prompt 512 batch 8, 64 new tokens, 3 independent processes x 3 timed generations. Stages 1-6 run in one process per repeat. Stage 7 differs from 6 only in the fused launch configs, which are read from the environment, so it runs in a second process right after, on the same GPU in the same job. Its speedup vs stock is therefore across processes, and its token column has no stock reference. Tables from `analyze_e2e.py ablation` (`results/ablation_26366176/ablation.md`); figure `results/plots/ablation_h200.png`. Cells: median over processes (min-max); "step change" is the TPOT change from the previous stage.
+Job 26366176 (`run_ablation.sbatch`, H200 gh133, 23m51s, COMPLETED 0:0, no tracebacks; `results/archive/ablation_26366176/`). Each idea is added one at a time at four representative points, prompt 128 batch 1/4/16 and prompt 512 batch 8, 64 new tokens, 3 independent processes x 3 timed generations. Stages 1-6 run in one process per repeat. Stage 7 differs from 6 only in the fused launch configs, which are read from the environment, so it runs in a second process right after, on the same GPU in the same job. Its speedup vs stock is therefore across processes, and its token column has no stock reference. Tables from `analyze_e2e.py ablation` (`results/archive/ablation_26366176/ablation.md`); figure `results/archive/plots/ablation_h200.png`. Cells: median over processes (min-max); "step change" is the TPOT change from the previous stage.
 
 Stages: 1 stock Transformers, eager (grouped_mm experts); 2 + CUDA-graph decode (stock-grouped_mm+graph); 3 + Triton grouped experts for every call, prefill included (`triton@grouped+graph`); 4 + stock prefill, Triton for decode only (`hybrid@grouped+graph`); 5 + small-batch kernels (`hybrid@adaptive-mix/16+graph`: small-tc for 1-2 rows, expert-grouped small-M for 3-16); 6 + fused SwiGLU/combine kernel with untuned launch configs (`hybrid@adaptive-mix-fused/16+graph`); 7 + tuned launch configs (section 94; final system).
 
@@ -2251,7 +2253,7 @@ Caveats. Stage 3 uses the default grouped tiles for prefill (not the best tiles 
 
 ## 101. Energy per generated token (H200)
 
-Job 26365859 (`run_energy.sbatch`, H200 gh130, 27m20s, COMPLETED 0:0, no tracebacks; `results/energy_26365859/`). It ran after the timing jobs, on its own GPU. Method (`mixtral_cuda_graph_decode_benchmark.py --energy`): `nvidia-smi --query-gpu=power.draw.instant -lms=20` samples GPU board power every 20 ms in a background reader with host timestamps. For each timed generation, the decode window (after TTFT) is trimmed by 10% at each end to stay in steady state. Decode energy = mean power over the window x decode time, divided by the number of generated decode tokens (batch x 255). This gives 108-339 power samples per run. The setup is 256 new tokens, 3 independent processes x 3 generations, at p128 b1/4/16 and p512 b8. Idle GPU power before the model loads is 119.5-121.3 W (6 readings). Power is whole-board GPU power, so it includes idle and memory power and excludes CPU and host. Table from `analyze_e2e.py energy` (`results/energy_26365859/energy.md`); figure `results/plots/energy_h200.png`. Cells: median over processes (min-max). Ratios are medians of per-process ratios (lower is better).
+Job 26365859 (`run_energy.sbatch`, H200 gh130, 27m20s, COMPLETED 0:0, no tracebacks; `results/archive/energy_26365859/`). It ran after the timing jobs, on its own GPU. Method (`mixtral_cuda_graph_decode_benchmark.py --energy`): `nvidia-smi --query-gpu=power.draw.instant -lms=20` samples GPU board power every 20 ms in a background reader with host timestamps. For each timed generation, the decode window (after TTFT) is trimmed by 10% at each end to stay in steady state. Decode energy = mean power over the window x decode time, divided by the number of generated decode tokens (batch x 255). This gives 108-339 power samples per run. The setup is 256 new tokens, 3 independent processes x 3 generations, at p128 b1/4/16 and p512 b8. Idle GPU power before the model loads is 119.5-121.3 W (6 readings). Power is whole-board GPU power, so it includes idle and memory power and excludes CPU and host. Table from `analyze_e2e.py energy` (`results/archive/energy_26365859/energy.md`); figure `results/archive/plots/energy_h200.png`. Cells: median over processes (min-max). Ratios are medians of per-process ratios (lower is better).
 
 | prompt | batch | impl | n | decode J/token median (min-max) | mean W | TPOT ms | J/token vs stock | vs stock+graph | tokens match stock |
 |---|---|---|---|---|---|---|---|---|---|
@@ -2277,7 +2279,7 @@ Finding:
 
 Tokens. These are 256-token generations. At p128 the stock static-cache reference diverges from stock-default for stock+graph (0/3 at batch 1, 4, 16) and ours (1/3, 0/3, 0/3); at p512 b8 both match 3/3. This is the long-generation stock variation seen in section 95 (differences first appear after 20-108 generated tokens with 128-token prompts). It is not specific to our kernels, since graph-captured stock shows it too. Exactness evidence remains the route-locked replay.
 
-Idle-subtracted (dynamic) energy. The headline numbers above use total board power, idle included. Dynamic J/token removes each process's idle reading (119.5-121.3 W, measured before the model loads): it equals total J/token x (mean W − idle W) / mean W. Ratios are medians (min-max) of per-process ratios. Computed by script into `results/energy_26365859/energy_dynamic.md`:
+Idle-subtracted (dynamic) energy. The headline numbers above use total board power, idle included. Dynamic J/token removes each process's idle reading (119.5-121.3 W, measured before the model loads): it equals total J/token x (mean W − idle W) / mean W. Ratios are medians (min-max) of per-process ratios. Computed by script into `results/archive/energy_26365859/energy_dynamic.md`:
 
 | prompt, batch | impl | total J/token | dynamic J/token (total minus idle) | total vs stock | dynamic vs stock |
 |---|---|---|---|---|---|
@@ -2592,7 +2594,7 @@ Same allocation, 26412093, script `42_energy` (63 min). Setup:
 - J/token = mean W × decode time / generated tokens.
 - Idle-subtracted J/token = J/token × (1 − idle W / mean W). Idle is the median of 12 readings taken before the model loads: 119.2 W (range 118.3-119.8).
 - Points: prompt 128 × batch 1, 2, 4, 16, 64, 128; prompt 512 × batch 8; prompt 1024 × batch 1, 4.
-- Files: `results/refresh_26412093/energy.md` and `refresh_energy_*.csv`; figure `results/plots/refresh_energy_h200.png`.
+- Files: `results/archive/refresh_26412093/energy.md` and `refresh_energy_*.csv`; figure `results/archive/plots/refresh_energy_h200.png`.
 
 | prompt | batch | impl | n | decode J/token median (min-max) | mean W | TPOT ms | J/token vs stock | vs stock+graph | tokens match stock | idle-subtracted J/token | idle-subtracted vs stock |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -2623,7 +2625,7 @@ Same allocation, 26412093, script `42_energy` (63 min). Setup:
 | 1024 | 4 | stock | 3 | 3.9228 (3.8954-3.9503) | 476.4 (467.1-500.7) | 32.858 (31.223-33.881) | - | - | 3/3 | 2.9423 (2.9412-2.9681) | - |
 | 1024 | 4 | stock+graph | 3 | 3.7736 (3.7571-3.7899) | 537.2 (534.0-538.2) | 28.145 (28.113-28.167) | 0.96 (0.96-0.97)x | - | 3/3 | 2.9363 (2.9184-2.9505) | 0.99 (0.99-1.00)x |
 | 1024 | 4 | ours | 3 | 2.7367 (2.7275-2.7385) | 564.7 (563.9-565.4) | 19.363 (19.357-19.397) | 0.70 (0.69-0.70)x | 0.72 (0.72-0.73)x | 3/3 | 2.1597 (2.1510-2.1605) | 0.73 (0.72-0.73)x |
-Saved results/plots/refresh_energy_h200.png
+Saved results/archive/plots/refresh_energy_h200.png
 Findings:
 - Ours uses less energy per token than stock at every point: 0.53-0.70x at batch 1-16, 0.84x at batch 64 and 0.89x at batch 128.
 - With idle power subtracted, ours is 0.69-0.73x at batch 1-16, 0.86x at batch 64 and 0.90x at batch 128.
@@ -2889,7 +2891,7 @@ Same allocation, 26412093, script `48b_energy_ext` (02:53-04:22 UTC, 89 min). Sa
 - New points: prompt 128 × batch 8, 32, 96; prompt 512 × batch 1, 2, 4, 16; prompt 1024 × batch 2, 8, 16; prompt 2048 × batch 1, 2, 4, 8. No errors.
 - Merged with §108 into one table covering all 23 points of §107.
 - Idle power is the median of all 24 readings taken before model load: 118.9 W (118.3-119.9). §108's idle-subtracted values used the median of its first 12 readings (119.2 W), so this table supersedes them; the change is at most 0.01x.
-- Files: `results/refresh_26412093/energy_all.md`, `refresh_energy_*.csv`, `refresh_energyext_*.csv`, `48b_energy_ext_26412093.out`; figure `results/plots/refresh_energy_all_h200.png`.
+- Files: `results/archive/refresh_26412093/energy_all.md`, `refresh_energy_*.csv`, `refresh_energyext_*.csv`, `48b_energy_ext_26412093.out`; figure `results/plots/refresh_energy_all_h200.png`.
 
 | prompt | batch | impl | n | decode J/token median (min-max) | mean W | TPOT ms | J/token vs stock | vs stock+graph | tokens match stock | idle-subtracted J/token | idle-subtracted vs stock |
 |---|---|---|---|---|---|---|---|---|---|---|---|
