@@ -2987,3 +2987,83 @@ Consequence for Plan A:
 1. A faster exact route sort (for example a blocked comparison or a histogram + prefix sum) is the clear first fix. Sorting integers by expert id with stable ties has one result, so any correct stable sort is bit-identical. Expected gain is ~75-90 us per layer at batch 96-128; over 32 layers about 2.4-3.0 ms per token on 42.8-48.6 ms, i.e. ~5-6% end to end.
 2. Batch 48-64: a smaller (4%) kernel-efficiency gap. Candidates are 16/32-row tiles below 64 routes per expert and the launch config. Lower priority.
 Not implemented yet (awaiting the owner's go).
+
+## 117. Final numbers, part 8: vLLM engine end to end (reference, not bit-exact)
+
+Job 26412093 (step `48d_vllm_fix`, 23:50-01:02 cluster time = 04:50-06:02 UTC on 2026-12-13).
+- vLLM 0.35.0, its default engine settings (CUDA graphs, chunked prefill, default MoE backend `auto` = FlashInfer CuteDSL on H200), BF16, greedy, 64 new tokens.
+- Same saved prompts as sections 107/113. 3 processes per point; each process times 3 repeats.
+- Files: `results/refresh_26412093/refresh_vllm_p*_r{1,2,3}_26412093.csv`, logs `48c_vllm_all_rerun_26412093.out` (failed run), `48d_vllm_fix_26412093.out`. Table by `tools/vllm_compare.py` → `vllm_e2e.md`.
+- Two failed attempts before this one (no results):
+  1. `48_vllm_all`: the /home file-count quota.
+  2. `48c`: FlashInfer's JIT-built `moe_utils.so` needs GLIBCXX_3.4.32, but the conda Python loaded an older libstdc++.
+  - Fix for 48d: caches on /scratch, and `LD_PRELOAD=/usr/lib64/libstdc++.so.6`. The Triton-backend fallback was never needed.
+- Prompt 32768 was not run: vLLM refuses prompt + 64 > 32,768 positions (Mixtral's `max_position_embeddings`); see the note added to §113.
+- vLLM ran prompt 1024 × batch 128 and prompt 2048 × batch 64/128, where stock Transformers runs out of memory (vLLM prefills in chunks), so those rows have no stock/ours reference.
+
+vLLM 0.35.0 engine, BF16, greedy, 64 new tokens, the prompts saved by the section 107/113 runs.
+15 files; n = vLLM processes per point. Ours/stock/stock+graph TPOT from sections 107 (5 processes) and 113 (3).
+vLLM is not bit-exact: 'identical to stock' counts sequences equal to stock Transformers' 64 tokens.
+
+| prompt | batch | n | vLLM TPOT ms | ours | stock+graph | stock | ours / vLLM time | ours vs stock | vLLM vs stock | vLLM TTFT ms | ours TTFT ms | vLLM sequences identical to stock | mean first differing token |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 128 | 1 | 3 | 7.55 | 9.73 | 14.61 | 32.93 | 1.29x | 3.38x | 4.36x | 27.7 | 43.40 | 1/1, 1/1, 1/1 | 64.0, 64.0, 64.0 |
+| 128 | 2 | 3 | 11.48 | 13.69 | 21.81 | 32.97 | 1.19x | 2.41x | 2.87x | 29.9 | 44.40 | 1/2, 1/2, 1/2 | 55.5, 55.5, 55.5 |
+| 128 | 4 | 3 | 15.94 | 18.10 | 28.07 | 32.71 | 1.14x | 1.81x | 2.05x | 59.7 | 58.60 | 3/4, 3/4, 3/4 | 59.8, 59.8, 59.8 |
+| 128 | 8 | 3 | 20.27 | 22.92 | 35.88 | 38.43 | 1.13x | 1.68x | 1.90x | 80.0 | 73.10 | 3/8, 3/8, 3/8 | 43.5, 43.5, 43.5 |
+| 128 | 16 | 3 | 22.39 | 26.31 | 39.97 | 42.63 | 1.17x | 1.62x | 1.90x | 125.7 | 120.30 | 8/16, 8/16, 8/16 | 47.9, 47.9, 47.9 |
+| 128 | 32 | 3 | 23.60 | 30.64 | 43.31 | 46.20 | 1.30x | 1.51x | 1.96x | 209.7 | 219.90 | 16/32, 16/32, 16/32 | 49.8, 49.8, 49.8 |
+| 128 | 64 | 3 | 24.09 | 35.60 | 47.60 | 50.60 | 1.48x | 1.42x | 2.10x | 383.1 | 427.10 | 31/64, 31/64, 31/64 | 49.4, 49.4, 49.4 |
+| 128 | 96 | 3 | 25.02 | 42.75 | 52.92 | 55.80 | 1.71x | 1.31x | 2.23x | 569.6 | 630.30 | 51/96, 50/96, 50/96 | 50.9, 50.7, 50.7 |
+| 128 | 128 | 3 | 26.23 | 48.56 | 57.20 | 60.01 | 1.85x | 1.24x | 2.29x | 736.2 | 860.00 | 67/128, 67/128, 66/128 | 50.2, 50.2, 50.0 |
+| 128 | 192 | 3 | 28.72 | 66.47 | 66.45 | 69.60 | 2.31x | 1.05x | 2.42x | 1076.3 | - | 98/192, 98/192, 98/192 | 50.7, 50.7, 50.7 |
+| 128 | 256 | 3 | 30.97 | 76.22 | 76.18 | 79.13 | 2.46x | 1.04x | 2.56x | 1429.6 | - | 149/256, 149/256, 149/256 | 52.9, 52.9, 52.9 |
+| 512 | 1 | 3 | 7.67 | 10.10 | 14.19 | 33.70 | 1.32x | 3.34x | 4.40x | 41.5 | 58.60 | 1/1, 1/1, 1/1 | 64.0, 64.0, 64.0 |
+| 512 | 2 | 3 | 11.52 | 14.30 | 22.26 | 33.90 | 1.24x | 2.37x | 2.94x | 57.3 | 73.40 | 2/2, 2/2, 2/2 | 64.0, 64.0, 64.0 |
+| 512 | 4 | 3 | 15.79 | 17.64 | 26.50 | 33.19 | 1.12x | 1.88x | 2.10x | 115.9 | 121.10 | 4/4, 4/4, 4/4 | 64.0, 64.0, 64.0 |
+| 512 | 8 | 3 | 18.01 | 22.51 | 33.56 | 36.20 | 1.25x | 1.61x | 2.01x | 206.7 | 220.20 | 8/8, 8/8, 8/8 | 64.0, 64.0, 64.0 |
+| 512 | 16 | 3 | 19.70 | 27.74 | 39.98 | 42.13 | 1.41x | 1.52x | 2.14x | 380.1 | 421.70 | 16/16, 16/16, 16/16 | 64.0, 64.0, 64.0 |
+| 512 | 32 | 3 | 22.16 | 39.22 | 49.14 | 52.10 | 1.77x | 1.33x | 2.35x | 723.7 | - | 32/32, 32/32, 32/32 | 64.0, 64.0, 64.0 |
+| 512 | 64 | 3 | 23.57 | 50.43 | 61.64 | 64.53 | 2.14x | 1.28x | 2.74x | 1417.8 | - | 64/64, 64/64, 64/64 | 64.0, 64.0, 64.0 |
+| 512 | 128 | 3 | 28.11 | 80.30 | 87.39 | 90.00 | 2.86x | 1.12x | 3.20x | 2800.8 | - | 128/128, 128/128, 128/128 | 64.0, 64.0, 64.0 |
+| 1024 | 1 | 3 | 7.72 | 10.53 | 14.43 | 33.30 | 1.36x | 3.16x | 4.32x | 56.5 | 73.40 | 1/1, 1/1, 1/1 | 64.0, 64.0, 64.0 |
+| 1024 | 2 | 3 | 11.62 | 14.95 | 22.81 | 33.51 | 1.29x | 2.24x | 2.88x | 98.7 | 121.10 | 2/2, 2/2, 2/2 | 64.0, 64.0, 64.0 |
+| 1024 | 4 | 3 | 15.75 | 18.84 | 27.56 | 33.13 | 1.20x | 1.76x | 2.10x | 199.1 | 220.60 | 4/4, 4/4, 4/4 | 64.0, 64.0, 64.0 |
+| 1024 | 8 | 3 | 18.06 | 25.13 | 36.12 | 39.05 | 1.39x | 1.55x | 2.16x | 374.7 | 422.70 | 8/8, 8/8, 8/8 | 64.0, 64.0, 64.0 |
+| 1024 | 16 | 3 | 19.93 | 33.17 | 45.24 | 47.77 | 1.66x | 1.44x | 2.40x | 717.5 | 861.00 | 16/16, 16/16, 16/16 | 64.0, 64.0, 64.0 |
+| 1024 | 32 | 3 | 23.13 | 49.98 | 60.28 | 62.70 | 2.16x | 1.25x | 2.71x | 1422.5 | - | 32/32, 32/32, 32/32 | 64.0, 64.0, 64.0 |
+| 1024 | 64 | 3 | 25.24 | 71.77 | 83.26 | 85.70 | 2.84x | 1.19x | 3.40x | 2813.7 | - | 64/64, 64/64, 64/64 | 64.0, 64.0, 64.0 |
+| 1024 | 128 | 3 | 30.41 | - | - | - | - | - | - | 5595.8 | - | no stock reference (stock out of memory) | - |
+| 2048 | 1 | 3 | 7.78 | 11.21 | 15.10 | 33.76 | 1.44x | 3.01x | 4.34x | 100.0 | 122.90 | 1/1, 1/1, 1/1 | 64.0, 64.0, 64.0 |
+| 2048 | 2 | 3 | 11.63 | 16.27 | 23.95 | 33.84 | 1.40x | 2.08x | 2.91x | 184.7 | 222.70 | 2/2, 2/2, 2/2 | 64.0, 64.0, 64.0 |
+| 2048 | 4 | 3 | 14.87 | 21.71 | 30.86 | 33.31 | 1.46x | 1.53x | 2.24x | 373.9 | 426.50 | 4/4, 4/4, 4/4 | 64.0, 64.0, 64.0 |
+| 2048 | 8 | 3 | 18.19 | 30.62 | 41.55 | 44.07 | 1.68x | 1.44x | 2.42x | 729.3 | 869.30 | 8/8, 8/8, 8/8 | 64.0, 64.0, 64.0 |
+| 2048 | 16 | 3 | 20.81 | 43.79 | 55.52 | 58.39 | 2.10x | 1.33x | 2.81x | 1430.1 | - | 16/16, 16/16, 16/16 | 64.0, 64.0, 64.0 |
+| 2048 | 32 | 3 | 24.41 | 71.46 | 81.23 | 83.90 | 2.93x | 1.17x | 3.44x | 2844.5 | - | 32/32, 32/32, 32/32 | 64.0, 64.0, 64.0 |
+| 2048 | 64 | 3 | 27.63 | - | - | - | - | - | - | 5681.6 | - | no stock reference (stock out of memory) | - |
+| 2048 | 128 | 3 | 34.40 | - | - | - | - | - | - | 11341.1 | - | no stock reference (stock out of memory) | - |
+| 8192 | 1 | 3 | 8.22 | 15.23 | 20.45 | 32.12 | 1.85x | 2.11x | 3.91x | 373.6 | - | 1/1, 1/1, 1/1 | 64.0, 64.0, 64.0 |
+| 8192 | 2 | 3 | 12.10 | 24.24 | 31.67 | 34.05 | 2.00x | 1.40x | 2.81x | 765.2 | - | 2/2, 2/2, 2/2 | 64.0, 64.0, 64.0 |
+| 8192 | 4 | 3 | 15.08 | 37.36 | 46.75 | 48.98 | 2.48x | 1.31x | 3.25x | 1526.7 | - | 4/4, 4/4, 4/4 | 64.0, 64.0, 64.0 |
+| 8192 | 8 | 3 | 19.49 | 61.77 | 72.70 | 75.37 | 3.17x | 1.22x | 3.87x | 3034.0 | - | 8/8, 8/8, 8/8 | 64.0, 64.0, 64.0 |
+
+MoE backend(s): auto. Not measured (vLLM): p32768 b1.
+
+Findings:
+- **Decode time:** vLLM is faster than ours at every point. Ours/vLLM time:
+  - prompt 128: 1.13-1.85x at batch 1-128;
+  - prompt 512-2048: 1.12-2.93x;
+  - prompt 8192: 1.85-3.17x.
+  The gap is smallest at batch 1-16 and grows with batch and prompt length.
+- **Why the gap:** vLLM replaces the whole engine: its own attention kernels and paged KV cache, CUDA graphs over the whole step, its own MoE backend (FlashInfer CuteDSL here) and a light scheduling loop. Ours replaces only the MoE layer in stock Transformers.
+  - Per MoE layer on identical inputs (§110, §115), our kernel matches or beats vLLM's Triton `fused_experts` at most batch sizes.
+  - We did not time the CuteDSL backend per layer. So we can't split vLLM's end-to-end lead into MoE and non-MoE parts.
+  - The lead growing with prompt length points to attention and KV-cache handling outside the MoE layer.
+- **TTFT:** vLLM's is lower too, e.g. 27.7 vs 43.4 ms at prompt 128 batch 1. Prefill is stock in ours.
+- **Exactness:**
+  - vLLM's sequences equal stock's in every process at prompts 512-8192.
+  - At prompt 128 they don't from batch 2 up: b1 1/1, b2 1/2, b4 3/4, b8 3/8, b16 8/16, b32 16/32, b64 31/64, b96 51/96, b128 67/128, b192 98/192, b256 149/256.
+  - That is the regime where stock itself changes tokens with its execution path (§107: stock+graph vs stock 0/5 at batch ≥ 8).
+  - vLLM's per-process results are identical to each other (deterministic for a fixed batch).
+  - Our MoE layer is bit-exact by the route-locked replay; vLLM makes no such guarantee.
+- **Use in the report:** context row only. vLLM is an upper reference for a re-engineered, non-exact engine; ours is an exact drop-in for Transformers. Example at batch 1, prompt 128: stock 32.93 → ours 9.73 → vLLM 7.55 ms/token.

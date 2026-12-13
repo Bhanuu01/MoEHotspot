@@ -46,7 +46,7 @@ for f in files:
 L = ["vLLM 0.35.0 engine, BF16, greedy, 64 new tokens, the prompts saved by the section 107/113 runs.",
      f"{len(files)} files; n = vLLM processes per point. Ours/stock/stock+graph TPOT from sections 107 (5 processes) and 113 (3).",
      "vLLM is not bit-exact: 'identical to stock' counts sequences equal to stock Transformers' 64 tokens.\n",
-     "| prompt | batch | n | vLLM TPOT ms | ours | stock+graph | stock | vLLM speedup vs ours | ours vs stock | vLLM vs stock | vLLM TTFT ms | ours TTFT ms | vLLM sequences identical to stock | mean first differing token |",
+     "| prompt | batch | n | vLLM TPOT ms | ours | stock+graph | stock | ours / vLLM time | ours vs stock | vLLM vs stock | vLLM TTFT ms | ours TTFT ms | vLLM sequences identical to stock | mean first differing token |",
      "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
 for k in sorted(v):
     d = v[k]
@@ -56,11 +56,12 @@ for k in sorted(v):
     o = r.get("ours", (None, None))
     s = r.get("stock", (None, None))
     g = r.get("stock+graph", (None, None))
-    f = lambda x: f"{x:.2f}" if x else "-"
+    f = lambda v: f"{v:.2f}" if v else "-"
+    x = lambda a, b: f"{a / b:.2f}x" if a and b else "-"
     L.append(f"| {k[0]} | {k[1]} | {len(d['tpot'])} | {tp:.2f} | {f(o[0])} | {f(g[0])} | {f(s[0])} | "
-             f"{(o[0] / tp) if o[0] else float('nan'):.2f}x | {(s[0] / o[0]) if o[0] else float('nan'):.2f}x | "
-             f"{(s[0] / tp) if s[0] else float('nan'):.2f}x | {tt:.1f} | {f(o[1])} | {', '.join(d['ident'])} | "
-             f"{', '.join(d['diff'])} |")
+             f"{x(o[0], tp)} | {x(s[0], o[0])} | {x(s[0], tp)} | {tt:.1f} | {f(o[1])} | "
+             f"{', '.join(d['ident']) if any(d['ident']) else 'no stock reference (stock out of memory)'} | "
+             f"{', '.join(d['diff']) if any(d['diff']) else '-'} |")
 backends = sorted({b for d in v.values() for b in d["backend"]})
 L.append(f"\nMoE backend(s): {', '.join(backends)}. Not measured (vLLM): "
          + ", ".join(f"p{p} b{b}" for p, b in sorted(set(ref) - set(v))) + ".")
