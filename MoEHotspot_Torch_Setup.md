@@ -2841,6 +2841,8 @@ Findings:
 - Out of memory: prompt 1024 at batch 128, and prompt 2048 at batch 64 and 128.
   - These are 131k-262k prompt tokens in one prefill. All three implementations fail in every process, in stock Transformers' single-shot prefill (it tried to allocate 7-14 GiB with about 4-6 GiB free of 140 GiB).
   - It is a limit of the stock prefill path and the H200's memory, not of our kernels (our prefill at these sizes is stock). Chunked prefill would remove it; not in scope.
+  - Measured detail: 120-126 GiB was already allocated by PyTorch when the failing request came (7.00 GiB at 131,072 tokens, 14.00 GiB at 262,144). The model weights are ~87 GiB of the 140 GiB, so the rest is prefill activations. The largest prefill that ran is 65,536 tokens (prompt 1024 × batch 64, prompt 2048 × batch 32). 27 failures in total (3 points × 3 implementations × 3 processes), all with the same error before decode starts. So neither speed nor energy can be measured there for any implementation.
+  - Report wording: batch × prompt ≥ 131k tokens exceeds H200 memory in stock Transformers' one-shot prefill, for all implementations; not measured. Future work: chunked prefill (as vLLM does by default).
 - Big batches at longer prompts:
   - ours vs stock: 1.12-1.33x;
   - ours vs stock with CUDA graphs: 1.09-1.27x.
