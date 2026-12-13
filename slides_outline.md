@@ -31,7 +31,7 @@ This is a draft for review. Wording and layout are still to be decided with the 
 
 ## 6. Method: kernels and adaptive dispatch (2:00)
 - 1-2 rows: fused per-route small kernel (small-tc-fused) [§105].
-- 3-128 rows: fused kernel. It sorts routes by expert, computes gate+up with SwiGLU in the epilogue, then down-projection with FP32 combine [§93]; above 64 routes it uses a tall tile-parallel grid [§104].
+- 3-128 rows: fused kernel. It sorts routes by expert, computes gate+up with SwiGLU in the epilogue, then down-projection with FP32 combine [§93]; above 64 routes it uses a tall tile-parallel grid [§104]. Route sort: O(routes²) all-pairs at ≤ 64 rows, O(experts × routes) counting sort above (same stable order, so exact) [§116, §121].
 - Above 128 rows in decode (and above 64 rows in prefill): stock.
 - The choice depends only on the row count, which is known before launch, so dispatch is graph-safe with no GPU→CPU sync.
 - The thresholds are measured [§96 rows sweep] and explained by a cost model [§97].
@@ -53,8 +53,8 @@ This is a draft for review. Wording and layout are still to be decided with the 
 
 ## 9. Headline result: end to end (2:00)
 - Figures: `results/plots/refresh_e2e_errorbars_h200.png`, `results/plots/refresh_speed_all_h200.png`.
-- Prompt 128, batch 1-128: time per output token 1.24-3.38x lower than stock and 1.18-1.59x lower than graph-captured stock [§107].
-- Prompts 512-2048: 1.12-3.34x vs stock; prompt 8192: 1.22-2.11x; prompt 32768: 1.24x [§107, §113].
+- Prompt 128, batch 1-128: time per output token 1.31-3.38x lower than stock and 1.24-1.59x lower than graph-captured stock [§107, §121].
+- Prompts 512-2048: 1.16-3.34x vs stock; prompt 8192: 1.22-2.11x; prompt 32768: 1.24x [§107, §113, §121].
 - Batch 192/256: ours hands over to stock above 128 rows, so it equals stock + CUDA graph (1.00x) [§113].
 - Time to first token within 2.1% of stock [§107].
 
@@ -64,8 +64,8 @@ This is a draft for review. Wording and layout are still to be decided with the 
 
 ## 11. Versus vLLM's MoE kernel (1:30)
 - Per layer, real Mixtral calls, 5 captures each [§110]:
-  - **batch 1-32 and 96: ours is faster** (vLLM takes 1.02-1.08x our time);
-  - batch 48-64 and 128: vLLM is faster (0.88-0.98x our time).
+  - **batch 1-32 and 96: ours is faster** (vLLM takes 1.02-1.08x our time; 1.14-1.17x at batch 96 with the counting sort [§116]);
+  - batch 48-64: vLLM is faster (0.95-0.98x our time); batch 128: 0.88-0.96x with the old sort, 0.98-1.07x with the counting sort [§110, §116].
 - Ours is bit-exact; vLLM is not.
 - vLLM's whole engine end to end is faster than ours at every point (ours takes 1.12-3.17x its time per token), and not bit-exact [§117].
 
@@ -85,7 +85,7 @@ This is a draft for review. Wording and layout are still to be decided with the 
   - vLLM's engine is faster end to end; ours is a drop-in MoE layer for Transformers, not a serving engine [§117].
   - Prefill is not accelerated (best Triton tiling reaches 0.92-0.96x of stock) [§98].
   - Stock's own tokens vary at large batches, so the replay check is the exactness evidence there.
-- Conclusion: an exact, drop-in MoE decode path. It is 1.24-3.38x faster than stock per output token at prompt 128 × batch 1-128, beats vLLM's MoE kernel at batch 1-32 and 96, and uses 0.53-0.94x of stock's energy per token [§107, §110, §118].
+- Conclusion: an exact, drop-in MoE decode path. It is 1.31-3.38x faster than stock per output token at prompt 128 × batch 1-128, beats vLLM's MoE kernel at batch 1-32 and 96, and uses 0.53-0.94x of stock's energy per token [§107, §110, §118].
 
 ---
 
@@ -95,5 +95,5 @@ This is a draft for review. Wording and layout are still to be decided with the 
 - Prefill tile sweep table [§98].
 - Quality table (KL, NLL) [§99].
 - Per-layer vLLM table with min-max ranges [§110].
-- Counting route sort: exact, 2.4-5.9% faster end to end at batch 96/128; a tested option, not the default [§116].
+- Counting route sort (default above 64 rows): exact, 3.3-5.6% faster per output token at batch 96/128 [§116, §121].
 - Out-of-memory points (prompt 1024 × 128, prompt 2048 × 64/128): stock's one-shot prefill [§113].

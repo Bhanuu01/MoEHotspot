@@ -1,0 +1,12 @@
+64 cases on the GPU (pairs kernel, counting kernel, auto default, torch stable sort)
+route sort identical for all cases: True
+| routes | pairs us | counting us |
+|---|---|---|
+| 2 | 2.84 | 2.81 |
+| 32 | 2.80 | 2.82 |
+| 64 | 2.83 | 2.83 |
+| 96 | 6.97 | 2.80 |
+| 128 | 6.96 | 2.85 |
+| 192 | 50.69 | 2.83 |
+| 256 | 62.63 | 2.98 |
+| 512 | 244.20 | 3.31 |

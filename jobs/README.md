@@ -9,4 +9,5 @@ into `results/<name>_<jobid>/`. The log section that used each script names it.
   (used from section 104 on); `queue_final/` holds the scripts of the final-numbers refresh.
 - `run_worker_q.sbatch`: a second worker on its own queue folder (`QDIR`, default `queue2/`); `queue2/` holds the steps of job 26452627 (sections 115, 116, 118-120); `archive/queue2_hold/` holds a vLLM step that was never run.
 - `run_gpu_port.sbatch`: re-tunes the launch configs on a different GPU (uses `pick_launch_configs.py`).
+- `queue3/`: the step of job 26498699 (section 121: counting route sort default, re-measurement).
 - `archive/`: scripts of experiments whose results are archived or superseded (sections 84-101; see `archive/README.md`).

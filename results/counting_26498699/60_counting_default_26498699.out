@@ -1,0 +1,891 @@
+name, memory.total [MiB], power.limit [W]
+NVIDIA H200, 143771 MiB, 700.00 W
+64 cases on the GPU (pairs kernel, counting kernel, auto default, torch stable sort)
+route sort identical for all cases: True
+| routes | pairs us | counting us |
+|---|---|---|
+| 2 | 2.84 | 2.81 |
+| 32 | 2.80 | 2.82 |
+| 64 | 2.83 | 2.83 |
+| 96 | 6.97 | 2.80 |
+| 128 | 6.96 | 2.85 |
+| 192 | 50.69 | 2.83 |
+| 256 | 62.63 | 2.98 |
+| 512 | 244.20 | 3.31 |
+tokens  exact_vs_grouped_small  grouped-small us  grouped us  fused us  fused speedup vs grouped
+     1                    True             235.1            435.2     204.0    2.13x
+     2                    True             372.7            552.8     333.6    1.66x
+     4                    True             451.1            551.6     407.4    1.35x
+     8                    True             607.1            689.2     564.8    1.22x
+    16                    True             688.9            789.8     640.4    1.23x
+    32                    True             694.5            796.7     646.4    1.23x
+    33                    True             695.5            823.9     679.7    1.21x
+    48                    True             829.8            828.6     682.8    1.21x
+    64                    True            1034.8            826.3     688.6    1.20x
+    65                    True            1052.3            848.3     683.0    1.24x
+    96                    True            1294.0            888.2     686.3    1.29x
+   128                    True            1779.9            923.0     695.7    1.33x
+fused bitwise equal to grouped-small for all cases: True
+GPU: NVIDIA H200
+Model: /scratch/sa9876/models/Mixtral-8x7B-Instruct-v0.1
+Precision: BF16; decoding: greedy; patched scope: all 32 MoE layers; Triton execution: adaptive-all-fused; combine mode: fp32; packing: padded-vectorized; GEMM tile=(32, 128, 64); warps=4; adaptive threshold=128 rows
+Workloads: batches=[1, 16, 64], prompt_tokens=128, new_tokens=8, timed_repeats=1
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:01<02:21,  2.04it/s]Loading weights:   1%|▏         | 4/291 [00:01<01:52,  2.56it/s]Loading weights:   4%|▍         | 12/291 [00:02<00:38,  7.31it/s]Loading weights:   7%|▋         | 21/291 [00:02<00:25, 10.43it/s]Loading weights:   8%|▊         | 23/291 [00:02<00:25, 10.49it/s]Loading weights:  10%|█         | 30/291 [00:04<00:45,  5.77it/s]Loading weights:  11%|█         | 31/291 [00:05<00:47,  5.44it/s]Loading weights:  13%|█▎        | 39/291 [00:06<00:49,  5.09it/s]Loading weights:  16%|█▋        | 48/291 [00:07<00:33,  7.29it/s]Loading weights:  20%|█▉        | 57/291 [00:08<00:31,  7.48it/s]Loading weights:  20%|█▉        | 58/291 [00:08<00:31,  7.45it/s]Loading weights:  23%|██▎       | 66/291 [00:10<00:43,  5.20it/s]Loading weights:  23%|██▎       | 67/291 [00:11<00:43,  5.09it/s]Loading weights:  26%|██▌       | 75/291 [00:14<00:58,  3.68it/s]Loading weights:  26%|██▌       | 76/291 [00:14<01:02,  3.45it/s]Loading weights:  29%|██▉       | 84/291 [00:18<01:21,  2.53it/s]Loading weights:  29%|██▉       | 85/291 [00:19<01:28,  2.32it/s]Loading weights:  32%|███▏      | 93/291 [00:23<01:30,  2.19it/s]Loading weights:  32%|███▏      | 94/291 [00:24<01:33,  2.11it/s]Loading weights:  35%|███▌      | 102/291 [00:29<01:40,  1.88it/s]Loading weights:  35%|███▌      | 103/291 [00:29<01:40,  1.87it/s]Loading weights:  38%|███▊      | 111/291 [00:34<01:40,  1.79it/s]Loading weights:  38%|███▊      | 112/291 [00:34<01:40,  1.79it/s]Loading weights:  41%|████      | 120/291 [00:39<01:34,  1.80it/s]Loading weights:  42%|████▏     | 121/291 [00:40<01:35,  1.77it/s]Loading weights:  44%|████▍     | 129/291 [00:43<01:22,  1.96it/s]Loading weights:  45%|████▍     | 130/291 [00:44<01:21,  1.97it/s]Loading weights:  47%|████▋     | 138/291 [00:48<01:23,  1.84it/s]Loading weights:  48%|████▊     | 139/291 [00:49<01:23,  1.83it/s]Loading weights:  51%|█████     | 147/291 [00:53<01:15,  1.90it/s]Loading weights:  51%|█████     | 148/291 [00:53<01:12,  1.96it/s]Loading weights:  54%|█████▎    | 156/291 [00:56<00:56,  2.40it/s]Loading weights:  54%|█████▍    | 157/291 [00:56<00:55,  2.43it/s]Loading weights:  57%|█████▋    | 165/291 [01:00<00:53,  2.35it/s]Loading weights:  57%|█████▋    | 166/291 [01:00<00:55,  2.27it/s]Loading weights:  60%|█████▉    | 174/291 [01:04<00:54,  2.16it/s]Loading weights:  60%|██████    | 175/291 [01:05<00:55,  2.09it/s]Loading weights:  63%|██████▎   | 183/291 [01:09<00:55,  1.96it/s]Loading weights:  63%|██████▎   | 184/291 [01:10<00:55,  1.94it/s]Loading weights:  66%|██████▌   | 192/291 [01:13<00:48,  2.04it/s]Loading weights:  66%|██████▋   | 193/291 [01:14<00:51,  1.90it/s]Loading weights:  69%|██████▉   | 201/291 [01:19<00:50,  1.78it/s]Loading weights:  69%|██████▉   | 202/291 [01:20<00:53,  1.68it/s]Loading weights:  72%|███████▏  | 210/291 [01:27<00:56,  1.44it/s]Loading weights:  73%|███████▎  | 211/291 [01:28<00:56,  1.40it/s]Loading weights:  75%|███████▌  | 219/291 [01:33<00:49,  1.45it/s]Loading weights:  76%|███████▌  | 220/291 [01:34<00:50,  1.40it/s]Loading weights:  78%|███████▊  | 228/291 [01:38<00:38,  1.64it/s]Loading weights:  79%|███████▊  | 229/291 [01:38<00:37,  1.65it/s]Loading weights:  81%|████████▏ | 237/291 [01:43<00:31,  1.71it/s]Loading weights:  82%|████████▏ | 238/291 [01:44<00:32,  1.61it/s]Loading weights:  85%|████████▍ | 246/291 [01:51<00:33,  1.36it/s]Loading weights:  85%|████████▍ | 247/291 [01:52<00:33,  1.32it/s]Loading weights:  88%|████████▊ | 255/291 [01:58<00:26,  1.36it/s]Loading weights:  88%|████████▊ | 256/291 [01:59<00:26,  1.33it/s]Loading weights:  91%|█████████ | 264/291 [02:03<00:17,  1.50it/s]Loading weights:  91%|█████████ | 265/291 [02:04<00:17,  1.45it/s]Loading weights:  94%|█████████▍| 273/291 [02:07<00:10,  1.77it/s]Loading weights:  94%|█████████▍| 274/291 [02:08<00:09,  1.79it/s]Loading weights:  97%|█████████▋| 282/291 [02:10<00:03,  2.33it/s]Loading weights: 100%|██████████| 291/291 [02:10<00:00,  2.23it/s]
+
+=== batch=1; prompt length=128; new tokens/request=8 ===
+Benchmarking stock Transformers...
+Run 1: 0.213 s
+Stock repeatability: generated IDs same=True; 256 records; expert IDs same=True (changed token rows=0); gate tensors exact=True; gate max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00; first router-input difference: all 256 records match exactly; first expert-output difference: all 256 records match exactly; first attention-output difference: all 256 records match exactly; first transformer-layer-output difference: all 256 records match exactly
+Route-locked all-layer replay (adaptive-all-fused): 256 stock expert calls; exact BF16-boundary outputs=256/256; max abs=0.000000e+00; aggregate relative L2=0.000000e+00
+Small-M stage small-gemv gate+up projection: max abs=1.953125e-03, RMS=2.037205e-05, relative L2=1.361329e-04
+Small-M stage small-gemv SwiGLU: max abs=1.831055e-04, RMS=2.420589e-06, relative L2=1.500624e-04
+Small-M stage small-gemv down projection: max abs=4.882812e-04, RMS=1.590868e-05, relative L2=5.507181e-04
+Small-M stage small-gemv weighted combine (BF16 boundary): max abs=2.441406e-04, RMS=1.526563e-05, relative L2=5.337617e-04
+Small-M stage small-tc gate+up projection: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc SwiGLU: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc down projection: max abs=2.441406e-04, RMS=5.105505e-06, relative L2=1.767396e-04
+Small-M stage small-tc weighted combine (BF16 boundary): max abs=2.441406e-04, RMS=5.902083e-06, relative L2=2.063659e-04
+Replay stock layer-0 first-decode input, grouped: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, small-gemv: max abs=2.441406e-04, RMS=1.543288e-05, relative L2=5.396131e-04
+Replay stock layer-0 first-decode input, small-tc: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small-fused: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Stock median=0.2127s; aggregate throughput=37.61 tokens/s; peak=87.66 GiB
+Patched expert execution in all 32 layers (adaptive-all-fused, bf16-silu).
+Greedy generated IDs match stock: True; router comparison: 256 records; expert IDs same=True (changed token rows=0); gate tensors exact=True; gate max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+first router-input difference: all 256 records match exactly
+first expert-output difference: all 256 records match exactly
+first attention-output difference: all 256 records match exactly
+first transformer-layer-output difference: all 256 records match exactly
+Candidate vs second stock capture: generated IDs same=True; 256 records; expert IDs same=True (changed token rows=0); gate tensors exact=True; gate max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00; first router-input difference: all 256 records match exactly; first expert-output difference: all 256 records match exactly; first attention-output difference: all 256 records match exactly; first transformer-layer-output difference: all 256 records match exactly
+Benchmarking all-layer Triton...
+Run 1: 0.197 s
+Triton median=0.1968s; aggregate throughput=40.66 tokens/s; peak=87.04 GiB
+
+=== batch=16; prompt length=128; new tokens/request=8 ===
+Benchmarking stock Transformers...
+Run 1: 1.783 s
+Stock repeatability: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=27); gate tensors exact=False; gate max abs=9.432977e-02, RMS=8.633610e-04, relative L2=1.596541e-03; first gate difference: layer 7, forward 1; first expert-ID difference: layer 22, forward 1, token row 5: [0, 5] vs [0, 3]; first router-input difference: layer 6, forward 1; max abs=1.464844e-03, RMS=5.860686e-06, relative L2=1.273362e-05; first expert-output difference: layer 6, forward 1; max abs=9.765625e-04, RMS=3.031986e-05, relative L2=3.416094e-04; first attention-output difference: layer 6, forward 1; max abs=2.441406e-04, RMS=1.674319e-06, relative L2=1.735482e-05; first transformer-layer-output difference: layer 6, forward 1; max abs=3.906250e-03, RMS=4.851104e-05, relative L2=1.192923e-04
+Route-locked all-layer replay (adaptive-all-fused): 256 stock expert calls; exact BF16-boundary outputs=256/256; max abs=0.000000e+00; aggregate relative L2=0.000000e+00
+Small-M stage small-gemv gate+up projection: max abs=7.812500e-03, RMS=1.976174e-05, relative L2=1.693894e-04
+Small-M stage small-gemv SwiGLU: max abs=1.562500e-02, RMS=2.315932e-05, relative L2=1.896532e-03
+Small-M stage small-gemv down projection: max abs=9.765625e-04, RMS=3.324496e-05, relative L2=1.510826e-03
+Small-M stage small-gemv weighted combine (BF16 boundary): max abs=7.324219e-04, RMS=3.249935e-05, relative L2=1.549308e-03
+Small-M stage small-tc gate+up projection: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc SwiGLU: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc down projection: max abs=4.882812e-04, RMS=4.268096e-06, relative L2=1.939648e-04
+Small-M stage small-tc weighted combine (BF16 boundary): max abs=2.441406e-04, RMS=4.106285e-06, relative L2=1.957547e-04
+Replay stock layer-0 first-decode input, grouped: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, small-gemv: max abs=7.324219e-04, RMS=3.254782e-05, relative L2=1.551628e-03
+Replay stock layer-0 first-decode input, small-tc: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small-fused: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Stock median=1.7826s; aggregate throughput=71.81 tokens/s; peak=97.76 GiB
+Patched expert execution in all 32 layers (adaptive-all-fused, bf16-silu).
+Greedy generated IDs match stock: True; router comparison: 256 records; expert IDs same=False (changed token rows=12); gate tensors exact=False; gate max abs=5.017996e-02, RMS=4.469224e-04, relative L2=8.264560e-04; first gate difference: layer 25, forward 1; first expert-ID difference: layer 21, forward 3, token row 4: [7, 3] vs [3, 7]
+first router-input difference: layer 24, forward 1; max abs=1.953125e-03, RMS=1.027139e-05, relative L2=6.345949e-06
+first expert-output difference: layer 24, forward 1; max abs=7.812500e-03, RMS=1.451075e-04, relative L2=2.676931e-04
+first attention-output difference: layer 24, forward 1; max abs=1.953125e-03, RMS=1.298523e-05, relative L2=2.273420e-05
+first transformer-layer-output difference: layer 24, forward 1; max abs=1.562500e-02, RMS=2.472616e-04, relative L2=5.426508e-05
+Candidate vs second stock capture: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=31); gate tensors exact=False; gate max abs=9.099346e-02, RMS=8.861551e-04, relative L2=1.638691e-03; first gate difference: layer 7, forward 1; first expert-ID difference: layer 22, forward 1, token row 5: [0, 3] vs [0, 5]; first router-input difference: layer 6, forward 1; max abs=1.464844e-03, RMS=5.860686e-06, relative L2=1.273362e-05; first expert-output difference: layer 6, forward 1; max abs=9.765625e-04, RMS=3.031986e-05, relative L2=3.416093e-04; first attention-output difference: layer 6, forward 1; max abs=2.441406e-04, RMS=1.674319e-06, relative L2=1.735482e-05; first transformer-layer-output difference: layer 6, forward 1; max abs=3.906250e-03, RMS=4.851104e-05, relative L2=1.192924e-04
+WARNING: expert IDs vary from the stock capture; route-locked expert replay is exact. Timing will be reported separately from strict route parity.
+Benchmarking all-layer Triton...
+Run 1: 0.410 s
+Triton median=0.4095s; aggregate throughput=312.57 tokens/s; peak=87.91 GiB
+
+=== batch=64; prompt length=128; new tokens/request=8 ===
+Benchmarking stock Transformers...
+Run 1: 6.863 s
+Stock repeatability: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=147); gate tensors exact=False; gate max abs=1.274890e-01, RMS=1.151827e-03, relative L2=2.130371e-03; first gate difference: layer 5, forward 1; first expert-ID difference: layer 17, forward 1, token row 14: [2, 4] vs [4, 2]; first router-input difference: layer 5, forward 1; max abs=3.906250e-03, RMS=1.653231e-05, relative L2=4.056751e-05; first expert-output difference: layer 5, forward 1; max abs=9.765625e-04, RMS=2.020739e-05, relative L2=2.745271e-04; first attention-output difference: layer 5, forward 1; max abs=4.882812e-04, RMS=3.020294e-06, relative L2=3.159870e-05; first transformer-layer-output difference: layer 5, forward 1; max abs=3.906250e-03, RMS=2.966526e-05, relative L2=8.929268e-05
+Route-locked all-layer replay (adaptive-all-fused): 256 stock expert calls; exact BF16-boundary outputs=256/256; max abs=0.000000e+00; aggregate relative L2=0.000000e+00
+Small-M stage small-gemv gate+up projection: max abs=7.812500e-03, RMS=1.805038e-05, relative L2=1.527904e-04
+Small-M stage small-gemv SwiGLU: max abs=1.562500e-02, RMS=1.169043e-05, relative L2=8.973121e-04
+Small-M stage small-gemv down projection: max abs=1.953125e-03, RMS=2.035629e-05, relative L2=8.780361e-04
+Small-M stage small-gemv weighted combine (BF16 boundary): max abs=1.953125e-03, RMS=2.065151e-05, relative L2=9.632832e-04
+Small-M stage small-tc gate+up projection: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc SwiGLU: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc down projection: max abs=4.882812e-04, RMS=4.757874e-06, relative L2=2.052233e-04
+Small-M stage small-tc weighted combine (BF16 boundary): max abs=4.882812e-04, RMS=4.776702e-06, relative L2=2.228078e-04
+Replay stock layer-0 first-decode input, grouped: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, small-gemv: max abs=1.953125e-03, RMS=2.085275e-05, relative L2=9.726775e-04
+Replay stock layer-0 first-decode input, small-tc: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small-fused: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Stock median=6.8633s; aggregate throughput=74.60 tokens/s; peak=130.07 GiB
+Patched expert execution in all 32 layers (adaptive-all-fused, bf16-silu).
+Greedy generated IDs match stock: True; router comparison: 256 records; expert IDs same=False (changed token rows=115); gate tensors exact=False; gate max abs=9.252697e-02, RMS=1.010068e-03, relative L2=1.868180e-03; first gate difference: layer 4, forward 1; first expert-ID difference: layer 17, forward 1, token row 14: [2, 4] vs [4, 2]
+first router-input difference: layer 3, forward 1; max abs=3.906250e-03, RMS=7.736674e-06, relative L2=2.695987e-05
+first expert-output difference: layer 3, forward 1; max abs=9.765625e-04, RMS=1.495289e-05, relative L2=3.036659e-04
+first attention-output difference: layer 3, forward 1; max abs=1.220703e-04, RMS=3.819735e-07, relative L2=5.374710e-06
+first transformer-layer-output difference: layer 3, forward 1; max abs=1.953125e-03, RMS=2.044100e-05, relative L2=1.008850e-04
+Candidate vs second stock capture: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=100); gate tensors exact=False; gate max abs=1.265999e-01, RMS=9.197668e-04, relative L2=1.701164e-03; first gate difference: layer 4, forward 1; first expert-ID difference: layer 17, forward 1, token row 16: [6, 3] vs [3, 6]; first router-input difference: layer 3, forward 1; max abs=3.906250e-03, RMS=7.736674e-06, relative L2=2.695987e-05; first expert-output difference: layer 3, forward 1; max abs=9.765625e-04, RMS=1.495289e-05, relative L2=3.036659e-04; first attention-output difference: layer 3, forward 1; max abs=1.220703e-04, RMS=3.819735e-07, relative L2=5.374710e-06; first transformer-layer-output difference: layer 3, forward 1; max abs=1.953125e-03, RMS=2.044100e-05, relative L2=1.008850e-04
+WARNING: expert IDs vary from the stock capture; route-locked expert replay is exact. Timing will be reported separately from strict route parity.
+Benchmarking all-layer Triton...
+Run 1: 1.142 s
+Triton median=1.1421s; aggregate throughput=448.31 tokens/s; peak=90.58 GiB
+
+Saved results to: /scratch/sa9876/moehotspot/logs/counting_26498699/validate_b1-16-64.csv
+GPU: NVIDIA H200
+Model: /scratch/sa9876/models/Mixtral-8x7B-Instruct-v0.1
+Precision: BF16; decoding: greedy; patched scope: all 32 MoE layers; Triton execution: adaptive-all-fused; combine mode: fp32; packing: padded-vectorized; GEMM tile=(32, 128, 64); warps=4; adaptive threshold=128 rows
+Workloads: batches=[96, 128], prompt_tokens=128, new_tokens=8, timed_repeats=1
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:01<01:36,  2.99it/s]Loading weights:   1%|▏         | 4/291 [00:01<01:16,  3.75it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:28,  9.90it/s]Loading weights:   7%|▋         | 21/291 [00:02<00:23, 11.57it/s]Loading weights:  10%|█         | 30/291 [00:02<00:20, 12.46it/s]Loading weights:  11%|█         | 32/291 [00:03<00:19, 13.01it/s]Loading weights:  13%|█▎        | 39/291 [00:03<00:19, 12.99it/s]Loading weights:  16%|█▋        | 48/291 [00:04<00:17, 13.51it/s]Loading weights:  17%|█▋        | 50/291 [00:04<00:17, 13.90it/s]Loading weights:  20%|█▉        | 57/291 [00:04<00:17, 13.48it/s]Loading weights:  23%|██▎       | 66/291 [00:05<00:15, 14.51it/s]Loading weights:  26%|██▌       | 75/291 [00:06<00:14, 14.44it/s]Loading weights:  29%|██▉       | 84/291 [00:06<00:12, 16.60it/s]Loading weights:  32%|███▏      | 93/291 [00:06<00:10, 18.32it/s]Loading weights:  35%|███▌      | 102/291 [00:07<00:09, 19.19it/s]Loading weights:  38%|███▊      | 111/291 [00:07<00:08, 20.80it/s]Loading weights:  41%|████      | 120/291 [00:07<00:07, 21.61it/s]Loading weights:  44%|████▍     | 129/291 [00:08<00:07, 22.28it/s]Loading weights:  47%|████▋     | 138/291 [00:08<00:06, 22.78it/s]Loading weights:  51%|█████     | 147/291 [00:09<00:06, 23.12it/s]Loading weights:  54%|█████▎    | 156/291 [00:09<00:05, 23.06it/s]Loading weights:  57%|█████▋    | 165/291 [00:09<00:05, 23.60it/s]Loading weights:  60%|█████▉    | 174/291 [00:10<00:04, 23.71it/s]Loading weights:  63%|██████▎   | 183/291 [00:10<00:04, 23.80it/s]Loading weights:  66%|██████▌   | 192/291 [00:10<00:04, 23.92it/s]Loading weights:  69%|██████▉   | 201/291 [00:11<00:03, 23.68it/s]Loading weights:  72%|███████▏  | 210/291 [00:11<00:03, 24.08it/s]Loading weights:  75%|███████▌  | 219/291 [00:12<00:03, 23.39it/s]Loading weights:  78%|███████▊  | 228/291 [00:12<00:02, 24.18it/s]Loading weights:  81%|████████▏ | 237/291 [00:12<00:02, 24.20it/s]Loading weights:  85%|████████▍ | 246/291 [00:13<00:01, 23.78it/s]Loading weights:  88%|████████▊ | 255/291 [00:13<00:01, 24.10it/s]Loading weights:  91%|█████████ | 264/291 [00:13<00:01, 23.78it/s]Loading weights:  94%|█████████▍| 273/291 [00:14<00:00, 24.17it/s]Loading weights:  97%|█████████▋| 282/291 [00:14<00:00, 25.04it/s]Loading weights: 100%|██████████| 291/291 [00:14<00:00, 19.86it/s]
+Stock decode keeps grouped_mm (generate() batched_mm switch disabled)
+
+=== batch=96; prompt length=128; new tokens/request=8 ===
+Benchmarking stock Transformers...
+Run 1: 0.911 s
+Stock repeatability: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=245); gate tensors exact=False; gate max abs=9.596294e-02, RMS=1.152708e-03, relative L2=2.132139e-03; first gate difference: layer 0, forward 1; first expert-ID difference: layer 11, forward 1, token row 76: [6, 5] vs [6, 2]; first router-input difference: layer 0, forward 1; max abs=4.882812e-04, RMS=1.383376e-06, relative L2=1.172494e-05; first expert-output difference: layer 0, forward 1; max abs=2.441406e-04, RMS=1.857566e-06, relative L2=8.643300e-05; first attention-output difference: layer 0, forward 1; max abs=6.103516e-05, RMS=1.539311e-07, relative L2=1.103231e-05; first transformer-layer-output difference: layer 0, forward 1; max abs=2.441406e-04, RMS=2.229451e-06, relative L2=6.762109e-05
+Route-locked all-layer replay (adaptive-all-fused): 256 stock expert calls; exact BF16-boundary outputs=256/256; max abs=0.000000e+00; aggregate relative L2=0.000000e+00
+Small-M stage small-gemv gate+up projection: max abs=7.812500e-03, RMS=1.810519e-05, relative L2=1.530381e-04
+Small-M stage small-gemv SwiGLU: max abs=1.562500e-02, RMS=9.702956e-06, relative L2=7.396451e-04
+Small-M stage small-gemv down projection: max abs=1.953125e-03, RMS=1.848045e-05, relative L2=7.926586e-04
+Small-M stage small-gemv weighted combine (BF16 boundary): max abs=1.953125e-03, RMS=1.848311e-05, relative L2=8.600172e-04
+Small-M stage small-tc gate+up projection: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc SwiGLU: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc down projection: max abs=4.882812e-04, RMS=4.856592e-06, relative L2=2.083077e-04
+Small-M stage small-tc weighted combine (BF16 boundary): max abs=4.882812e-04, RMS=4.960283e-06, relative L2=2.308014e-04
+Replay stock layer-0 first-decode input, grouped: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, small-gemv: max abs=1.953125e-03, RMS=1.871354e-05, relative L2=8.707458e-04
+Replay stock layer-0 first-decode input, small-tc: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small-fused: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Stock median=0.9112s; aggregate throughput=842.82 tokens/s; peak=91.69 GiB
+Patched expert execution in all 32 layers (adaptive-all-fused, bf16-silu).
+Greedy generated IDs match stock: True; router comparison: 256 records; expert IDs same=False (changed token rows=269); gate tensors exact=False; gate max abs=1.492320e-01, RMS=1.249630e-03, relative L2=2.311414e-03; first gate difference: layer 0, forward 1; first expert-ID difference: layer 11, forward 1, token row 76: [6, 5] vs [6, 2]
+first router-input difference: layer 0, forward 1; max abs=1.953125e-03, RMS=6.604045e-06, relative L2=5.597326e-05
+first expert-output difference: layer 0, forward 1; max abs=4.882812e-04, RMS=6.081933e-06, relative L2=2.829939e-04
+first attention-output difference: layer 0, forward 1; max abs=6.103516e-05, RMS=2.713943e-07, relative L2=1.945095e-05
+first transformer-layer-output difference: layer 0, forward 1; max abs=9.765625e-04, RMS=7.566174e-06, relative L2=2.294884e-04
+Candidate vs second stock capture: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=201); gate tensors exact=False; gate max abs=1.492320e-01, RMS=1.086983e-03, relative L2=2.010567e-03; first gate difference: layer 0, forward 1; first expert-ID difference: layer 20, forward 1, token row 34: [5, 1] vs [1, 5]; first router-input difference: layer 0, forward 1; max abs=1.953125e-03, RMS=6.457529e-06, relative L2=5.473145e-05; first expert-output difference: layer 0, forward 1; max abs=4.882812e-04, RMS=5.791317e-06, relative L2=2.694715e-04; first attention-output difference: layer 0, forward 1; max abs=6.103516e-05, RMS=2.235175e-07, relative L2=1.601960e-05; first transformer-layer-output difference: layer 0, forward 1; max abs=9.765625e-04, RMS=7.230252e-06, relative L2=2.192996e-04
+WARNING: expert IDs vary from the stock capture; route-locked expert replay is exact. Timing will be reported separately from strict route parity.
+Benchmarking all-layer Triton...
+Run 1: 1.613 s
+Triton median=1.6126s; aggregate throughput=476.26 tokens/s; peak=92.37 GiB
+
+=== batch=128; prompt length=128; new tokens/request=8 ===
+Benchmarking stock Transformers...
+Run 1: 1.132 s
+Stock repeatability: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=281); gate tensors exact=False; gate max abs=1.274890e-01, RMS=1.081124e-03, relative L2=1.999781e-03; first gate difference: layer 0, forward 1; first expert-ID difference: layer 18, forward 1, token row 82: [4, 0] vs [4, 3]; first router-input difference: layer 0, forward 1; max abs=4.882812e-04, RMS=1.198038e-06, relative L2=1.013757e-05; first expert-output difference: layer 0, forward 1; max abs=2.441406e-04, RMS=1.608699e-06, relative L2=7.476186e-05; first attention-output difference: layer 0, forward 1; max abs=6.103516e-05, RMS=1.333082e-07, relative L2=9.557651e-06; first transformer-layer-output difference: layer 0, forward 1; max abs=2.441406e-04, RMS=1.930761e-06, relative L2=5.850434e-05
+Route-locked all-layer replay (adaptive-all-fused): 256 stock expert calls; exact BF16-boundary outputs=256/256; max abs=0.000000e+00; aggregate relative L2=0.000000e+00
+Small-M stage small-gemv gate+up projection: max abs=7.812500e-03, RMS=1.775833e-05, relative L2=1.500025e-04
+Small-M stage small-gemv SwiGLU: max abs=1.562500e-02, RMS=8.396794e-06, relative L2=6.379582e-04
+Small-M stage small-gemv down projection: max abs=1.953125e-03, RMS=1.724682e-05, relative L2=7.377341e-04
+Small-M stage small-gemv weighted combine (BF16 boundary): max abs=1.953125e-03, RMS=1.734023e-05, relative L2=8.058543e-04
+Small-M stage small-tc gate+up projection: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc SwiGLU: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Small-M stage small-tc down projection: max abs=4.882812e-04, RMS=4.946650e-06, relative L2=2.115933e-04
+Small-M stage small-tc weighted combine (BF16 boundary): max abs=4.882812e-04, RMS=5.093021e-06, relative L2=2.366886e-04
+Replay stock layer-0 first-decode input, grouped: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, small-gemv: max abs=1.953125e-03, RMS=1.758378e-05, relative L2=8.171795e-04
+Replay stock layer-0 first-decode input, small-tc: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Replay stock layer-0 first-decode input, grouped-small-fused: max abs=0.000000e+00, RMS=0.000000e+00, relative L2=0.000000e+00
+Stock median=1.1320s; aggregate throughput=904.59 tokens/s; peak=93.25 GiB
+Patched expert execution in all 32 layers (adaptive-all-fused, bf16-silu).
+Greedy generated IDs match stock: True; router comparison: 256 records; expert IDs same=False (changed token rows=298); gate tensors exact=False; gate max abs=1.845383e-01, RMS=1.154235e-03, relative L2=2.135016e-03; first gate difference: layer 0, forward 1; first expert-ID difference: layer 17, forward 1, token row 14: [2, 4] vs [4, 2]
+first router-input difference: layer 0, forward 1; max abs=4.882812e-04, RMS=1.198038e-06, relative L2=1.013757e-05
+first expert-output difference: layer 0, forward 1; max abs=2.441406e-04, RMS=1.608699e-06, relative L2=7.476186e-05
+first attention-output difference: layer 0, forward 1; max abs=6.103516e-05, RMS=1.333082e-07, relative L2=9.557651e-06
+first transformer-layer-output difference: layer 0, forward 1; max abs=2.441406e-04, RMS=1.930761e-06, relative L2=5.850434e-05
+Candidate vs second stock capture: generated IDs same=True; 256 records; expert IDs same=False (changed token rows=265); gate tensors exact=False; gate max abs=1.806342e-01, RMS=1.094555e-03, relative L2=2.024626e-03; first gate difference: layer 2, forward 1; first expert-ID difference: layer 17, forward 1, token row 14: [2, 4] vs [4, 2]; first router-input difference: layer 1, forward 1; max abs=1.953125e-03, RMS=7.298385e-06, relative L2=3.856779e-05; first expert-output difference: layer 1, forward 1; max abs=4.882812e-04, RMS=5.133191e-06, relative L2=1.426452e-04; first attention-output difference: layer 1, forward 1; max abs=2.441406e-04, RMS=1.134232e-06, relative L2=2.533042e-05; first transformer-layer-output difference: layer 1, forward 1; max abs=4.882812e-04, RMS=6.696795e-06, relative L2=7.629454e-05
+WARNING: expert IDs vary from the stock capture; route-locked expert replay is exact. Timing will be reported separately from strict route parity.
+Benchmarking all-layer Triton...
+Run 1: 2.095 s
+Triton median=2.0949s; aggregate throughput=488.81 tokens/s; peak=94.15 GiB
+
+Saved results to: /scratch/sa9876/moehotspot/logs/counting_26498699/validate_b96-128.csv
+Replay gate: 5/5 batches passed
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:02<03:13,  1.49it/s]Loading weights:   1%|▏         | 4/291 [00:02<03:26,  1.39it/s]Loading weights:   4%|▍         | 12/291 [00:03<00:58,  4.78it/s]Loading weights:   7%|▋         | 21/291 [00:03<00:34,  7.90it/s]Loading weights:  10%|█         | 30/291 [00:10<01:41,  2.58it/s]Loading weights:  11%|█         | 31/291 [00:11<01:57,  2.22it/s]Loading weights:  13%|█▎        | 39/291 [00:19<02:47,  1.51it/s]Loading weights:  16%|█▋        | 48/291 [00:19<01:41,  2.40it/s]Loading weights:  20%|█▉        | 57/291 [00:23<01:32,  2.54it/s]Loading weights:  20%|█▉        | 58/291 [00:23<01:37,  2.39it/s]Loading weights:  23%|██▎       | 66/291 [00:30<02:10,  1.73it/s]Loading weights:  23%|██▎       | 67/291 [00:31<02:14,  1.67it/s]Loading weights:  26%|██▌       | 75/291 [00:41<03:05,  1.17it/s]Loading weights:  26%|██▌       | 76/291 [00:41<02:59,  1.20it/s]Loading weights:  29%|██▉       | 84/291 [00:46<02:29,  1.38it/s]Loading weights:  29%|██▉       | 85/291 [00:47<02:33,  1.35it/s]Loading weights:  32%|███▏      | 93/291 [00:51<02:10,  1.52it/s]Loading weights:  32%|███▏      | 94/291 [00:52<02:10,  1.51it/s]Loading weights:  35%|███▌      | 102/291 [00:57<01:57,  1.61it/s]Loading weights:  35%|███▌      | 103/291 [00:57<01:56,  1.61it/s]Loading weights:  38%|███▊      | 111/291 [01:02<01:48,  1.66it/s]Loading weights:  38%|███▊      | 112/291 [01:02<01:47,  1.67it/s]Loading weights:  41%|████      | 120/291 [01:08<01:49,  1.56it/s]Loading weights:  42%|████▏     | 121/291 [01:09<01:49,  1.55it/s]Loading weights:  44%|████▍     | 129/291 [01:14<01:42,  1.58it/s]Loading weights:  45%|████▍     | 130/291 [01:14<01:41,  1.58it/s]Loading weights:  47%|████▋     | 138/291 [01:18<01:30,  1.70it/s]Loading weights:  48%|████▊     | 139/291 [01:19<01:30,  1.68it/s]Loading weights:  51%|█████     | 147/291 [01:23<01:21,  1.76it/s]Loading weights:  51%|█████     | 148/291 [01:24<01:18,  1.83it/s]Loading weights:  54%|█████▎    | 156/291 [01:26<00:59,  2.26it/s]Loading weights:  54%|█████▍    | 157/291 [01:27<00:59,  2.27it/s]Loading weights:  57%|█████▋    | 165/291 [01:31<00:58,  2.15it/s]Loading weights:  57%|█████▋    | 166/291 [01:31<01:01,  2.03it/s]Loading weights:  60%|█████▉    | 174/291 [01:35<00:51,  2.27it/s]Loading weights:  60%|██████    | 175/291 [01:35<00:52,  2.20it/s]Loading weights:  63%|██████▎   | 183/291 [01:39<00:48,  2.20it/s]Loading weights:  66%|██████▌   | 192/291 [01:39<00:27,  3.65it/s]Loading weights:  69%|██████▉   | 201/291 [01:40<00:16,  5.36it/s]Loading weights:  72%|███████▏  | 210/291 [01:40<00:10,  7.37it/s]Loading weights:  75%|███████▌  | 219/291 [01:40<00:07,  9.64it/s]Loading weights:  78%|███████▊  | 228/291 [01:41<00:05, 11.94it/s]Loading weights:  81%|████████▏ | 237/291 [01:41<00:03, 14.09it/s]Loading weights:  85%|████████▍ | 246/291 [01:41<00:02, 15.75it/s]Loading weights:  88%|████████▊ | 255/291 [01:42<00:01, 18.11it/s]Loading weights:  91%|█████████ | 264/291 [01:42<00:01, 19.14it/s]Loading weights:  94%|█████████▍| 273/291 [01:43<00:00, 20.83it/s]Loading weights:  97%|█████████▋| 282/291 [01:43<00:00, 22.66it/s]Loading weights: 100%|██████████| 291/291 [01:43<00:00,  2.82it/s]
+layer 0 ours done
+layer 0 stock grouped_mm done
+layer 0 stock batched_mm done
+layer 15 ours done
+layer 15 stock grouped_mm done
+layer 15 stock batched_mm done
+layer 31 ours done
+layer 31 stock grouped_mm done
+layer 31 stock batched_mm done
+| implementation | batch | placements tested | target row output changed | max abs change |
+|---|---|---|---|---|
+| ours | 2 | 240 | 0 | 0.000e+00 |
+| ours | 3 | 240 | 0 | 0.000e+00 |
+| ours | 4 | 240 | 0 | 0.000e+00 |
+| ours | 8 | 240 | 0 | 0.000e+00 |
+| ours | 16 | 240 | 0 | 0.000e+00 |
+| ours | 32 | 240 | 0 | 0.000e+00 |
+| ours | 33 | 240 | 0 | 0.000e+00 |
+| ours | 48 | 240 | 0 | 0.000e+00 |
+| ours | 64 | 240 | 0 | 0.000e+00 |
+| ours | 65 | 240 | 0 | 0.000e+00 |
+| ours | 96 | 240 | 0 | 0.000e+00 |
+| ours | 128 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 2 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 3 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 4 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 8 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 16 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 32 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 33 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 48 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 64 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 65 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 96 | 240 | 0 | 0.000e+00 |
+| stock grouped_mm | 128 | 240 | 0 | 0.000e+00 |
+| stock batched_mm | 2 | 240 | 0 | 0.000e+00 |
+| stock batched_mm | 3 | 240 | 0 | 0.000e+00 |
+| stock batched_mm | 4 | 240 | 0 | 0.000e+00 |
+| stock batched_mm | 8 | 240 | 0 | 0.000e+00 |
+| stock batched_mm | 16 | 240 | 0 | 0.000e+00 |
+| stock batched_mm | 32 | 240 | 0 | 0.000e+00 |
+Saved logs/counting_26498699/batch_invariance.json
+### Process repeat 1
+GPU: NVIDIA H200
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-all-fused/128+graph'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:18,  3.69it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:25, 10.73it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:20, 13.06it/s]Loading weights:  10%|█         | 30/291 [00:02<00:17, 14.54it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:15, 15.82it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:14, 16.35it/s]Loading weights:  20%|█▉        | 57/291 [00:03<00:13, 16.81it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:12, 18.03it/s]Loading weights:  26%|██▌       | 75/291 [00:04<00:12, 17.38it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:10, 19.25it/s]Loading weights:  32%|███▏      | 93/291 [00:05<00:09, 19.93it/s]Loading weights:  35%|███▌      | 102/291 [00:05<00:08, 21.31it/s]Loading weights:  38%|███▊      | 111/291 [00:06<00:08, 21.85it/s]Loading weights:  41%|████      | 120/291 [00:06<00:07, 21.95it/s]Loading weights:  44%|████▍     | 129/291 [00:07<00:07, 22.91it/s]Loading weights:  47%|████▋     | 138/291 [00:07<00:06, 23.11it/s]Loading weights:  51%|█████     | 147/291 [00:07<00:06, 22.85it/s]Loading weights:  54%|█████▎    | 156/291 [00:08<00:05, 23.73it/s]Loading weights:  57%|█████▋    | 165/291 [00:08<00:05, 23.78it/s]Loading weights:  60%|█████▉    | 174/291 [00:09<00:05, 23.34it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:04, 23.18it/s]Loading weights:  66%|██████▌   | 192/291 [00:09<00:04, 23.73it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:03, 23.57it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:03, 23.94it/s]Loading weights:  75%|███████▌  | 219/291 [00:10<00:02, 24.51it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:02, 23.44it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:02, 23.68it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:01, 24.67it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 23.67it/s]Loading weights:  91%|█████████ | 264/291 [00:12<00:01, 23.54it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:00, 23.70it/s]Loading weights:  97%|█████████▋| 282/291 [00:13<00:00, 25.06it/s]Loading weights: 100%|██████████| 291/291 [00:13<00:00, 21.55it/s]
+Default Transformers experts implementation: grouped_mm
+
+=== batch=96; prompt=128; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 631.09 ms, decode 3487.93 ms, total 4.1190 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 621.65 ms, decode 3492.38 ms, total 4.1140 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 629.10 ms, decode 3491.44 ms, total 4.1205 s
+  median: TTFT 629.10 ms, TPOT 55.420 ms, total 4.1190 s, 1491.61 output tok/s; capture 0 ms; peak 92.53 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-grouped_mm+graph:
+  run 1: TTFT 616.37 ms, decode 3328.83 ms, total 3.9452 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 631.64 ms, decode 3329.68 ms, total 3.9613 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 629.52 ms, decode 3329.32 ms, total 3.9588 s
+  median: TTFT 629.52 ms, TPOT 52.846 ms, total 3.9588 s, 1551.97 output tok/s; capture 804 ms; peak 92.53 GiB; vs reference: 1.04x total, 1.05x TPOT; tokens: 694 of 6144 tokens differ; first at request 7, output position 33
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 619.69 ms, decode 2554.83 ms, total 3.1745 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 637.47 ms, decode 2548.75 ms, total 3.1862 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 648.18 ms, decode 2548.55 ms, total 3.1967 s
+  median: TTFT 637.47 ms, TPOT 40.456 ms, total 3.1862 s, 1928.30 output tok/s; capture 768 ms; peak 92.53 GiB; vs reference: 1.29x total, 1.37x TPOT; tokens: 539 of 6144 tokens differ; first at request 2, output position 29
+
+=== batch=128; prompt=128; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 848.04 ms, decode 3775.46 ms, total 4.6235 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 851.38 ms, decode 3773.77 ms, total 4.6251 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 847.78 ms, decode 3768.75 ms, total 4.6165 s
+  median: TTFT 848.04 ms, TPOT 59.901 ms, total 4.6235 s, 1771.82 output tok/s; capture 0 ms; peak 94.38 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-grouped_mm+graph:
+  run 1: TTFT 833.74 ms, decode 3598.51 ms, total 4.4322 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 855.43 ms, decode 3595.38 ms, total 4.4508 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 855.82 ms, decode 3594.94 ms, total 4.4508 s
+  median: TTFT 855.43 ms, TPOT 57.070 ms, total 4.4508 s, 1840.59 output tok/s; capture 1031 ms; peak 94.38 GiB; vs reference: 1.04x total, 1.05x TPOT; tokens: 861 of 8192 tokens differ; first at request 0, output position 45
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 831.95 ms, decode 2898.19 ms, total 3.7301 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 862.09 ms, decode 2888.87 ms, total 3.7510 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 860.61 ms, decode 2884.33 ms, total 3.7449 s
+  median: TTFT 860.61 ms, TPOT 45.855 ms, total 3.7449 s, 2187.48 output tok/s; capture 1010 ms; peak 94.38 GiB; vs reference: 1.23x total, 1.31x TPOT; tokens: 838 of 8192 tokens differ; first at request 0, output position 45
+
+Saved logs/counting_26498699/speed_p128_b96-128_r1.csv
+GPU: NVIDIA H200
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-all-fused/128+graph'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:13,  3.92it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:24, 11.45it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:20, 13.25it/s]Loading weights:  10%|█         | 30/291 [00:02<00:17, 15.27it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:15, 16.40it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:14, 16.99it/s]Loading weights:  20%|█▉        | 57/291 [00:03<00:13, 17.34it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:13, 17.31it/s]Loading weights:  26%|██▌       | 75/291 [00:04<00:12, 17.37it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:10, 19.14it/s]Loading weights:  32%|███▏      | 93/291 [00:05<00:09, 20.82it/s]Loading weights:  35%|███▌      | 102/291 [00:05<00:08, 21.42it/s]Loading weights:  38%|███▊      | 111/291 [00:06<00:08, 21.80it/s]Loading weights:  41%|████      | 120/291 [00:06<00:07, 22.02it/s]Loading weights:  44%|████▍     | 129/291 [00:07<00:07, 22.31it/s]Loading weights:  47%|████▋     | 138/291 [00:07<00:06, 22.06it/s]Loading weights:  51%|█████     | 147/291 [00:07<00:06, 23.09it/s]Loading weights:  54%|█████▎    | 156/291 [00:08<00:05, 22.97it/s]Loading weights:  57%|█████▋    | 165/291 [00:08<00:05, 23.42it/s]Loading weights:  60%|█████▉    | 174/291 [00:08<00:05, 22.97it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:04, 24.68it/s]Loading weights:  66%|██████▌   | 192/291 [00:09<00:04, 23.01it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:03, 23.62it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:03, 24.02it/s]Loading weights:  75%|███████▌  | 219/291 [00:10<00:03, 23.94it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:02, 23.56it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:02, 23.68it/s]Loading weights:  85%|████████▍ | 246/291 [00:11<00:01, 23.74it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 24.06it/s]Loading weights:  91%|█████████ | 264/291 [00:12<00:01, 23.68it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:00, 23.42it/s]Loading weights:  97%|█████████▋| 282/291 [00:13<00:00, 24.73it/s]Loading weights: 100%|██████████| 291/291 [00:13<00:00, 21.61it/s]
+Default Transformers experts implementation: grouped_mm
+
+=== batch=128; prompt=512; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 3585.61 ms, decode 5694.12 ms, total 9.2797 s
+  run 2: TTFT 3572.08 ms, decode 5694.64 ms, total 9.2667 s
+  run 3: TTFT 3568.57 ms, decode 5691.61 ms, total 9.2602 s
+  median: TTFT 3572.08 ms, TPOT 90.383 ms, total 9.2667 s, 884.02 output tok/s; capture 0 ms; peak 113.15 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-grouped_mm+graph:
+  run 1: TTFT 3575.93 ms, decode 5502.41 ms, total 9.0783 s
+  run 2: TTFT 3571.78 ms, decode 5501.93 ms, total 9.0737 s
+  run 3: TTFT 3575.10 ms, decode 5505.23 ms, total 9.0803 s
+  median: TTFT 3575.10 ms, TPOT 87.340 ms, total 9.0783 s, 902.37 output tok/s; capture 3840 ms; peak 113.15 GiB; vs reference: 1.02x total, 1.03x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 3586.74 ms, decode 4895.12 ms, total 8.4819 s
+  run 2: TTFT 3574.18 ms, decode 4896.86 ms, total 8.4710 s
+  run 3: TTFT 3570.48 ms, decode 4893.28 ms, total 8.4638 s
+  median: TTFT 3574.18 ms, TPOT 77.700 ms, total 8.4710 s, 967.06 output tok/s; capture 3801 ms; peak 113.15 GiB; vs reference: 1.09x total, 1.16x TPOT; tokens: exact match
+
+Saved logs/counting_26498699/speed_p512_b128_r1.csv
+### Process repeat 2
+GPU: NVIDIA H200
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-all-fused/128+graph'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:15,  3.82it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:24, 11.22it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:19, 13.81it/s]Loading weights:  10%|█         | 30/291 [00:02<00:17, 14.71it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:15, 15.90it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:14, 16.58it/s]Loading weights:  20%|█▉        | 57/291 [00:03<00:13, 16.75it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:12, 17.31it/s]Loading weights:  26%|██▌       | 75/291 [00:04<00:11, 18.25it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:10, 18.92it/s]Loading weights:  32%|███▏      | 93/291 [00:05<00:09, 20.70it/s]Loading weights:  35%|███▌      | 102/291 [00:05<00:09, 20.90it/s]Loading weights:  38%|███▊      | 111/291 [00:06<00:08, 21.73it/s]Loading weights:  41%|████      | 120/291 [00:06<00:07, 22.06it/s]Loading weights:  44%|████▍     | 129/291 [00:07<00:07, 22.65it/s]Loading weights:  47%|████▋     | 138/291 [00:07<00:06, 22.93it/s]Loading weights:  51%|█████     | 147/291 [00:07<00:06, 23.48it/s]Loading weights:  54%|█████▎    | 156/291 [00:08<00:05, 23.02it/s]Loading weights:  57%|█████▋    | 165/291 [00:08<00:05, 23.28it/s]Loading weights:  60%|█████▉    | 174/291 [00:08<00:04, 23.77it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:04, 23.84it/s]Loading weights:  66%|██████▌   | 192/291 [00:09<00:04, 24.45it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:03, 24.12it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:03, 23.88it/s]Loading weights:  75%|███████▌  | 219/291 [00:10<00:03, 23.91it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:02, 23.87it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:02, 23.66it/s]Loading weights:  85%|████████▍ | 246/291 [00:11<00:01, 23.51it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 23.68it/s]Loading weights:  91%|█████████ | 264/291 [00:12<00:01, 24.09it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:00, 24.11it/s]Loading weights:  97%|█████████▋| 282/291 [00:13<00:00, 25.01it/s]Loading weights: 100%|██████████| 291/291 [00:13<00:00, 21.66it/s]
+Default Transformers experts implementation: grouped_mm
+
+=== batch=96; prompt=128; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 635.11 ms, decode 3496.06 ms, total 4.1312 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 625.53 ms, decode 3498.47 ms, total 4.1240 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 623.37 ms, decode 3496.24 ms, total 4.1196 s
+  median: TTFT 625.53 ms, TPOT 55.496 ms, total 4.1240 s, 1489.82 output tok/s; capture 0 ms; peak 92.53 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-grouped_mm+graph:
+  run 1: TTFT 621.37 ms, decode 3328.65 ms, total 3.9500 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 627.30 ms, decode 3328.06 ms, total 3.9554 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 626.00 ms, decode 3332.21 ms, total 3.9582 s
+  median: TTFT 626.00 ms, TPOT 52.836 ms, total 3.9554 s, 1553.34 output tok/s; capture 808 ms; peak 92.53 GiB; vs reference: 1.04x total, 1.05x TPOT; tokens: 694 of 6144 tokens differ; first at request 0, output position 45
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 627.16 ms, decode 2555.93 ms, total 3.1831 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 647.75 ms, decode 2551.27 ms, total 3.1990 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 646.56 ms, decode 2550.81 ms, total 3.1974 s
+  median: TTFT 646.56 ms, TPOT 40.496 ms, total 3.1974 s, 1921.58 output tok/s; capture 765 ms; peak 92.53 GiB; vs reference: 1.29x total, 1.37x TPOT; tokens: 629 of 6144 tokens differ; first at request 1, output position 43
+
+=== batch=128; prompt=128; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 848.76 ms, decode 3768.07 ms, total 4.6168 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 852.78 ms, decode 3769.94 ms, total 4.6227 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 852.58 ms, decode 3771.69 ms, total 4.6243 s
+  median: TTFT 852.58 ms, TPOT 59.840 ms, total 4.6227 s, 1772.11 output tok/s; capture 0 ms; peak 94.38 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-grouped_mm+graph:
+  run 1: TTFT 834.42 ms, decode 3598.74 ms, total 4.4332 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 859.47 ms, decode 3595.91 ms, total 4.4554 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 853.90 ms, decode 3593.94 ms, total 4.4478 s
+  median: TTFT 853.90 ms, TPOT 57.078 ms, total 4.4478 s, 1841.79 output tok/s; capture 1029 ms; peak 94.38 GiB; vs reference: 1.04x total, 1.05x TPOT; tokens: 901 of 8192 tokens differ; first at request 7, output position 33
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 843.59 ms, decode 2891.23 ms, total 3.7348 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 863.14 ms, decode 2888.89 ms, total 3.7520 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 863.28 ms, decode 2884.97 ms, total 3.7483 s
+  median: TTFT 863.14 ms, TPOT 45.855 ms, total 3.7483 s, 2185.55 output tok/s; capture 1002 ms; peak 94.38 GiB; vs reference: 1.23x total, 1.30x TPOT; tokens: 766 of 8192 tokens differ; first at request 0, output position 45
+
+Saved logs/counting_26498699/speed_p128_b96-128_r2.csv
+GPU: NVIDIA H200
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-all-fused/128+graph'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:14,  3.86it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:25, 10.85it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:20, 13.48it/s]Loading weights:  10%|█         | 30/291 [00:02<00:17, 14.91it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:15, 15.83it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:14, 16.54it/s]Loading weights:  20%|█▉        | 57/291 [00:03<00:13, 16.87it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:13, 17.14it/s]Loading weights:  26%|██▌       | 75/291 [00:04<00:12, 17.93it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:10, 19.24it/s]Loading weights:  32%|███▏      | 93/291 [00:05<00:09, 20.30it/s]Loading weights:  35%|███▌      | 102/291 [00:05<00:08, 21.25it/s]Loading weights:  38%|███▊      | 111/291 [00:06<00:08, 21.75it/s]Loading weights:  41%|████      | 120/291 [00:06<00:07, 21.79it/s]Loading weights:  44%|████▍     | 129/291 [00:07<00:07, 22.18it/s]Loading weights:  47%|████▋     | 138/291 [00:07<00:06, 22.57it/s]Loading weights:  51%|█████     | 147/291 [00:07<00:06, 22.96it/s]Loading weights:  54%|█████▎    | 156/291 [00:08<00:05, 23.45it/s]Loading weights:  57%|█████▋    | 165/291 [00:08<00:05, 22.97it/s]Loading weights:  60%|█████▉    | 174/291 [00:09<00:04, 23.53it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:04, 23.44it/s]Loading weights:  66%|██████▌   | 192/291 [00:09<00:03, 25.07it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:03, 23.88it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:03, 23.95it/s]Loading weights:  75%|███████▌  | 219/291 [00:10<00:03, 23.60it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:02, 24.21it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:02, 23.59it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:01, 24.24it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 23.31it/s]Loading weights:  91%|█████████ | 264/291 [00:12<00:01, 23.74it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:00, 23.75it/s]Loading weights:  97%|█████████▋| 282/291 [00:13<00:00, 24.75it/s]Loading weights: 100%|██████████| 291/291 [00:13<00:00, 21.56it/s]
+Default Transformers experts implementation: grouped_mm
+
+=== batch=128; prompt=512; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 3590.68 ms, decode 5681.11 ms, total 9.2718 s
+  run 2: TTFT 3564.18 ms, decode 5692.77 ms, total 9.2569 s
+  run 3: TTFT 3573.06 ms, decode 5684.30 ms, total 9.2574 s
+  median: TTFT 3573.06 ms, TPOT 90.227 ms, total 9.2574 s, 884.92 output tok/s; capture 0 ms; peak 113.15 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-grouped_mm+graph:
+  run 1: TTFT 3558.49 ms, decode 5501.15 ms, total 9.0596 s
+  run 2: TTFT 3564.00 ms, decode 5503.01 ms, total 9.0670 s
+  run 3: TTFT 3572.71 ms, decode 5501.30 ms, total 9.0740 s
+  median: TTFT 3564.00 ms, TPOT 87.322 ms, total 9.0670 s, 903.50 output tok/s; capture 3840 ms; peak 113.15 GiB; vs reference: 1.02x total, 1.03x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 3576.25 ms, decode 4889.11 ms, total 8.4654 s
+  run 2: TTFT 3577.20 ms, decode 4889.82 ms, total 8.4670 s
+  run 3: TTFT 3572.63 ms, decode 4888.96 ms, total 8.4616 s
+  median: TTFT 3576.25 ms, TPOT 77.605 ms, total 8.4654 s, 967.71 output tok/s; capture 3800 ms; peak 113.15 GiB; vs reference: 1.09x total, 1.16x TPOT; tokens: exact match
+
+Saved logs/counting_26498699/speed_p512_b128_r2.csv
+### Process repeat 3
+GPU: NVIDIA H200
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-all-fused/128+graph'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:15,  3.84it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:26, 10.68it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:20, 13.32it/s]Loading weights:  10%|█         | 30/291 [00:02<00:16, 15.44it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:16, 15.69it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:14, 16.58it/s]Loading weights:  20%|█▉        | 57/291 [00:03<00:14, 16.69it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:13, 17.00it/s]Loading weights:  26%|██▌       | 75/291 [00:04<00:12, 17.78it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:10, 19.13it/s]Loading weights:  32%|███▏      | 93/291 [00:05<00:09, 20.18it/s]Loading weights:  35%|███▌      | 102/291 [00:05<00:09, 20.98it/s]Loading weights:  38%|███▊      | 111/291 [00:06<00:08, 21.76it/s]Loading weights:  41%|████      | 120/291 [00:06<00:07, 22.09it/s]Loading weights:  44%|████▍     | 129/291 [00:07<00:07, 22.40it/s]Loading weights:  47%|████▋     | 138/291 [00:07<00:06, 22.69it/s]Loading weights:  51%|█████     | 147/291 [00:07<00:06, 23.28it/s]Loading weights:  54%|█████▎    | 156/291 [00:08<00:05, 22.86it/s]Loading weights:  57%|█████▋    | 165/291 [00:08<00:05, 23.16it/s]Loading weights:  60%|█████▉    | 174/291 [00:09<00:05, 23.11it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:04, 23.89it/s]Loading weights:  66%|██████▌   | 192/291 [00:09<00:04, 23.62it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:03, 24.05it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:03, 24.11it/s]Loading weights:  75%|███████▌  | 219/291 [00:10<00:03, 23.74it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:02, 24.04it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:02, 23.76it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:01, 23.27it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 24.04it/s]Loading weights:  91%|█████████ | 264/291 [00:12<00:01, 24.03it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:00, 24.00it/s]Loading weights:  97%|█████████▋| 282/291 [00:13<00:00, 24.91it/s]Loading weights: 100%|██████████| 291/291 [00:13<00:00, 21.53it/s]
+Default Transformers experts implementation: grouped_mm
+
+=== batch=96; prompt=128; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 633.42 ms, decode 3514.12 ms, total 4.1475 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 630.23 ms, decode 3518.35 ms, total 4.1486 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 627.14 ms, decode 3517.13 ms, total 4.1443 s
+  median: TTFT 630.23 ms, TPOT 55.827 ms, total 4.1475 s, 1481.36 output tok/s; capture 0 ms; peak 92.53 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-grouped_mm+graph:
+  run 1: TTFT 619.38 ms, decode 3326.38 ms, total 3.9458 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 631.89 ms, decode 3330.32 ms, total 3.9622 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 633.82 ms, decode 3330.81 ms, total 3.9646 s
+  median: TTFT 631.89 ms, TPOT 52.862 ms, total 3.9622 s, 1550.65 output tok/s; capture 795 ms; peak 92.53 GiB; vs reference: 1.05x total, 1.06x TPOT; tokens: 834 of 6144 tokens differ; first at request 2, output position 29
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 622.39 ms, decode 2555.50 ms, total 3.1779 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 633.75 ms, decode 2549.41 ms, total 3.1832 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 649.96 ms, decode 2549.05 ms, total 3.1990 s
+  median: TTFT 633.75 ms, TPOT 40.467 ms, total 3.1832 s, 1930.16 output tok/s; capture 760 ms; peak 92.53 GiB; vs reference: 1.30x total, 1.38x TPOT; tokens: 815 of 6144 tokens differ; first at request 1, output position 43
+
+=== batch=128; prompt=128; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 842.01 ms, decode 3782.66 ms, total 4.6247 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 851.10 ms, decode 3784.34 ms, total 4.6354 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 852.02 ms, decode 3781.70 ms, total 4.6337 s
+  median: TTFT 851.10 ms, TPOT 60.042 ms, total 4.6337 s, 1767.91 output tok/s; capture 0 ms; peak 94.38 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-grouped_mm+graph:
+  run 1: TTFT 835.53 ms, decode 3597.57 ms, total 4.4331 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 860.35 ms, decode 3594.09 ms, total 4.4544 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 855.80 ms, decode 3593.96 ms, total 4.4498 s
+  median: TTFT 855.80 ms, TPOT 57.049 ms, total 4.4498 s, 1841.00 output tok/s; capture 1034 ms; peak 94.38 GiB; vs reference: 1.04x total, 1.05x TPOT; tokens: 701 of 8192 tokens differ; first at request 11, output position 32
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 840.37 ms, decode 2893.61 ms, total 3.7340 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 866.49 ms, decode 2885.33 ms, total 3.7518 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 861.59 ms, decode 2889.32 ms, total 3.7509 s
+  median: TTFT 861.59 ms, TPOT 45.862 ms, total 3.7509 s, 2184.00 output tok/s; capture 1004 ms; peak 94.38 GiB; vs reference: 1.24x total, 1.31x TPOT; tokens: 786 of 8192 tokens differ; first at request 7, output position 33
+
+Saved logs/counting_26498699/speed_p128_b96-128_r3.csv
+GPU: NVIDIA H200
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-all-fused/128+graph'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:16,  3.76it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:25, 10.98it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:20, 13.39it/s]Loading weights:  10%|█         | 30/291 [00:02<00:17, 14.86it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:16, 15.66it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:14, 16.86it/s]Loading weights:  20%|█▉        | 57/291 [00:03<00:13, 16.93it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:13, 17.23it/s]Loading weights:  26%|██▌       | 75/291 [00:04<00:11, 18.24it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:10, 18.90it/s]Loading weights:  32%|███▏      | 93/291 [00:05<00:09, 20.66it/s]Loading weights:  35%|███▌      | 102/291 [00:05<00:08, 21.08it/s]Loading weights:  38%|███▊      | 111/291 [00:06<00:08, 21.89it/s]Loading weights:  41%|████      | 120/291 [00:06<00:07, 22.16it/s]Loading weights:  44%|████▍     | 129/291 [00:07<00:07, 23.00it/s]Loading weights:  47%|████▋     | 138/291 [00:07<00:06, 22.58it/s]Loading weights:  51%|█████     | 147/291 [00:07<00:06, 23.25it/s]Loading weights:  54%|█████▎    | 156/291 [00:08<00:05, 23.41it/s]Loading weights:  57%|█████▋    | 165/291 [00:08<00:05, 23.23it/s]Loading weights:  60%|█████▉    | 174/291 [00:09<00:05, 22.92it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:04, 23.84it/s]Loading weights:  66%|██████▌   | 192/291 [00:09<00:04, 23.61it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:03, 24.05it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:03, 24.04it/s]Loading weights:  75%|███████▌  | 219/291 [00:10<00:02, 24.11it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:02, 24.62it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:02, 23.29it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:01, 23.76it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 23.88it/s]Loading weights:  91%|█████████ | 264/291 [00:12<00:01, 23.65it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:00, 23.79it/s]Loading weights:  97%|█████████▋| 282/291 [00:13<00:00, 25.04it/s]Loading weights: 100%|██████████| 291/291 [00:13<00:00, 21.62it/s]
+Default Transformers experts implementation: grouped_mm
+
+=== batch=128; prompt=512; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 3582.43 ms, decode 5702.93 ms, total 9.2854 s
+  run 2: TTFT 3579.15 ms, decode 5699.37 ms, total 9.2785 s
+  run 3: TTFT 3580.53 ms, decode 5700.68 ms, total 9.2812 s
+  median: TTFT 3580.53 ms, TPOT 90.487 ms, total 9.2812 s, 882.64 output tok/s; capture 0 ms; peak 113.15 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-grouped_mm+graph:
+  run 1: TTFT 3571.00 ms, decode 5499.28 ms, total 9.0703 s
+  run 2: TTFT 3568.88 ms, decode 5501.07 ms, total 9.0699 s
+  run 3: TTFT 3570.41 ms, decode 5504.92 ms, total 9.0753 s
+  median: TTFT 3570.41 ms, TPOT 87.319 ms, total 9.0703 s, 903.17 output tok/s; capture 3844 ms; peak 113.15 GiB; vs reference: 1.02x total, 1.04x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 3572.60 ms, decode 4889.64 ms, total 8.4622 s
+  run 2: TTFT 3576.32 ms, decode 4888.03 ms, total 8.4644 s
+  run 3: TTFT 3578.73 ms, decode 4890.41 ms, total 8.4691 s
+  median: TTFT 3576.32 ms, TPOT 77.613 ms, total 8.4644 s, 967.82 output tok/s; capture 3804 ms; peak 113.15 GiB; vs reference: 1.10x total, 1.17x TPOT; tokens: exact match
+
+Saved logs/counting_26498699/speed_p512_b128_r3.csv
+### Process repeat 4
+GPU: NVIDIA H200
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-all-fused/128+graph'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:15,  3.81it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:25, 10.79it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:21, 12.84it/s]Loading weights:  10%|█         | 30/291 [00:02<00:17, 14.85it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:16, 15.56it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:14, 16.37it/s]Loading weights:  20%|█▉        | 57/291 [00:03<00:13, 17.28it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:13, 17.22it/s]Loading weights:  26%|██▌       | 75/291 [00:04<00:11, 18.19it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:10, 19.64it/s]Loading weights:  32%|███▏      | 93/291 [00:05<00:09, 20.40it/s]Loading weights:  35%|███▌      | 102/291 [00:05<00:08, 21.09it/s]Loading weights:  38%|███▊      | 111/291 [00:06<00:08, 21.58it/s]Loading weights:  41%|████      | 120/291 [00:06<00:07, 21.93it/s]Loading weights:  44%|████▍     | 129/291 [00:07<00:07, 22.25it/s]Loading weights:  47%|████▋     | 138/291 [00:07<00:06, 22.37it/s]Loading weights:  51%|█████     | 147/291 [00:07<00:06, 23.06it/s]Loading weights:  54%|█████▎    | 156/291 [00:08<00:05, 23.26it/s]Loading weights:  57%|█████▋    | 165/291 [00:08<00:05, 23.43it/s]Loading weights:  60%|█████▉    | 174/291 [00:09<00:04, 23.54it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:04, 23.40it/s]Loading weights:  66%|██████▌   | 192/291 [00:09<00:04, 23.88it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:03, 23.93it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:03, 24.29it/s]Loading weights:  75%|███████▌  | 219/291 [00:10<00:03, 23.87it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:02, 23.56it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:02, 24.05it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:01, 23.45it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 23.87it/s]Loading weights:  91%|█████████ | 264/291 [00:12<00:01, 23.59it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:00, 24.29it/s]Loading weights:  97%|█████████▋| 282/291 [00:13<00:00, 24.82it/s]Loading weights: 100%|██████████| 291/291 [00:13<00:00, 21.54it/s]
+Default Transformers experts implementation: grouped_mm
+
+=== batch=96; prompt=128; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 634.84 ms, decode 3489.09 ms, total 4.1239 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 626.21 ms, decode 3491.01 ms, total 4.1172 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 626.51 ms, decode 3490.56 ms, total 4.1171 s
+  median: TTFT 626.51 ms, TPOT 55.406 ms, total 4.1172 s, 1492.27 output tok/s; capture 0 ms; peak 92.53 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-grouped_mm+graph:
+  run 1: TTFT 620.08 ms, decode 3329.92 ms, total 3.9500 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 633.97 ms, decode 3330.75 ms, total 3.9647 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 629.66 ms, decode 3330.67 ms, total 3.9603 s
+  median: TTFT 629.66 ms, TPOT 52.868 ms, total 3.9603 s, 1551.38 output tok/s; capture 800 ms; peak 92.53 GiB; vs reference: 1.04x total, 1.05x TPOT; tokens: 563 of 6144 tokens differ; first at request 1, output position 43
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 621.67 ms, decode 2555.95 ms, total 3.1776 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 635.24 ms, decode 2550.09 ms, total 3.1853 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 647.31 ms, decode 2548.01 ms, total 3.1953 s
+  median: TTFT 635.24 ms, TPOT 40.478 ms, total 3.1853 s, 1928.84 output tok/s; capture 756 ms; peak 92.53 GiB; vs reference: 1.29x total, 1.37x TPOT; tokens: 689 of 6144 tokens differ; first at request 6, output position 49
+
+=== batch=128; prompt=128; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 850.70 ms, decode 3759.48 ms, total 4.6102 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 849.28 ms, decode 3762.81 ms, total 4.6121 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 844.93 ms, decode 3762.04 ms, total 4.6070 s
+  median: TTFT 849.28 ms, TPOT 59.715 ms, total 4.6102 s, 1776.94 output tok/s; capture 0 ms; peak 94.38 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-grouped_mm+graph:
+  run 1: TTFT 829.04 ms, decode 3604.80 ms, total 4.4338 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 852.46 ms, decode 3596.67 ms, total 4.4491 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 845.42 ms, decode 3598.53 ms, total 4.4440 s
+  median: TTFT 845.42 ms, TPOT 57.120 ms, total 4.4440 s, 1843.40 output tok/s; capture 1025 ms; peak 94.38 GiB; vs reference: 1.04x total, 1.05x TPOT; tokens: 726 of 8192 tokens differ; first at request 1, output position 43
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 833.60 ms, decode 2899.62 ms, total 3.7332 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 862.85 ms, decode 2883.36 ms, total 3.7462 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 860.93 ms, decode 2885.77 ms, total 3.7467 s
+  median: TTFT 860.93 ms, TPOT 45.806 ms, total 3.7462 s, 2186.74 output tok/s; capture 1000 ms; peak 94.38 GiB; vs reference: 1.23x total, 1.30x TPOT; tokens: 893 of 8192 tokens differ; first at request 7, output position 33
+
+Saved logs/counting_26498699/speed_p128_b96-128_r4.csv
+### Process repeat 5
+GPU: NVIDIA H200
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-all-fused/128+graph'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:15,  3.83it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:25, 11.11it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:20, 13.27it/s]Loading weights:  10%|█         | 30/291 [00:02<00:17, 14.65it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:16, 15.36it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:14, 16.38it/s]Loading weights:  20%|█▉        | 57/291 [00:03<00:14, 16.42it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:13, 16.79it/s]Loading weights:  26%|██▌       | 75/291 [00:04<00:11, 18.24it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:10, 19.28it/s]Loading weights:  32%|███▏      | 93/291 [00:05<00:09, 20.52it/s]Loading weights:  35%|███▌      | 102/291 [00:05<00:08, 21.18it/s]Loading weights:  38%|███▊      | 111/291 [00:06<00:08, 21.66it/s]Loading weights:  41%|████      | 120/291 [00:06<00:07, 21.70it/s]Loading weights:  44%|████▍     | 129/291 [00:07<00:07, 22.38it/s]Loading weights:  47%|████▋     | 138/291 [00:07<00:06, 22.64it/s]Loading weights:  51%|█████     | 147/291 [00:07<00:06, 22.69it/s]Loading weights:  54%|█████▎    | 156/291 [00:08<00:05, 23.02it/s]Loading weights:  57%|█████▋    | 165/291 [00:08<00:05, 23.51it/s]Loading weights:  60%|█████▉    | 174/291 [00:09<00:04, 23.58it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:04, 23.70it/s]Loading weights:  66%|██████▌   | 192/291 [00:09<00:04, 23.71it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:03, 23.59it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:03, 23.13it/s]Loading weights:  75%|███████▌  | 219/291 [00:10<00:02, 24.19it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:02, 23.49it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:02, 23.93it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:01, 23.92it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 24.21it/s]Loading weights:  91%|█████████ | 264/291 [00:12<00:01, 23.54it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:00, 23.95it/s]Loading weights:  97%|█████████▋| 282/291 [00:13<00:00, 24.79it/s]Loading weights: 100%|██████████| 291/291 [00:13<00:00, 21.47it/s]
+Default Transformers experts implementation: grouped_mm
+
+=== batch=96; prompt=128; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 632.94 ms, decode 3514.74 ms, total 4.1477 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 624.79 ms, decode 3515.31 ms, total 4.1401 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 627.13 ms, decode 3514.97 ms, total 4.1421 s
+  median: TTFT 627.13 ms, TPOT 55.793 ms, total 4.1421 s, 1483.31 output tok/s; capture 0 ms; peak 92.53 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-grouped_mm+graph:
+  run 1: TTFT 618.87 ms, decode 3328.41 ms, total 3.9473 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 629.53 ms, decode 3331.75 ms, total 3.9613 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 629.46 ms, decode 3332.95 ms, total 3.9624 s
+  median: TTFT 629.46 ms, TPOT 52.885 ms, total 3.9613 s, 1551.01 output tok/s; capture 816 ms; peak 92.53 GiB; vs reference: 1.05x total, 1.05x TPOT; tokens: 865 of 6144 tokens differ; first at request 1, output position 43
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 621.57 ms, decode 2553.83 ms, total 3.1754 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 637.56 ms, decode 2548.84 ms, total 3.1864 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 648.56 ms, decode 2548.36 ms, total 3.1969 s
+  median: TTFT 637.56 ms, TPOT 40.458 ms, total 3.1864 s, 1928.19 output tok/s; capture 751 ms; peak 92.53 GiB; vs reference: 1.30x total, 1.38x TPOT; tokens: 546 of 6144 tokens differ; first at request 1, output position 43
+
+=== batch=128; prompt=128; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 852.02 ms, decode 3782.81 ms, total 4.6348 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 850.86 ms, decode 3782.05 ms, total 4.6329 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 849.47 ms, decode 3778.62 ms, total 4.6281 s
+  median: TTFT 850.86 ms, TPOT 60.033 ms, total 4.6329 s, 1768.22 output tok/s; capture 0 ms; peak 94.38 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-grouped_mm+graph:
+  run 1: TTFT 837.39 ms, decode 3603.48 ms, total 4.4409 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 857.88 ms, decode 3594.46 ms, total 4.4523 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 853.29 ms, decode 3597.55 ms, total 4.4508 s
+  median: TTFT 853.29 ms, TPOT 57.104 ms, total 4.4508 s, 1840.55 output tok/s; capture 1029 ms; peak 94.38 GiB; vs reference: 1.04x total, 1.05x TPOT; tokens: 917 of 8192 tokens differ; first at request 2, output position 29
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 837.95 ms, decode 2894.26 ms, total 3.7322 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 866.74 ms, decode 2883.24 ms, total 3.7500 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 863.99 ms, decode 2883.62 ms, total 3.7476 s
+  median: TTFT 863.99 ms, TPOT 45.772 ms, total 3.7476 s, 2185.92 output tok/s; capture 1005 ms; peak 94.38 GiB; vs reference: 1.24x total, 1.31x TPOT; tokens: 1192 of 8192 tokens differ; first at request 2, output position 29
+
+Saved logs/counting_26498699/speed_p128_b96-128_r5.csv
+### Energy process repeat 1
+GPU: NVIDIA H200
+Idle GPU power before loading the model: 120.4 W
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-all-fused/128+graph'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:15,  3.80it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:26, 10.67it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:19, 13.53it/s]Loading weights:  10%|█         | 30/291 [00:02<00:17, 14.97it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:16, 15.71it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:14, 16.68it/s]Loading weights:  20%|█▉        | 57/291 [00:03<00:13, 17.04it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:12, 17.54it/s]Loading weights:  26%|██▌       | 75/291 [00:04<00:11, 18.00it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:10, 19.94it/s]Loading weights:  32%|███▏      | 93/291 [00:05<00:09, 20.35it/s]Loading weights:  35%|███▌      | 102/291 [00:05<00:09, 20.80it/s]Loading weights:  38%|███▊      | 111/291 [00:06<00:08, 21.69it/s]Loading weights:  41%|████      | 120/291 [00:06<00:08, 21.29it/s]Loading weights:  44%|████▍     | 129/291 [00:07<00:07, 22.33it/s]Loading weights:  47%|████▋     | 138/291 [00:07<00:06, 22.90it/s]Loading weights:  51%|█████     | 147/291 [00:07<00:06, 23.21it/s]Loading weights:  54%|█████▎    | 156/291 [00:08<00:05, 23.36it/s]Loading weights:  57%|█████▋    | 165/291 [00:08<00:05, 23.45it/s]Loading weights:  60%|█████▉    | 174/291 [00:08<00:04, 23.61it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:04, 23.75it/s]Loading weights:  66%|██████▌   | 192/291 [00:09<00:04, 23.79it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:03, 23.90it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:03, 24.25it/s]Loading weights:  75%|███████▌  | 219/291 [00:10<00:03, 23.61it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:02, 23.67it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:02, 24.07it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:01, 23.44it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 23.88it/s]Loading weights:  91%|█████████ | 264/291 [00:12<00:01, 23.89it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:00, 23.66it/s]Loading weights:  97%|█████████▋| 282/291 [00:13<00:00, 24.95it/s]Loading weights: 100%|██████████| 291/291 [00:13<00:00, 21.60it/s]
+Default Transformers experts implementation: grouped_mm
+
+=== batch=96; prompt=128; new tokens=256; repeats=3 ===
+stock-default:
+  run 1: TTFT 641.53 ms, decode 17373.11 ms, total 18.0146 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 627.82 ms, decode 17377.22 ms, total 18.0050 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 625.73 ms, decode 17380.28 ms, total 18.0060 s
+  median: TTFT 627.82 ms, TPOT 68.146 ms, total 18.0060 s, 1364.88 output tok/s; capture 0 ms; peak 94.78 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+  energy: decode 0.4152 J/token (runs 0.41466;0.41515;0.41574), mean 584.8 W, >= 693 power samples per run
+stock-grouped_mm+graph:
+  run 1: TTFT 619.80 ms, decode 16629.94 ms, total 17.2497 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 632.15 ms, decode 16633.26 ms, total 17.2654 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 624.53 ms, decode 16632.55 ms, total 17.2571 s
+  median: TTFT 624.53 ms, TPOT 65.226 ms, total 17.2571 s, 1424.11 output tok/s; capture 847 ms; peak 94.78 GiB; vs reference: 1.04x total, 1.04x TPOT; tokens: 12864 of 24576 tokens differ; first at request 0, output position 45
+  energy: decode 0.4154 J/token (runs 0.41391;0.41537;0.41701), mean 611.3 W, >= 663 power samples per run
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 621.80 ms, decode 13427.95 ms, total 14.0497 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 641.20 ms, decode 13430.35 ms, total 14.0715 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 647.73 ms, decode 13428.51 ms, total 14.0762 s
+  median: TTFT 641.20 ms, TPOT 52.661 ms, total 14.0715 s, 1746.50 output tok/s; capture 795 ms; peak 94.78 GiB; vs reference: 1.28x total, 1.29x TPOT; tokens: 12066 of 24576 tokens differ; first at request 0, output position 45
+  energy: decode 0.3591 J/token (runs 0.35953;0.35909;0.35665), mean 654.5 W, >= 535 power samples per run
+
+Saved logs/counting_26498699/energy_p128_b96_r1_26498699.csv
+GPU: NVIDIA H200
+Idle GPU power before loading the model: 120.7 W
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-all-fused/128+graph'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:21,  3.55it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:26, 10.39it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:22, 11.86it/s]Loading weights:  10%|█         | 30/291 [00:02<00:19, 13.64it/s]Loading weights:  13%|█▎        | 39/291 [00:03<00:17, 14.69it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:15, 15.33it/s]Loading weights:  20%|█▉        | 57/291 [00:04<00:15, 15.46it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:14, 15.98it/s]Loading weights:  26%|██▌       | 75/291 [00:05<00:12, 16.72it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:11, 18.25it/s]Loading weights:  32%|███▏      | 93/291 [00:05<00:10, 19.26it/s]Loading weights:  35%|███▌      | 102/291 [00:06<00:09, 19.80it/s]Loading weights:  38%|███▊      | 111/291 [00:06<00:08, 20.97it/s]Loading weights:  41%|████      | 120/291 [00:07<00:08, 21.07it/s]Loading weights:  44%|████▍     | 129/291 [00:07<00:07, 21.16it/s]Loading weights:  47%|████▋     | 138/291 [00:07<00:06, 21.88it/s]Loading weights:  51%|█████     | 147/291 [00:08<00:06, 22.59it/s]Loading weights:  54%|█████▎    | 156/291 [00:08<00:06, 22.12it/s]Loading weights:  57%|█████▋    | 165/291 [00:09<00:05, 22.99it/s]Loading weights:  60%|█████▉    | 174/291 [00:09<00:05, 22.33it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:04, 23.60it/s]Loading weights:  66%|██████▌   | 192/291 [00:10<00:04, 23.32it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:03, 23.73it/s]Loading weights:  72%|███████▏  | 210/291 [00:11<00:03, 23.78it/s]Loading weights:  75%|███████▌  | 219/291 [00:11<00:02, 24.04it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:02, 23.84it/s]Loading weights:  81%|████████▏ | 237/291 [00:12<00:02, 22.95it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:01, 23.33it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 23.43it/s]Loading weights:  91%|█████████ | 264/291 [00:13<00:01, 23.53it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:00, 23.51it/s]Loading weights:  97%|█████████▋| 282/291 [00:14<00:00, 24.40it/s]Loading weights: 100%|██████████| 291/291 [00:14<00:00, 20.68it/s]
+Default Transformers experts implementation: grouped_mm
+
+=== batch=128; prompt=128; new tokens=256; repeats=3 ===
+stock-default:
+  run 1: TTFT 846.71 ms, decode 19376.27 ms, total 20.2230 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 853.15 ms, decode 19373.96 ms, total 20.2271 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 846.65 ms, decode 19374.73 ms, total 20.2214 s
+  median: TTFT 846.71 ms, TPOT 75.979 ms, total 20.2230 s, 1620.33 output tok/s; capture 0 ms; peak 97.38 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+  energy: decode 0.3531 J/token (runs 0.35313;0.35306;0.35372), mean 594.9 W, >= 772 power samples per run
+stock-grouped_mm+graph:
+  run 1: TTFT 827.18 ms, decode 18706.81 ms, total 19.5340 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 854.99 ms, decode 18702.06 ms, total 19.5571 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 858.60 ms, decode 18698.76 ms, total 19.5574 s
+  median: TTFT 854.99 ms, TPOT 73.341 ms, total 19.5571 s, 1675.51 output tok/s; capture 1075 ms; peak 97.38 GiB; vs reference: 1.03x total, 1.04x TPOT; tokens: 15168 of 32768 tokens differ; first at request 0, output position 45
+  energy: decode 0.3519 J/token (runs 0.35148;0.35190;0.35429), mean 614.2 W, >= 746 power samples per run
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 826.82 ms, decode 15692.35 ms, total 16.5192 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 859.53 ms, decode 15681.39 ms, total 16.5409 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 856.61 ms, decode 15679.01 ms, total 16.5356 s
+  median: TTFT 856.61 ms, TPOT 61.496 ms, total 16.5356 s, 1981.66 output tok/s; capture 1045 ms; peak 97.38 GiB; vs reference: 1.22x total, 1.24x TPOT; tokens: 15442 of 32768 tokens differ; first at request 0, output position 45
+  energy: decode 0.3150 J/token (runs 0.31305;0.31501;0.31499), mean 655.7 W, >= 625 power samples per run
+
+Saved logs/counting_26498699/energy_p128_b128_r1_26498699.csv
+GPU: NVIDIA H200
+Idle GPU power before loading the model: 120.7 W
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-all-fused/128+graph'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:14,  3.84it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:26, 10.69it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:19, 13.77it/s]Loading weights:  10%|█         | 30/291 [00:02<00:17, 14.63it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:15, 16.22it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:15, 15.98it/s]Loading weights:  20%|█▉        | 57/291 [00:03<00:13, 16.78it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:13, 16.66it/s]Loading weights:  26%|██▌       | 75/291 [00:04<00:12, 17.79it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:10, 19.57it/s]Loading weights:  32%|███▏      | 93/291 [00:05<00:09, 20.31it/s]Loading weights:  35%|███▌      | 102/291 [00:05<00:08, 21.00it/s]Loading weights:  38%|███▊      | 111/291 [00:06<00:08, 21.56it/s]Loading weights:  41%|████      | 120/291 [00:06<00:07, 21.72it/s]Loading weights:  44%|████▍     | 129/291 [00:07<00:07, 22.42it/s]Loading weights:  47%|████▋     | 138/291 [00:07<00:06, 22.97it/s]Loading weights:  51%|█████     | 147/291 [00:07<00:06, 22.95it/s]Loading weights:  54%|█████▎    | 156/291 [00:08<00:05, 22.69it/s]Loading weights:  57%|█████▋    | 165/291 [00:08<00:05, 23.61it/s]Loading weights:  60%|█████▉    | 174/291 [00:09<00:04, 23.99it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:04, 23.99it/s]Loading weights:  66%|██████▌   | 192/291 [00:09<00:04, 24.05it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:03, 24.08it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:03, 23.79it/s]Loading weights:  75%|███████▌  | 219/291 [00:10<00:02, 24.18it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:02, 24.12it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:02, 22.99it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:01, 23.80it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 24.17it/s]Loading weights:  91%|█████████ | 264/291 [00:12<00:01, 23.89it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:00, 23.91it/s]Loading weights:  97%|█████████▋| 282/291 [00:13<00:00, 25.12it/s]Loading weights: 100%|██████████| 291/291 [00:13<00:00, 21.56it/s]
+Default Transformers experts implementation: grouped_mm
+
+=== batch=128; prompt=512; new tokens=256; repeats=3 ===
+stock-default:
+  run 1: TTFT 3582.04 ms, decode 27102.34 ms, total 30.6844 s
+  run 2: TTFT 3577.54 ms, decode 27100.19 ms, total 30.6777 s
+  run 3: TTFT 3567.90 ms, decode 27115.01 ms, total 30.6829 s
+  median: TTFT 3577.54 ms, TPOT 106.284 ms, total 30.6829 s, 1067.96 output tok/s; capture 0 ms; peak 116.15 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+  energy: decode 0.4934 J/token (runs 0.49292;0.49497;0.49336), mean 593.9 W, >= 1081 power samples per run
+stock-grouped_mm+graph:
+  run 1: TTFT 3579.11 ms, decode 26332.37 ms, total 29.9115 s
+  run 2: TTFT 3580.38 ms, decode 26333.86 ms, total 29.9142 s
+  run 3: TTFT 3579.15 ms, decode 26333.03 ms, total 29.9122 s
+  median: TTFT 3579.15 ms, TPOT 103.267 ms, total 29.9122 s, 1095.47 output tok/s; capture 3877 ms; peak 116.15 GiB; vs reference: 1.03x total, 1.03x TPOT; tokens: exact match
+  energy: decode 0.4937 J/token (runs 0.49113;0.49382;0.49375), mean 612.0 W, >= 1050 power samples per run
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 3580.70 ms, decode 23842.71 ms, total 27.4234 s
+  run 2: TTFT 3573.40 ms, decode 23841.49 ms, total 27.4149 s
+  run 3: TTFT 3575.62 ms, decode 23841.16 ms, total 27.4168 s
+  median: TTFT 3575.62 ms, TPOT 93.496 ms, total 27.4168 s, 1195.18 output tok/s; capture 3830 ms; peak 116.15 GiB; vs reference: 1.12x total, 1.14x TPOT; tokens: exact match
+  energy: decode 0.4628 J/token (runs 0.46262;0.46286;0.46281), mean 633.6 W, >= 951 power samples per run
+
+Saved logs/counting_26498699/energy_p512_b128_r1_26498699.csv
+### Energy process repeat 2
+GPU: NVIDIA H200
+Idle GPU power before loading the model: 120.1 W
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-all-fused/128+graph'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:16,  3.78it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:25, 10.99it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:20, 13.42it/s]Loading weights:  10%|█         | 30/291 [00:02<00:17, 14.87it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:16, 15.22it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:14, 16.92it/s]Loading weights:  20%|█▉        | 57/291 [00:03<00:13, 17.02it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:13, 17.29it/s]Loading weights:  26%|██▌       | 75/291 [00:04<00:11, 18.02it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:10, 19.54it/s]Loading weights:  32%|███▏      | 93/291 [00:05<00:09, 20.49it/s]Loading weights:  35%|███▌      | 102/291 [00:05<00:09, 20.94it/s]Loading weights:  38%|███▊      | 111/291 [00:06<00:08, 21.95it/s]Loading weights:  41%|████      | 120/291 [00:06<00:07, 21.67it/s]Loading weights:  44%|████▍     | 129/291 [00:07<00:07, 22.35it/s]Loading weights:  47%|████▋     | 138/291 [00:07<00:06, 22.89it/s]Loading weights:  51%|█████     | 147/291 [00:07<00:06, 22.87it/s]Loading weights:  54%|█████▎    | 156/291 [00:08<00:05, 22.84it/s]Loading weights:  57%|█████▋    | 165/291 [00:08<00:05, 23.38it/s]Loading weights:  60%|█████▉    | 174/291 [00:09<00:04, 23.50it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:04, 23.38it/s]Loading weights:  66%|██████▌   | 192/291 [00:09<00:04, 23.57it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:03, 23.98it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:03, 23.97it/s]Loading weights:  75%|███████▌  | 219/291 [00:10<00:03, 23.63it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:02, 23.69it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:02, 23.50it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:01, 24.08it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 23.46it/s]Loading weights:  91%|█████████ | 264/291 [00:12<00:01, 23.89it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:00, 23.83it/s]Loading weights:  97%|█████████▋| 282/291 [00:13<00:00, 24.71it/s]Loading weights: 100%|██████████| 291/291 [00:13<00:00, 21.52it/s]
+Default Transformers experts implementation: grouped_mm
+
+=== batch=96; prompt=128; new tokens=256; repeats=3 ===
+stock-default:
+  run 1: TTFT 639.46 ms, decode 17279.14 ms, total 17.9186 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 626.04 ms, decode 17290.48 ms, total 17.9165 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 632.30 ms, decode 17287.74 ms, total 17.9200 s
+  median: TTFT 632.30 ms, TPOT 67.795 ms, total 17.9186 s, 1371.54 output tok/s; capture 0 ms; peak 94.78 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+  energy: decode 0.4156 J/token (runs 0.41731;0.41558;0.41452), mean 588.4 W, >= 689 power samples per run
+stock-grouped_mm+graph:
+  run 1: TTFT 622.59 ms, decode 16627.75 ms, total 17.2503 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 631.85 ms, decode 16630.98 ms, total 17.2628 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 638.70 ms, decode 16634.34 ms, total 17.2730 s
+  median: TTFT 631.85 ms, TPOT 65.220 ms, total 17.2628 s, 1423.64 output tok/s; capture 839 ms; peak 94.78 GiB; vs reference: 1.04x total, 1.04x TPOT; tokens: 11752 of 24576 tokens differ; first at request 0, output position 45
+  energy: decode 0.4152 J/token (runs 0.41559;0.41382;0.41523), mean 611.1 W, >= 663 power samples per run
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 625.64 ms, decode 13431.30 ms, total 14.0569 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 639.82 ms, decode 13429.63 ms, total 14.0695 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 647.66 ms, decode 13430.81 ms, total 14.0785 s
+  median: TTFT 639.82 ms, TPOT 52.670 ms, total 14.0695 s, 1746.76 output tok/s; capture 801 ms; peak 94.78 GiB; vs reference: 1.27x total, 1.29x TPOT; tokens: 11202 of 24576 tokens differ; first at request 0, output position 45
+  energy: decode 0.3620 J/token (runs 0.36280;0.36197;0.35854), mean 659.8 W, >= 535 power samples per run
+
+Saved logs/counting_26498699/energy_p128_b96_r2_26498699.csv
+GPU: NVIDIA H200
+Idle GPU power before loading the model: 120.7 W
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-all-fused/128+graph'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:12,  3.96it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:25, 10.80it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:20, 13.43it/s]Loading weights:  10%|█         | 30/291 [00:02<00:17, 14.60it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:15, 16.07it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:14, 16.44it/s]Loading weights:  20%|█▉        | 57/291 [00:03<00:14, 16.67it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:13, 17.17it/s]Loading weights:  26%|██▌       | 75/291 [00:04<00:12, 17.85it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:10, 19.78it/s]Loading weights:  32%|███▏      | 93/291 [00:05<00:09, 20.24it/s]Loading weights:  35%|███▌      | 102/291 [00:05<00:09, 20.51it/s]Loading weights:  38%|███▊      | 111/291 [00:06<00:08, 21.92it/s]Loading weights:  41%|████      | 120/291 [00:06<00:07, 21.63it/s]Loading weights:  44%|████▍     | 129/291 [00:07<00:07, 21.81it/s]Loading weights:  47%|████▋     | 138/291 [00:07<00:06, 22.54it/s]Loading weights:  51%|█████     | 147/291 [00:07<00:06, 22.91it/s]Loading weights:  54%|█████▎    | 156/291 [00:08<00:05, 23.44it/s]Loading weights:  57%|█████▋    | 165/291 [00:08<00:05, 23.55it/s]Loading weights:  60%|█████▉    | 174/291 [00:09<00:05, 23.36it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:04, 24.36it/s]Loading weights:  66%|██████▌   | 192/291 [00:09<00:04, 23.64it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:03, 24.11it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:03, 23.81it/s]Loading weights:  75%|███████▌  | 219/291 [00:10<00:03, 23.81it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:02, 24.06it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:02, 23.48it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:01, 23.62it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 24.29it/s]Loading weights:  91%|█████████ | 264/291 [00:12<00:01, 23.56it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:00, 23.39it/s]Loading weights:  97%|█████████▋| 282/291 [00:13<00:00, 24.72it/s]Loading weights: 100%|██████████| 291/291 [00:13<00:00, 21.52it/s]
+Default Transformers experts implementation: grouped_mm
+
+=== batch=128; prompt=128; new tokens=256; repeats=3 ===
+stock-default:
+  run 1: TTFT 846.45 ms, decode 19469.72 ms, total 20.3162 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 850.23 ms, decode 19485.25 ms, total 20.3355 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 851.53 ms, decode 19477.48 ms, total 20.3290 s
+  median: TTFT 850.23 ms, TPOT 76.382 ms, total 20.3290 s, 1611.88 output tok/s; capture 0 ms; peak 97.38 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+  energy: decode 0.3569 J/token (runs 0.35686;0.35678;0.35692), mean 598.1 W, >= 776 power samples per run
+stock-grouped_mm+graph:
+  run 1: TTFT 829.22 ms, decode 18687.35 ms, total 19.5166 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 856.07 ms, decode 18697.19 ms, total 19.5533 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 853.61 ms, decode 18689.11 ms, total 19.5427 s
+  median: TTFT 853.61 ms, TPOT 73.291 ms, total 19.5427 s, 1676.74 output tok/s; capture 1073 ms; peak 97.38 GiB; vs reference: 1.04x total, 1.04x TPOT; tokens: 16446 of 32768 tokens differ; first at request 0, output position 187
+  energy: decode 0.3548 J/token (runs 0.35480;0.35540;0.35425), mean 619.7 W, >= 745 power samples per run
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 826.82 ms, decode 15693.92 ms, total 16.5207 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 855.14 ms, decode 15678.22 ms, total 16.5334 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 861.43 ms, decode 15681.10 ms, total 16.5425 s
+  median: TTFT 855.14 ms, TPOT 61.495 ms, total 16.5334 s, 1981.93 output tok/s; capture 1043 ms; peak 97.38 GiB; vs reference: 1.23x total, 1.24x TPOT; tokens: 16665 of 32768 tokens differ; first at request 0, output position 107
+  energy: decode 0.3145 J/token (runs 0.31331;0.31635;0.31453), mean 654.7 W, >= 625 power samples per run
+
+Saved logs/counting_26498699/energy_p128_b128_r2_26498699.csv
+GPU: NVIDIA H200
+Idle GPU power before loading the model: 120.4 W
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-all-fused/128+graph'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:19,  3.61it/s]Loading weights:   1%|▏         | 4/291 [00:00<01:03,  4.52it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:23, 12.02it/s]Loading weights:   5%|▍         | 14/291 [00:01<00:21, 13.07it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:18, 14.23it/s]Loading weights:  10%|█         | 30/291 [00:02<00:17, 14.59it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:15, 16.38it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:14, 16.45it/s]Loading weights:  20%|█▉        | 57/291 [00:04<00:14, 15.98it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:13, 16.67it/s]Loading weights:  26%|██▌       | 75/291 [00:05<00:12, 17.50it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:10, 18.94it/s]Loading weights:  32%|███▏      | 93/291 [00:05<00:09, 20.04it/s]Loading weights:  35%|███▌      | 102/291 [00:06<00:09, 20.35it/s]Loading weights:  38%|███▊      | 111/291 [00:06<00:08, 21.56it/s]Loading weights:  41%|████      | 120/291 [00:06<00:07, 21.48it/s]Loading weights:  44%|████▍     | 129/291 [00:07<00:07, 22.76it/s]Loading weights:  47%|████▋     | 138/291 [00:07<00:06, 22.39it/s]Loading weights:  51%|█████     | 147/291 [00:08<00:06, 23.07it/s]Loading weights:  54%|█████▎    | 156/291 [00:08<00:05, 23.26it/s]Loading weights:  57%|█████▋    | 165/291 [00:08<00:05, 23.73it/s]Loading weights:  60%|█████▉    | 174/291 [00:09<00:05, 23.21it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:04, 23.70it/s]Loading weights:  66%|██████▌   | 192/291 [00:09<00:04, 23.83it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:03, 23.62it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:03, 24.00it/s]Loading weights:  75%|███████▌  | 219/291 [00:11<00:02, 24.34it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:02, 24.79it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:02, 23.40it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:01, 23.52it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 23.94it/s]Loading weights:  91%|█████████ | 264/291 [00:13<00:01, 23.72it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:00, 23.77it/s]Loading weights:  97%|█████████▋| 282/291 [00:13<00:00, 24.71it/s]Loading weights: 100%|██████████| 291/291 [00:13<00:00, 21.21it/s]
+Default Transformers experts implementation: grouped_mm
+
+=== batch=128; prompt=512; new tokens=256; repeats=3 ===
+stock-default:
+  run 1: TTFT 3584.57 ms, decode 27083.80 ms, total 30.6684 s
+  run 2: TTFT 3570.24 ms, decode 27083.19 ms, total 30.6534 s
+  run 3: TTFT 3571.68 ms, decode 27083.56 ms, total 30.6552 s
+  median: TTFT 3571.68 ms, TPOT 106.210 ms, total 30.6552 s, 1068.92 output tok/s; capture 0 ms; peak 116.15 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+  energy: decode 0.4943 J/token (runs 0.49436;0.49434;0.49280), mean 595.8 W, >= 1080 power samples per run
+stock-grouped_mm+graph:
+  run 1: TTFT 3565.38 ms, decode 26352.73 ms, total 29.9181 s
+  run 2: TTFT 3582.96 ms, decode 26340.59 ms, total 29.9235 s
+  run 3: TTFT 3575.41 ms, decode 26343.66 ms, total 29.9191 s
+  median: TTFT 3575.41 ms, TPOT 103.308 ms, total 29.9191 s, 1095.22 output tok/s; capture 3886 ms; peak 116.15 GiB; vs reference: 1.02x total, 1.03x TPOT; tokens: exact match
+  energy: decode 0.4926 J/token (runs 0.49334;0.49256;0.49223), mean 610.4 W, >= 1050 power samples per run
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 3577.85 ms, decode 23848.25 ms, total 27.4261 s
+  run 2: TTFT 3577.59 ms, decode 23856.03 ms, total 27.4336 s
+  run 3: TTFT 3568.91 ms, decode 23854.37 ms, total 27.4233 s
+  median: TTFT 3577.59 ms, TPOT 93.547 ms, total 27.4261 s, 1194.77 output tok/s; capture 3837 ms; peak 116.15 GiB; vs reference: 1.12x total, 1.14x TPOT; tokens: exact match
+  energy: decode 0.4583 J/token (runs 0.46221;0.45833;0.45674), mean 627.1 W, >= 951 power samples per run
+
+Saved logs/counting_26498699/energy_p512_b128_r2_26498699.csv
+### Energy process repeat 3
+GPU: NVIDIA H200
+Idle GPU power before loading the model: 120.4 W
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-all-fused/128+graph'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:20,  3.59it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:26, 10.61it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:21, 12.66it/s]Loading weights:  10%|█         | 30/291 [00:02<00:18, 14.22it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:16, 15.28it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:15, 15.63it/s]Loading weights:  20%|█▉        | 57/291 [00:04<00:14, 15.74it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:13, 16.19it/s]Loading weights:  26%|██▌       | 75/291 [00:05<00:12, 17.05it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:11, 18.60it/s]Loading weights:  32%|███▏      | 93/291 [00:05<00:10, 19.58it/s]Loading weights:  35%|███▌      | 102/291 [00:06<00:09, 20.22it/s]Loading weights:  38%|███▊      | 111/291 [00:06<00:08, 21.71it/s]Loading weights:  41%|████      | 120/291 [00:07<00:07, 21.78it/s]Loading weights:  44%|████▍     | 129/291 [00:07<00:07, 22.20it/s]Loading weights:  47%|████▋     | 138/291 [00:07<00:06, 22.54it/s]Loading weights:  51%|█████     | 147/291 [00:08<00:06, 22.65it/s]Loading weights:  54%|█████▎    | 156/291 [00:08<00:05, 23.24it/s]Loading weights:  57%|█████▋    | 165/291 [00:08<00:05, 23.40it/s]Loading weights:  60%|█████▉    | 174/291 [00:09<00:04, 23.53it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:04, 24.00it/s]Loading weights:  66%|██████▌   | 192/291 [00:10<00:04, 24.28it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:03, 23.41it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:03, 23.31it/s]Loading weights:  75%|███████▌  | 219/291 [00:11<00:03, 23.81it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:02, 24.46it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:02, 23.75it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:01, 23.76it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 23.84it/s]Loading weights:  91%|█████████ | 264/291 [00:13<00:01, 23.60it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:00, 23.71it/s]Loading weights:  97%|█████████▋| 282/291 [00:13<00:00, 24.99it/s]Loading weights: 100%|██████████| 291/291 [00:13<00:00, 21.16it/s]
+Default Transformers experts implementation: grouped_mm
+
+=== batch=96; prompt=128; new tokens=256; repeats=3 ===
+stock-default:
+  run 1: TTFT 640.74 ms, decode 17258.61 ms, total 17.8994 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 629.88 ms, decode 17263.19 ms, total 17.8931 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 624.69 ms, decode 17261.55 ms, total 17.8862 s
+  median: TTFT 629.88 ms, TPOT 67.692 ms, total 17.8931 s, 1373.49 output tok/s; capture 0 ms; peak 94.78 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+  energy: decode 0.4173 J/token (runs 0.41460;0.41873;0.41733), mean 591.8 W, >= 688 power samples per run
+stock-grouped_mm+graph:
+  run 1: TTFT 619.25 ms, decode 16629.96 ms, total 17.2492 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 632.22 ms, decode 16633.60 ms, total 17.2658 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 632.95 ms, decode 16631.96 ms, total 17.2649 s
+  median: TTFT 632.22 ms, TPOT 65.223 ms, total 17.2649 s, 1423.47 output tok/s; capture 823 ms; peak 94.78 GiB; vs reference: 1.04x total, 1.04x TPOT; tokens: 11023 of 24576 tokens differ; first at request 0, output position 107
+  energy: decode 0.4157 J/token (runs 0.41721;0.41243;0.41570), mean 611.9 W, >= 663 power samples per run
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 619.52 ms, decode 13429.27 ms, total 14.0488 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 642.58 ms, decode 13431.93 ms, total 14.0745 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 643.95 ms, decode 13432.86 ms, total 14.0768 s
+  median: TTFT 642.58 ms, TPOT 52.674 ms, total 14.0745 s, 1746.13 output tok/s; capture 791 ms; peak 94.78 GiB; vs reference: 1.27x total, 1.29x TPOT; tokens: 11612 of 24576 tokens differ; first at request 0, output position 72
+  energy: decode 0.3651 J/token (runs 0.36125;0.36506;0.36837), mean 665.3 W, >= 535 power samples per run
+
+Saved logs/counting_26498699/energy_p128_b96_r3_26498699.csv
+GPU: NVIDIA H200
+Idle GPU power before loading the model: 120.4 W
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-all-fused/128+graph'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:20,  3.60it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:24, 11.28it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:21, 12.71it/s]Loading weights:  10%|█         | 30/291 [00:02<00:18, 13.76it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:16, 14.91it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:15, 15.48it/s]Loading weights:  20%|█▉        | 57/291 [00:04<00:14, 15.60it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:14, 15.98it/s]Loading weights:  26%|██▌       | 75/291 [00:05<00:12, 16.87it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:11, 17.52it/s]Loading weights:  32%|███▏      | 93/291 [00:05<00:09, 19.89it/s]Loading weights:  35%|███▌      | 102/291 [00:06<00:09, 20.57it/s]Loading weights:  38%|███▊      | 111/291 [00:06<00:08, 21.50it/s]Loading weights:  41%|████      | 120/291 [00:07<00:08, 21.15it/s]Loading weights:  44%|████▍     | 129/291 [00:07<00:07, 22.75it/s]Loading weights:  47%|████▋     | 138/291 [00:07<00:06, 22.46it/s]Loading weights:  51%|█████     | 147/291 [00:08<00:06, 22.88it/s]Loading weights:  54%|█████▎    | 156/291 [00:08<00:05, 23.17it/s]Loading weights:  57%|█████▋    | 165/291 [00:08<00:05, 23.61it/s]Loading weights:  60%|█████▉    | 174/291 [00:09<00:04, 23.78it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:04, 24.13it/s]Loading weights:  66%|██████▌   | 192/291 [00:10<00:04, 23.51it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:03, 24.02it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:03, 24.11it/s]Loading weights:  75%|███████▌  | 219/291 [00:11<00:03, 23.76it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:02, 23.80it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:02, 23.93it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:01, 23.68it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 23.76it/s]Loading weights:  91%|█████████ | 264/291 [00:13<00:01, 23.80it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:00, 24.14it/s]Loading weights:  97%|█████████▋| 282/291 [00:13<00:00, 24.99it/s]Loading weights: 100%|██████████| 291/291 [00:13<00:00, 21.12it/s]
+Default Transformers experts implementation: grouped_mm
+
+=== batch=128; prompt=128; new tokens=256; repeats=3 ===
+stock-default:
+  run 1: TTFT 846.64 ms, decode 19403.48 ms, total 20.2501 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 851.55 ms, decode 19410.93 ms, total 20.2625 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 853.59 ms, decode 19413.42 ms, total 20.2670 s
+  median: TTFT 851.55 ms, TPOT 76.121 ms, total 20.2625 s, 1617.18 output tok/s; capture 0 ms; peak 97.38 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+  energy: decode 0.3559 J/token (runs 0.35463;0.35666;0.35587), mean 598.3 W, >= 774 power samples per run
+stock-grouped_mm+graph:
+  run 1: TTFT 826.68 ms, decode 18702.17 ms, total 19.5289 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 857.18 ms, decode 18697.89 ms, total 19.5551 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 854.89 ms, decode 18702.50 ms, total 19.5574 s
+  median: TTFT 854.89 ms, TPOT 73.342 ms, total 19.5551 s, 1675.68 output tok/s; capture 1075 ms; peak 97.38 GiB; vs reference: 1.04x total, 1.04x TPOT; tokens: 17184 of 32768 tokens differ; first at request 0, output position 45
+  energy: decode 0.3543 J/token (runs 0.35429;0.35463;0.35400), mean 618.3 W, >= 745 power samples per run
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 828.00 ms, decode 15683.74 ms, total 16.5117 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 862.51 ms, decode 15677.61 ms, total 16.5401 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 863.96 ms, decode 15675.11 ms, total 16.5391 s
+  median: TTFT 862.51 ms, TPOT 61.481 ms, total 16.5391 s, 1981.25 output tok/s; capture 1033 ms; peak 97.38 GiB; vs reference: 1.23x total, 1.24x TPOT; tokens: 15653 of 32768 tokens differ; first at request 0, output position 45
+  energy: decode 0.3137 J/token (runs 0.31334;0.31366;0.31550), mean 653.0 W, >= 625 power samples per run
+
+Saved logs/counting_26498699/energy_p128_b128_r3_26498699.csv
+GPU: NVIDIA H200
+Idle GPU power before loading the model: 120.4 W
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-all-fused/128+graph'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:16,  3.75it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:26, 10.66it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:19, 13.51it/s]Loading weights:  10%|█         | 30/291 [00:02<00:17, 14.85it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:15, 15.76it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:14, 16.50it/s]Loading weights:  20%|█▉        | 57/291 [00:03<00:13, 16.78it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:13, 17.14it/s]Loading weights:  26%|██▌       | 75/291 [00:04<00:12, 17.93it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:10, 19.31it/s]Loading weights:  32%|███▏      | 93/291 [00:05<00:09, 20.55it/s]Loading weights:  35%|███▌      | 102/291 [00:05<00:09, 20.96it/s]Loading weights:  38%|███▊      | 111/291 [00:06<00:08, 21.79it/s]Loading weights:  41%|████      | 120/291 [00:06<00:07, 22.38it/s]Loading weights:  44%|████▍     | 129/291 [00:07<00:07, 22.07it/s]Loading weights:  47%|████▋     | 138/291 [00:07<00:06, 22.73it/s]Loading weights:  51%|█████     | 147/291 [00:07<00:06, 23.04it/s]Loading weights:  54%|█████▎    | 156/291 [00:08<00:05, 22.97it/s]Loading weights:  57%|█████▋    | 165/291 [00:08<00:05, 23.23it/s]Loading weights:  60%|█████▉    | 174/291 [00:09<00:04, 23.68it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:04, 24.09it/s]Loading weights:  66%|██████▌   | 192/291 [00:09<00:04, 23.78it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:03, 24.50it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:03, 23.77it/s]Loading weights:  75%|███████▌  | 219/291 [00:10<00:02, 24.12it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:02, 23.51it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:02, 23.40it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:01, 23.53it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 23.67it/s]Loading weights:  91%|█████████ | 264/291 [00:12<00:01, 24.05it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:00, 24.05it/s]Loading weights:  97%|█████████▋| 282/291 [00:13<00:00, 24.93it/s]Loading weights: 100%|██████████| 291/291 [00:13<00:00, 21.56it/s]
+Default Transformers experts implementation: grouped_mm
+
+=== batch=128; prompt=512; new tokens=256; repeats=3 ===
+stock-default:
+  run 1: TTFT 3589.20 ms, decode 27034.49 ms, total 30.6237 s
+  run 2: TTFT 3576.73 ms, decode 27032.73 ms, total 30.6095 s
+  run 3: TTFT 3569.26 ms, decode 27038.13 ms, total 30.6074 s
+  median: TTFT 3576.73 ms, TPOT 106.018 ms, total 30.6095 s, 1070.52 output tok/s; capture 0 ms; peak 116.15 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+  energy: decode 0.4927 J/token (runs 0.49268;0.49345;0.49258), mean 594.8 W, >= 1078 power samples per run
+stock-grouped_mm+graph:
+  run 1: TTFT 3569.87 ms, decode 26342.32 ms, total 29.9122 s
+  run 2: TTFT 3571.20 ms, decode 26346.11 ms, total 29.9173 s
+  run 3: TTFT 3574.80 ms, decode 26350.33 ms, total 29.9251 s
+  median: TTFT 3571.20 ms, TPOT 103.318 ms, total 29.9173 s, 1095.29 output tok/s; capture 3890 ms; peak 116.15 GiB; vs reference: 1.02x total, 1.03x TPOT; tokens: exact match
+  energy: decode 0.4887 J/token (runs 0.48841;0.49032;0.48869), mean 605.3 W, >= 1050 power samples per run
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 3573.14 ms, decode 23842.60 ms, total 27.4157 s
+  run 2: TTFT 3570.66 ms, decode 23837.47 ms, total 27.4081 s
+  run 3: TTFT 3582.06 ms, decode 23831.47 ms, total 27.4135 s
+  median: TTFT 3573.14 ms, TPOT 93.480 ms, total 27.4135 s, 1195.32 output tok/s; capture 3824 ms; peak 116.15 GiB; vs reference: 1.12x total, 1.13x TPOT; tokens: exact match
+  energy: decode 0.4622 J/token (runs 0.46223;0.46160;0.46265), mean 632.8 W, >= 950 power samples per run
+
+Saved logs/counting_26498699/energy_p512_b128_r3_26498699.csv

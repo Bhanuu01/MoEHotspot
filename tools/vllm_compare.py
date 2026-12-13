@@ -27,6 +27,13 @@ for c in md_rows("ext.md"):
         k = (int(c[0]), int(c[1]))
         ref.setdefault(k, {}).update({"stock": (float(c[3]), None), "stock+graph": (float(c[4]), None),
                                       "ours": (float(c[5]), None)})
+# Section 121: rows re-measured with the counting route sort default replace the old ones.
+C121 = "results/counting_26498699/speed.md"
+if os.path.exists(C121):
+    for line in open(C121):
+        if re.match(r"\| \d+ \| \d+ \| ", line):
+            c = [x.strip() for x in line.strip().strip("|").split("|")]
+            ref.setdefault((int(c[0]), int(c[1])), {})[c[2]] = (float(c[4].split()[0]), float(c[5].split()[0]))
 
 v = {}
 files = sorted(glob.glob(os.path.join(R, "refresh_vllm_p*_r*_*.csv")))
@@ -44,7 +51,7 @@ for f in files:
         d["files"].add(os.path.basename(f))
 
 L = ["vLLM 0.35.0 engine, BF16, greedy, 64 new tokens, the prompts saved by the section 107/113 runs.",
-     f"{len(files)} files; n = vLLM processes per point. Ours/stock/stock+graph TPOT from sections 107 (5 processes) and 113 (3).",
+     f"{len(files)} files; n = vLLM processes per point. Ours/stock/stock+graph TPOT from sections 107 (5 processes), 113 (3) and, for prompt 128 batch 96/128 and prompt 512 batch 128, 121 (counting route sort default).",
      "vLLM is not bit-exact: 'identical to stock' counts sequences equal to stock Transformers' 64 tokens.\n",
      "| prompt | batch | n | vLLM TPOT ms | ours | stock+graph | stock | ours / vLLM time | ours vs stock | vLLM vs stock | vLLM TTFT ms | ours TTFT ms | vLLM sequences identical to stock | mean first differing token |",
      "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]

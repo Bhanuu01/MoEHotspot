@@ -9,7 +9,7 @@ calls through our kernels with locked routes, at every batch size reported.
 
 ## Headline results (NVIDIA H200, Mixtral-8x7B-Instruct BF16)
 
-End to end, prompt 128 tokens, 64 new tokens, greedy; median of 5 processes (log section 107).
+End to end, prompt 128 tokens, 64 new tokens, greedy; median of 5 processes (log section 107; batch 96/128 re-measured with the counting route sort default, section 121).
 Energy: 256 new tokens, 3 processes (sections 108, 114, 118). Every final number is in [results/NUMBERS.md](results/NUMBERS.md).
 
 | batch | stock Transformers ms/token | stock + CUDA graph | MoEHotspot | speedup vs stock | vs stock + graph | energy/token vs stock |
@@ -21,19 +21,19 @@ Energy: 256 new tokens, 3 processes (sections 108, 114, 118). Every final number
 | 16 | 42.63 | 39.97 | 26.31 | 1.62x | 1.52x | 0.70x |
 | 32 | 46.20 | 43.31 | 30.64 | 1.51x | 1.41x | 0.74x |
 | 64 | 50.60 | 47.60 | 35.60 | 1.42x | 1.34x | 0.84x |
-| 96 | 55.80 | 52.92 | 42.75 | 1.31x | 1.24x | 0.86x |
-| 128 | 60.01 | 57.20 | 48.56 | 1.24x | 1.18x | 0.89x |
+| 96 | 55.50 | 52.86 | 40.47 | 1.37x | 1.31x | 0.87x |
+| 128 | 59.90 | 57.08 | 45.85 | 1.31x | 1.24x | 0.88x |
 
-- Longer prompts (512-2048 tokens, batch 1-64): 1.12-3.34x vs stock, 1.09-1.56x vs stock + CUDA graph. Long context: prompt 8192 1.22-2.11x vs stock, prompt 32768 1.24x (sections 107, 113).
+- Longer prompts (512-2048 tokens, batch 1-128): 1.16-3.34x vs stock, 1.13-1.56x vs stock + CUDA graph. Long context: prompt 8192 1.22-2.11x vs stock, prompt 32768 1.24x (sections 107, 113, 121).
 - Batch 192/256: above the 128-row hand-over ours runs stock's MoE, so it equals stock + CUDA graph (1.00x).
 - Time to first token is within 2.1% of stock everywhere (prefill above 64 rows uses stock kernels).
-- Energy per generated token, measured at all 37 points that fit in memory (sections 108, 114, 118): 0.53-0.94x of stock at prompts 128-2048 × batch 1-128 (30 points), 0.67-0.89x at prompts 8192-32768 (5 points), and 1.00x at batch 192/256, where ours hands over to stock.
+- Energy per generated token, measured at all 37 points that fit in memory (sections 108, 114, 118, 121): 0.53-0.94x of stock at prompts 128-2048 × batch 1-128 (30 points), 0.67-0.89x at prompts 8192-32768 (5 points), and 1.00x at batch 192/256, where ours hands over to stock.
 - Per MoE layer, our kernels read expert weights at 75-81% of HBM peak at batch 1-16 (stock 44-46%; section 103).
-- Against vLLM's fused MoE kernel on the same real layer calls (section 110): vLLM takes 2-8% longer at batch 1-32 and 96, and 2-12% less at 48-64 and 128. vLLM is not bit-exact.
+- Against vLLM's fused MoE kernel on the same real layer calls: vLLM takes 2-8% longer at batch 1-32 (section 110) and 14-17% longer at batch 96 with the counting sort (section 116); at batch 128 it ranges from 2% faster to 7% slower, and at 48-64 it is 2-5% faster. vLLM is not bit-exact.
 - Exactness stress test (section 119): 0 of 72,640 cases differ from stock in any bit: every row count, all 32 layers, cancellation/subnormal/Inf/NaN inputs, both stock paths. Also 0 of 8,256 with Triton FP fusion off.
 - Batch invariance (section 120): a row's MoE output never changed with batch size (1-128) or position, in 2,880 placements.
 - The vLLM engine end to end (section 117) is faster than ours: ours takes 1.12-3.17x vLLM's time per token. It is a whole re-engineered serving engine and not bit-exact; ours is an exact drop-in MoE layer for Transformers.
-- Optional counting route sort (section 116, not the default): exact, and 2.4-5.9% faster end to end at batch 96/128.
+- Route sort: an O(experts × routes) counting sort is the default above 64 rows (sections 116, 121). Exact (same stable order, all gates pass), and 3.3-5.6% faster per output token at batch 96/128.
 - Limit: batch × prompt >= 131k tokens runs out of memory in stock's one-shot prefill for every implementation (section 113).
 
 ![speedup](results/plots/refresh_speed_all_h200.png)
@@ -67,8 +67,8 @@ rounding, and an FP32 top-2 combine whose two additions onto zero are order inde
 | `analyze_e2e.py`, `plot_step_profile.py` | tables and figures from the result CSVs |
 | `moe_exact_stress.py`, `moe_batch_invariance.py` | exactness stress test (section 119) and batch-invariance test (section 120) |
 | `moe_route_sort_check.py`, `moe_planA_diag.py` | route-sort check (section 116); per-layer kernel diagnosis vs vLLM (section 115) |
-| `tools/` | table and figure scripts: `make_numbers.py` (results/NUMBERS.md), `energy_complete.py`, `vllm_compare.py`, `routesort_report.py`, `stress_report.py` |
-| `MoEHotspot_Torch_Setup.md` | full experiment log: every command, result and caveat (sections 1-120; final numbers in 107-120) |
+| `tools/` | table and figure scripts: `make_numbers.py` (results/NUMBERS.md), `energy_complete.py`, `vllm_compare.py`, `routesort_report.py`, `stress_report.py`, `counting_report.py` |
+| `MoEHotspot_Torch_Setup.md` | full experiment log: every command, result and caveat (sections 1-121; final numbers in 107-121) |
 | `results/` | raw results per GPU job, indexed in `results/README.md` (superseded runs in `results/archive/`) |
 | `jobs/` | Slurm scripts, one per experiment |
 | `tools/diagnostics/` | early correctness and profiling diagnostics |
