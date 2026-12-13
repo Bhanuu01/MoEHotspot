@@ -2808,3 +2808,52 @@ Findings:
 - The ablation scripts (`jobs/run_ablation.sbatch`, `jobs/queue_final/43_ablation.sh`, `45_ablation_big.sh`) used to get the untuned stages by unsetting the variables. That would now give the tuned values, so they set the untuned values explicitly. Job 26412093 ran with the old code, where unsetting gave the untuned values, so §109 is unaffected.
 - This idea was also in a teammate's branch `tuned-defaults` (commit 92c7a21). That branch is based on §95 code, so it was re-done here rather than merged.
 - Future work, not done: per-expert tile selection for calls above 64 routes, in the same branch (commit d49e3f5, opt-in, never run on a GPU). It uses a 16-row tile for experts with few rows and the tall tile for busy experts. It would need a redesign on top of the §104 tile-parallel grid, new bitwise gates and a rerun of batch 64-128. The expected gain is small, because decode MoE time is set by weight reads, not by padded rows.
+
+## 113. Final numbers, part 6: speed extension (big batches at long prompts, long context, above 128 rows)
+
+Same allocation, 26412093, script `47_matrix_ext` (00:58-02:22 UTC, 84 min). Setup:
+- Same method as §107: stock / stock+graph / final, 64 new tokens, 3 independent processes, each running every implementation 3 times.
+- Each large prompt × batch point runs in its own process, so an out-of-memory failure stays local.
+- Process 1 saved the prompts and tokens to `logs/tokens_26412093/` for the vLLM comparison.
+- Files: `results/refresh_26412093/refresh_ext_*.csv`, `47_matrix_ext_26412093.out`, `ext.md`.
+
+| prompt | batch | n | stock TPOT ms | stock+graph | ours | ours vs stock | vs stock+graph | TTFT ours/stock | ours tokens = stock | graph tokens = stock |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 128 | 192 | 3 | 69.60 | 66.45 | 66.47 | 1.05x | 1.00x | 0.994 | 0/3 | 0/3 |
+| 128 | 256 | 3 | 79.13 | 76.18 | 76.22 | 1.04x | 1.00x | 1.001 | 0/3 | 0/3 |
+| 512 | 32 | 3 | 52.10 | 49.14 | 39.22 | 1.33x | 1.25x | 1.000 | 3/3 | 3/3 |
+| 512 | 64 | 3 | 64.53 | 61.64 | 50.43 | 1.28x | 1.22x | 1.005 | 3/3 | 3/3 |
+| 512 | 128 | 3 | 90.00 | 87.39 | 80.30 | 1.12x | 1.09x | 1.001 | 3/3 | 3/3 |
+| 1024 | 32 | 3 | 62.70 | 60.28 | 49.98 | 1.25x | 1.21x | 1.000 | 3/3 | 3/3 |
+| 1024 | 64 | 3 | 85.70 | 83.26 | 71.77 | 1.19x | 1.16x | 1.001 | 3/3 | 3/3 |
+| 1024 | 128 | 0 | out of memory in prefill for all three (3/3 processes) | | | | | | | |
+| 2048 | 16 | 3 | 58.39 | 55.52 | 43.79 | 1.33x | 1.27x | 0.998 | 3/3 | 3/3 |
+| 2048 | 32 | 3 | 83.90 | 81.23 | 71.46 | 1.17x | 1.14x | 1.001 | 3/3 | 3/3 |
+| 2048 | 64 | 0 | out of memory in prefill for all three (3/3 processes) | | | | | | | |
+| 2048 | 128 | 0 | out of memory in prefill for all three (3/3 processes) | | | | | | | |
+| 8192 | 1 | 3 | 32.12 | 20.45 | 15.23 | 2.11x | 1.34x | 1.004 | 3/3 | 3/3 |
+| 8192 | 2 | 3 | 34.05 | 31.67 | 24.24 | 1.40x | 1.31x | 1.003 | 3/3 | 3/3 |
+| 8192 | 4 | 3 | 48.98 | 46.75 | 37.36 | 1.31x | 1.25x | 0.997 | 3/3 | 3/3 |
+| 8192 | 8 | 3 | 75.37 | 72.70 | 61.77 | 1.22x | 1.18x | 1.002 | 3/3 | 3/3 |
+| 32768 | 1 | 3 | 38.92 | 36.51 | 31.37 | 1.24x | 1.16x | 1.001 | 3/3 | 3/3 |
+
+Findings:
+- Out of memory: prompt 1024 at batch 128, and prompt 2048 at batch 64 and 128.
+  - These are 131k-262k prompt tokens in one prefill. All three implementations fail in every process, in stock Transformers' single-shot prefill (it tried to allocate 7-14 GiB with about 4-6 GiB free of 140 GiB).
+  - It is a limit of the stock prefill path and the H200's memory, not of our kernels (our prefill at these sizes is stock). Chunked prefill would remove it; not in scope.
+- Big batches at longer prompts:
+  - ours vs stock: 1.12-1.33x;
+  - ours vs stock with CUDA graphs: 1.09-1.27x.
+  - The gain shrinks as batch and prompt grow (prompt 512: 1.25x / 1.22x / 1.09x vs stock+graph at batch 32 / 64 / 128), because attention, which we do not change, takes a larger share of each step.
+- Long context:
+  - prompt 8192: 2.11x / 1.40x / 1.31x / 1.22x vs stock at batch 1 / 2 / 4 / 8, and 1.18-1.34x vs stock+graph;
+  - prompt 32768 at batch 1: 1.24x vs stock and 1.16x vs stock+graph.
+  - The MoE gain holds even when attention dominates.
+- Above the hand-over (prompt 128, batch 192 and 256): ours runs stock's MoE in decode, as designed. It equals stock+graph (1.00x, 66.47 vs 66.45 ms and 76.22 vs 76.18 ms), so the dispatch costs nothing measurable.
+- TTFT: ours / stock is 0.994-1.006 at every point.
+- Tokens: ours matches stock in 3/3 processes at every point up to batch 64 except above the hand-over, where stock+graph also differs from stock (0/3). Stock's batched kernels change results with the execution path there, as at batch ≥ 8 in §107.
+
+vLLM step (`48_vllm_all`, 02:22-02:53 UTC): failed at engine start in every call.
+- Cause: `/home/sa9876` is at its file-count quota (30,009 of 30,000 files). vLLM, FlashInfer and torch.compile write caches under `~/.cache` and `~/.config`, and got "Disk quota exceeded". No vLLM result was produced.
+- Fixed in `jobs/queue_final/48_vllm_all.sh`: `HOME`, `XDG_CACHE_HOME`, `XDG_CONFIG_HOME`, `VLLM_CACHE_ROOT`, `TORCHINDUCTOR_CACHE_DIR` and `FLASHINFER_WORKSPACE_BASE` now point to `/scratch/sa9876/moehotspot/`. On the login node (no GPU) the FlashInfer cache, vLLM cache and home directory resolve to `/scratch`.
+- Re-queued in the same allocation as `48c_vllm_all_rerun` after the energy extension.

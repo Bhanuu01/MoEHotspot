@@ -17,6 +17,14 @@ nvidia-smi --query-gpu=name,memory.total,power.limit --format=csv
 deactivate
 source venv_vllm/bin/activate
 export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache_vllm
+# /home is at its file-count quota (30k files): the first run of this step (job 26412093,
+# 21:22) failed at engine start with "Disk quota exceeded: ~/.cache/flashinfer". Keep every
+# cache and config of vLLM, FlashInfer and torch.compile on /scratch.
+export XDG_CACHE_HOME=/scratch/$USER/moehotspot/cache_home XDG_CONFIG_HOME=/scratch/$USER/moehotspot/config_home
+export VLLM_CACHE_ROOT=$XDG_CACHE_HOME/vllm TORCHINDUCTOR_CACHE_DIR=$XDG_CACHE_HOME/inductor
+export FLASHINFER_WORKSPACE_BASE=/scratch/$USER/moehotspot/home_vllm   # FlashInfer uses $HOME/.cache otherwise
+export HOME=/scratch/$USER/moehotspot/home_vllm   # anything else that writes under ~ (e.g. ~/.config)
+mkdir -p "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$HOME"
 python -c "import vllm, torch; print('VERSIONS vllm', vllm.__version__, 'torch', torch.__version__)"
 for R in 1 2 3; do
   echo "### Process repeat $R"
