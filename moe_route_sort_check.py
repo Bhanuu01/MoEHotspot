@@ -89,13 +89,15 @@ def main():
         ref = [t.cuda() for t in reference(ids)]
         pairs = route_sort(d, routes, E, method="pairs")
         counting = route_sort(d, routes, E, method="counting")
-        ok = all(torch.equal(a, b) and torch.equal(a, c) for a, b, c in zip(ref, pairs, counting))
+        auto = route_sort(d, routes, E, method="auto")
+        ok = all(torch.equal(a, b) and torch.equal(a, c) and torch.equal(a, x)
+                 for a, b, c, x in zip(ref, pairs, counting, auto))
         ok_all &= ok
         n += 1
         if not ok:
             print("MISMATCH", routes, kind)
     torch.cuda.synchronize()
-    print(f"{n} cases on the GPU (pairs kernel, counting kernel, torch stable sort)")
+    print(f"{n} cases on the GPU (pairs kernel, counting kernel, auto default, torch stable sort)")
     print(f"route sort identical for all cases: {ok_all}")
     print("| routes | pairs us | counting us |")
     print("|---|---|---|")

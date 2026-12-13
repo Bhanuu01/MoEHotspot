@@ -801,13 +801,21 @@ def fused_route_sort_counting_kernel(
     tl.store(Offsets + e, offsets)
 
 
+ROUTE_SORT_COUNTING_MIN_ROUTES = 128  # "auto": counting sort above 128 routes (> 64 rows)
+
+
 def route_sort(expert_ids, routes, experts, method=None):
     """Stable sort of routes by expert: (sorted_routes, counts, offsets), one launch.
 
-    method: "pairs" (all-pairs comparison, the section 94-112 kernel) or "counting"
-    (O(E * routes)); default from MOE_ROUTE_SORT, else "pairs".
+    method: "pairs" (all-pairs comparison, the section 94-112 kernel), "counting"
+    (O(E * routes), section 116) or "auto" (default since section 121): counting above
+    ROUTE_SORT_COUNTING_MIN_ROUTES routes (more than 64 rows at top-2), pairs at or below it,
+    where the two cost the same (section 116). Both give the one stable order, so the choice
+    never changes a bit (sections 116, 119). Override with MOE_ROUTE_SORT=pairs|counting|auto.
     """
-    method = method or os.environ.get("MOE_ROUTE_SORT", "pairs")
+    method = method or os.environ.get("MOE_ROUTE_SORT", "auto")
+    if method == "auto":
+        method = "counting" if routes > ROUTE_SORT_COUNTING_MIN_ROUTES else "pairs"
     sorted_routes = torch.empty(routes, device=expert_ids.device, dtype=torch.int32)
     counts = torch.empty(experts, device=expert_ids.device, dtype=torch.int32)
     offsets = torch.empty(experts, device=expert_ids.device, dtype=torch.int32)
@@ -823,7 +831,7 @@ def route_sort(expert_ids, routes, experts, method=None):
             num_warps=1 if route_block <= 64 else 4,
         )
     else:
-        raise ValueError(f"MOE_ROUTE_SORT must be pairs or counting, got {method!r}")
+        raise ValueError(f"MOE_ROUTE_SORT must be pairs, counting or auto, got {method!r}")
     return sorted_routes, counts, offsets
 
 
