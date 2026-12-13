@@ -76,5 +76,6 @@ python mixtral_cuda_graph_decode_benchmark.py \
   --batch-sizes 1,4,16 --prompt-length 128 --new-tokens 64 --repeats 3
 ```
 
-The final configuration also sources the tuned short-call configs (`MOE_FUSED_GATE_UP_CONFIG=32,256,4,4`,
-`MOE_FUSED_DOWN_CONFIG=128,128,4,0`, section 94); the other tuned settings are code defaults.
+All tuned launch settings are code defaults: the short-call fused configs from section 94, the tall-call
+settings from section 104 and the 1-2 row configs from section 105. Nothing needs to be set by hand.
+Each can still be overridden with its `MOE_FUSED_*` environment variable (see `moe_fixed_triton_baseline.py`).

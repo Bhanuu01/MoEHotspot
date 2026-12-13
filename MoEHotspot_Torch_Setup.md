@@ -2794,3 +2794,17 @@ Findings:
   - ours vs either: 7/8 identical. Request 5 (prompt 128, 94 tokens) first differs at token 73.
   - In §95's spot check, the same request 5 differed at token 73 between stock and stock+graph, and stock against itself differed on 4 of 16 requests (all 128-token prompts).
   - So this is stock's own run-to-run variation on 128-token prompts, not a kernel difference. Kernel exactness rests on the route-locked replay (§107: 256/256 at 7 batch sizes).
+
+## 112. Tuned short-call launch configs are now code defaults (no GPU run)
+
+- The §94 fused launch configs (gate_up 32,256,4,4; down 128,128,4,0) were the code defaults only through `logs/fused_best.env` on the cluster, which is not in the repository. A fresh checkout therefore ran the untuned first guess (64,128,2,4 / 128,128,2,4).
+- They are now the defaults in `FUSED_CONFIGS` (`moe_fixed_triton_baseline.py`). The old values are kept as `FUSED_CONFIGS_UNTUNED`. `MOE_FUSED_GATE_UP_CONFIG` / `MOE_FUSED_DOWN_CONFIG` still override them.
+- No result changes: every reported run since §94 sourced `fused_best.env`, which holds exactly these values.
+- Checked without a GPU (resolution logic run on its own, outside the module):
+  - with no environment set, the short-call configs resolve to the §94 values;
+  - the tall-call settings (§104, 64,64,4,3) and the 1-2 row configs (§105, `SMALL_TC_FUSED_CONFIGS`) are unchanged;
+  - environment overrides still win.
+  - The module compiles.
+- The ablation scripts (`jobs/run_ablation.sbatch`, `jobs/queue_final/43_ablation.sh`, `45_ablation_big.sh`) used to get the untuned stages by unsetting the variables. That would now give the tuned values, so they set the untuned values explicitly. Job 26412093 ran with the old code, where unsetting gave the untuned values, so §109 is unaffected.
+- This idea was also in a teammate's branch `tuned-defaults` (commit 92c7a21). That branch is based on §95 code, so it was re-done here rather than merged.
+- Future work, not done: per-expert tile selection for calls above 64 routes, in the same branch (commit d49e3f5, opt-in, never run on a GPU). It uses a 16-row tile for experts with few rows and the tall tile for busy experts. It would need a redesign on top of the §104 tile-parallel grid, new bitwise gates and a rerun of batch 64-128. The expected gain is small, because decode MoE time is set by weight reads, not by padded rows.

@@ -12,7 +12,7 @@ export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
 if nvidia-smi --query-gpu=power.draw.instant --format=csv,noheader,nounits >/dev/null 2>&1; then
   export MOE_POWER_FIELD=power.draw.instant; else export MOE_POWER_FIELD=power.draw; fi
 source logs/fused_best.env   # as 43_ablation, then drop the tuned configs
-unset MOE_FUSED_GATE_UP_CONFIG MOE_FUSED_DOWN_CONFIG
+export MOE_FUSED_GATE_UP_CONFIG=64,128,2,4 MOE_FUSED_DOWN_CONFIG=128,128,2,4  # untuned (section 94 values are now code defaults)
 STAGES=triton@grouped+graph,hybrid@grouped+graph,hybrid@adaptive-mix/16+graph,hybrid@adaptive-mix-fused/16+graph
 nvidia-smi --query-gpu=name,memory.total,power.limit --format=csv
 for R in 1 2 3; do

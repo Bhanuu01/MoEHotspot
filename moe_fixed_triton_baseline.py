@@ -902,7 +902,17 @@ def fused_down_combine_kernel(
                       mask=valid[:, None] & (cols[None, :] < N))
 
 
+# Short-call (<= 64 routes, or any call outside the tall path) launch settings for
+# fused_small_moe: (BLOCK_N, BLOCK_K, warps, stages; 0 = Triton default). These are the
+# best bit-exact configs of the H200 sweep in section 94 (job 26360965), used in every
+# reported run (formerly only via logs/fused_best.env). Env MOE_FUSED_GATE_UP_CONFIG /
+# MOE_FUSED_DOWN_CONFIG still override them. The untuned first guess used before section
+# 94 (and by the "untuned" ablation stages) is gate_up 64,128,2,4 and down 128,128,2,4.
 FUSED_CONFIGS = {
+    "gate_up": (32, 256, 4, 4),
+    "down": (128, 128, 4, 0),
+}
+FUSED_CONFIGS_UNTUNED = {
     "gate_up": (64, 128, 2, 4),
     "down": (128, 128, 2, 4),
 }

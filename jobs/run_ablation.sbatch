@@ -33,7 +33,7 @@ run() {  # tag impls prompt batches
 }
 for R in 1 2 3; do
   echo "### Process repeat $R"
-  unset MOE_FUSED_GATE_UP_CONFIG MOE_FUSED_DOWN_CONFIG
+  export MOE_FUSED_GATE_UP_CONFIG=64,128,2,4 MOE_FUSED_DOWN_CONFIG=128,128,2,4  # untuned (section 94 values are now code defaults)
   run untuned "$A" 128 1,4,16
   run untuned "$A" 512 8
   ( source logs/fused_best.env; echo "tuned: $MOE_FUSED_GATE_UP_CONFIG / $MOE_FUSED_DOWN_CONFIG"
