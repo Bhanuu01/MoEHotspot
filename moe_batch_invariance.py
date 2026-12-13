@@ -27,6 +27,10 @@ def main():
     ap.add_argument("--placements", type=int, default=5)
     ap.add_argument("--batches", default="2,3,4,8,16,32,33,48,64,65,96,128")
     ap.add_argument("--json", required=True)
+    ap.add_argument("--save-pool", default="",
+                    help="section 122: save the captured rows, the layer weights, stock's output per row and "
+                         "our per-layer times at --time-batches to this file for the vLLM run, then exit")
+    ap.add_argument("--time-batches", default="1,4,16,64,128")
     args = ap.parse_args()
     tok = AutoTokenizer.from_pretrained(args.model, local_files_only=True)
     model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.bfloat16, device_map={"": 0},
@@ -53,6 +57,31 @@ def main():
         for h in hs:
             h.remove()
         del out
+        if args.save_pool:
+            from moe_layer_vllm_bench import graph_time_us
+            save = {"layers": layers, "pool": {}, "weights": {}, "stock_out": {}, "ours_us": {},
+                    "time_batches": [int(v) for v in args.time_batches.split(",")]}
+            for i in layers:
+                moe = model.model.layers[i].mlp
+                ex = moe.experts
+                w13 = ex.gate_up_proj
+                inter = w13.shape[1] // 2
+                H, I, G = pool[i]
+                save["pool"][i] = (H.cpu(), I.cpu(), G.cpu())
+                save["weights"][i] = {"gate_up_proj": w13.detach().cpu(), "down_proj": ex.down_proj.detach().cpu()}
+                set_stock_experts(model, "grouped_mm")
+                save["stock_out"][i] = ex(H, I, G).cpu()  # stock is batch-invariant here (section 120)
+                for b in save["time_batches"]:
+                    x, ids, gates = H[:b].contiguous(), I[:b].contiguous(), G[:b].contiguous()
+                    save["ours_us"][(b, i)] = graph_time_us(lambda: fixed_grouped_moe(
+                        x, moe.gate.weight, w13[:, :inter, :], w13[:, inter:, :], ex.down_proj, top_k=2,
+                        forced_experts=ids, forced_gates=gates, w_gate_up=w13, packing="padded-vectorized",
+                        execution="adaptive-all-fused", combine_mode="fp32", activation_mode="bf16-silu",
+                        block_m=32, block_n=128, block_k=64, num_warps=4, adaptive_threshold=128)[0])
+                    print(f"ours layer {i} batch {b}: {save['ours_us'][(b, i)]:.1f} us", flush=True)
+            torch.save(save, args.save_pool)
+            print("Saved", args.save_pool)
+            return
         for i in layers:
             moe = model.model.layers[i].mlp
             ex = moe.experts
