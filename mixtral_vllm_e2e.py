@@ -39,6 +39,8 @@ def main():
     parser.add_argument("--reference-label", default="stock-default")
     parser.add_argument("--gpu-memory-utilization", type=float, default=0.9)
     parser.add_argument("--output-csv", default="vllm_e2e.csv")
+    parser.add_argument("--moe-backend", default="auto",
+                        help="vLLM MoE kernel backend (auto = vLLM's own choice; e.g. triton)")
     args = parser.parse_args()
 
     import vllm
@@ -49,7 +51,8 @@ def main():
               max_model_len=args.prompt_length + args.new_tokens + 16,
               max_num_seqs=max(max(batches), 16),
               gpu_memory_utilization=args.gpu_memory_utilization,
-              enable_prefix_caching=False)
+              enable_prefix_caching=False,
+              **({} if args.moe_backend == "auto" else {"moe_backend": args.moe_backend}))
     print(f"vllm {vllm.__version__}, torch {torch.__version__}, GPU {torch.cuda.get_device_name(0)}",
           flush=True)
     first = SamplingParams(temperature=0.0, max_tokens=1, ignore_eos=True)
@@ -113,6 +116,7 @@ def main():
                      "total_s": f"{total:.5f}", "new_tokens": args.new_tokens,
                      "repeats": args.repeats, "prompts": source, "sequences_identical": agree,
                      "mean_first_diff": first_diff, "vllm": vllm.__version__,
+                     "moe_backend": args.moe_backend,
                      "ttft_samples_ms": ";".join(f"{v * 1e3:.3f}" for v in ttfts),
                      "total_samples_s": ";".join(f"{v:.5f}" for v in totals)})
     fields = sorted({k for r in rows for k in r}, key=lambda k: (k != "batch", k))
