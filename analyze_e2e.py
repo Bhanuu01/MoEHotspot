@@ -59,6 +59,8 @@ def load(pattern):
                 print(f"  not ok: {name} b{row.get('batch')} {row.get('implementation')}: {row.get('status')}")
                 continue
             row["_repeat"] = int(repeat.group(1)) if repeat else 0
+            job = re.search(r"_(\d+)\.csv$", name)
+            row["_job"] = job.group(1) if job else ""
             rows[(tag, int(row["prompt_length"]), int(row["batch"]), row["implementation"])].append(row)
     print(f"{len(files)} files")
     return rows
@@ -194,10 +196,15 @@ def energy(args):
     points = sorted({(p, b) for (_, p, b, _) in rows})
     idle = None
     if args.idle_log:
-        readings = [float(m) for path in sorted(glob.glob(args.idle_log))
-                    for m in re.findall(r"Idle GPU power[^:]*: ([\d.]+) W", open(path).read())]
-        idle = statistics.median(readings)
-        print(f"Idle readings (W): {readings}; median {idle:.1f} W")
+        # Idle power per allocation (job id in the log name): different jobs can land on different GPUs.
+        per_job = defaultdict(list)
+        for path in sorted(glob.glob(args.idle_log)):
+            job = re.search(r"_(\d+)\.out$", path)
+            per_job[job.group(1) if job else ""] += [
+                float(m) for m in re.findall(r"Idle GPU power[^:]*: ([\d.]+) W", open(path).read())]
+        idle = {j: statistics.median(v) for j, v in per_job.items()}
+        for j, v in sorted(per_job.items()):
+            print(f"Idle readings job {j} (W): {v}; median {idle[j]:.1f} W ({min(v):.1f}-{max(v):.1f}, n={len(v)})")
     print("\n| prompt | batch | impl | n | decode J/token median (min-max) | mean W | TPOT ms | "
           "J/token vs stock | vs stock+graph | tokens match stock |"
           + (" idle-subtracted J/token | idle-subtracted vs stock |" if idle else ""))
@@ -219,7 +226,8 @@ def energy(args):
             extra = ""
             if idle:
                 def dyn(r):
-                    return float(r["decode_j_per_token"]) * (1 - idle / float(r["decode_watts"]))
+                    w0 = idle[r["_job"]] if r["_job"] in idle else statistics.median(idle.values())
+                    return float(r["decode_j_per_token"]) * (1 - w0 / float(r["decode_watts"]))
                 d = stats([dyn(r) for r in rs])
                 base = {r["_repeat"]: dyn(r) for r in rows.get(("", prompt, batch, STOCK), [])
                         if r.get("decode_j_per_token")}

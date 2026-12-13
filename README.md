@@ -10,7 +10,7 @@ calls through our kernels with locked routes, at every batch size reported.
 ## Headline results (NVIDIA H200, Mixtral-8x7B-Instruct BF16)
 
 End to end, prompt 128 tokens, 64 new tokens, greedy; median of 5 processes (log section 107).
-Energy: 256 new tokens, 3 processes (sections 108, 114). Every final number is in [results/NUMBERS.md](results/NUMBERS.md).
+Energy: 256 new tokens, 3 processes (sections 108, 114, 118). Every final number is in [results/NUMBERS.md](results/NUMBERS.md).
 
 | batch | stock Transformers ms/token | stock + CUDA graph | MoEHotspot | speedup vs stock | vs stock + graph | energy/token vs stock |
 |---|---|---|---|---|---|---|
@@ -27,7 +27,7 @@ Energy: 256 new tokens, 3 processes (sections 108, 114). Every final number is i
 - Longer prompts (512-2048 tokens, batch 1-64): 1.12-3.34x vs stock, 1.09-1.56x vs stock + CUDA graph. Long context: prompt 8192 1.22-2.11x vs stock, prompt 32768 1.24x (sections 107, 113).
 - Batch 192/256: above the 128-row hand-over ours runs stock's MoE, so it equals stock + CUDA graph (1.00x).
 - Time to first token is within 2.1% of stock everywhere (prefill above 64 rows uses stock kernels).
-- Energy per generated token: 0.53-0.77x of stock at batch 1-32 and 0.84-0.89x at 64-128, across all 23 measured points (sections 108, 114).
+- Energy per generated token, measured at all 37 points that fit in memory (sections 108, 114, 118): 0.53-0.94x of stock at prompts 128-2048 × batch 1-128 (30 points), 0.67-0.89x at prompts 8192-32768 (5 points), and 1.00x at batch 192/256, where ours hands over to stock.
 - Per MoE layer, our kernels read expert weights at 75-81% of HBM peak at batch 1-16 (stock 44-46%; section 103).
 - Against vLLM's fused MoE kernel on the same real layer calls (section 110): vLLM takes 2-8% longer at batch 1-32 and 96, and 2-12% less at 48-64 and 128. vLLM is not bit-exact.
 - Limit: batch × prompt >= 131k tokens runs out of memory in stock's one-shot prefill for every implementation (section 113).

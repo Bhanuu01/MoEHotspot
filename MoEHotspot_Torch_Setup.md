@@ -3067,3 +3067,66 @@ Findings:
   - vLLM's per-process results are identical to each other (deterministic for a fixed batch).
   - Our MoE layer is bit-exact by the route-locked replay; vLLM makes no such guarantee.
 - **Use in the report:** context row only. vLLM is an upper reference for a re-engineered, non-exact engine; ours is an exact drop-in for Transformers. Example at batch 1, prompt 128: stock 32.93 → ours 9.73 → vLLM 7.55 ms/token.
+
+## 118. Final numbers, part 9: energy at the 14 remaining speed-table points (H200)
+
+Job 26452627 (worker 2, step `51_energy_ext2`, 23:50-03:20 cluster time = 04:50-08:20 UTC on 2026-12-13). Same method as §108/§114: 256 new tokens, nvidia-smi board power sampled during decode, 3 processes per point, run round by round (all 14 points, then again, then again).
+- Points: prompt 128 × batch 192, 256; prompt 512 × batch 32, 64, 128; prompt 1024 × batch 32, 64; prompt 2048 × batch 16, 32; prompt 8192 × batch 1, 2, 4, 8; prompt 32768 × batch 1.
+- All 42 runs finished with 256 tokens. No out-of-memory, so the 128-token fallback in the step was never used. No tracebacks.
+- With §114, every point of the §113 speed table that fits in memory now has energy: 37 points. Three points run out of memory for every implementation (prompt 1024 × 128, prompt 2048 × 64/128).
+- Prompt 32768 + 256 new tokens goes 256 positions past Mixtral's 32,768-position context, as in §113; reported as run.
+- Idle power is now subtracted per allocation: this job ran on a different H200 whose idle power is 125.1 W (124.2-126.5, 42 readings) against 118.9 W for job 26412093. `analyze_e2e.py` was changed to take idle power from each run's own job. The 23 earlier rows are unchanged.
+- Files: `results/refresh_26452627/refresh_energyext2_p*_b*_r*_26452627.csv` (42), `51_energy_ext2_26452627.out`; full table `results/refresh_26452627/energy_all.md` (`analyze_e2e.py energy "results/refresh_*/refresh_energy*_r*_*.csv" --idle-log "results/refresh_*/*energy*_2*.out" --ours "hybrid@adaptive-all-fused/128+graph"`); compact table `energy_complete.md` (`tools/energy_complete.py`), checked against the §114 table (identical on its 23 rows); figure `results/plots/refresh_energy_all_h200.png`.
+
+> Energy per generated token, H200, decode only, 256 new tokens, medians of the processes shown (sections 108 + 114 + 118; 66 CSV files). Idle power subtracted per allocation (median of its pre-load readings): job 26412093 118.9 W (118.3-119.9, n=24); job 26452627 125.1 W (124.2-126.5, n=42).
+> Ratios are medians of per-process ratios; lower is better.
+| prompt | batch | processes | stock J/token | stock+graph J/token | ours J/token | ours / stock | ours / stock+graph | ours / stock, idle removed |
+|---|---|---|---|---|---|---|---|---|
+| 128 | 1 | 3 | 8.7481 | 6.6475 | 4.6008 | 0.53 | 0.69 | 0.71 |
+| 128 | 2 | 3 | 6.0705 | 5.5347 | 3.8277 | 0.63 | 0.69 | 0.73 |
+| 128 | 4 | 3 | 4.1864 | 4.0743 | 2.7516 | 0.66 | 0.68 | 0.69 |
+| 128 | 8 | 3 | 2.7246 | 2.6818 | 1.8539 | 0.68 | 0.69 | 0.70 |
+| 128 | 16 | 3 | 1.5918 | 1.5639 | 1.1126 | 0.70 | 0.71 | 0.72 |
+| 128 | 32 | 3 | 0.9010 | 0.8872 | 0.6670 | 0.74 | 0.75 | 0.76 |
+| 128 | 64 | 3 | 0.5358 | 0.5310 | 0.4496 | 0.84 | 0.85 | 0.86 |
+| 128 | 96 | 3 | 0.4162 | 0.4144 | 0.3596 | 0.86 | 0.87 | 0.88 |
+| 128 | 128 | 3 | 0.3544 | 0.3532 | 0.3149 | 0.89 | 0.89 | 0.90 |
+| 128 | 192 | 3 | 0.3026 | 0.3015 | 0.3023 | 1.00 | 1.00 | 1.01 |
+| 128 | 256 | 3 | 0.2715 | 0.2709 | 0.2709 | 1.00 | 1.00 | 1.00 |
+| 512 | 1 | 3 | 8.8214 | 6.6720 | 4.7606 | 0.54 | 0.71 | 0.71 |
+| 512 | 2 | 3 | 6.1185 | 5.5510 | 3.9659 | 0.65 | 0.72 | 0.74 |
+| 512 | 4 | 3 | 3.7504 | 3.5840 | 2.5312 | 0.68 | 0.70 | 0.71 |
+| 512 | 8 | 3 | 2.4494 | 2.4114 | 1.7159 | 0.70 | 0.71 | 0.72 |
+| 512 | 16 | 3 | 1.4953 | 1.4830 | 1.1087 | 0.74 | 0.74 | 0.76 |
+| 512 | 32 | 3 | 1.0044 | 0.9978 | 0.8314 | 0.83 | 0.83 | 0.84 |
+| 512 | 64 | 3 | 0.6732 | 0.6694 | 0.5897 | 0.88 | 0.88 | 0.89 |
+| 512 | 128 | 3 | 0.5045 | 0.5017 | 0.4729 | 0.94 | 0.94 | 0.95 |
+| 1024 | 1 | 3 | 9.0637 | 6.8317 | 4.9700 | 0.55 | 0.73 | 0.73 |
+| 1024 | 2 | 3 | 6.2720 | 5.7332 | 4.1724 | 0.66 | 0.73 | 0.75 |
+| 1024 | 4 | 3 | 3.9228 | 3.7736 | 2.7367 | 0.70 | 0.72 | 0.73 |
+| 1024 | 8 | 3 | 2.6349 | 2.6073 | 1.9075 | 0.72 | 0.73 | 0.74 |
+| 1024 | 16 | 3 | 1.6904 | 1.6804 | 1.3015 | 0.77 | 0.77 | 0.79 |
+| 1024 | 32 | 3 | 1.2122 | 1.2094 | 1.0405 | 0.86 | 0.86 | 0.87 |
+| 1024 | 64 | 3 | 0.8764 | 0.8738 | 0.7944 | 0.91 | 0.91 | 0.92 |
+| 2048 | 1 | 3 | 9.3067 | 7.2227 | 5.3634 | 0.58 | 0.74 | 0.74 |
+| 2048 | 2 | 3 | 6.6059 | 6.0791 | 4.5501 | 0.69 | 0.75 | 0.77 |
+| 2048 | 4 | 3 | 4.2250 | 4.1970 | 3.1116 | 0.73 | 0.74 | 0.76 |
+| 2048 | 8 | 3 | 3.0345 | 3.0012 | 2.3130 | 0.76 | 0.77 | 0.78 |
+| 2048 | 16 | 3 | 2.1283 | 2.1166 | 1.7354 | 0.82 | 0.82 | 0.83 |
+| 2048 | 32 | 3 | 1.6184 | 1.6081 | 1.4457 | 0.89 | 0.90 | 0.90 |
+| 8192 | 1 | 3 | 11.8522 | 10.1819 | 7.9473 | 0.67 | 0.78 | 0.80 |
+| 8192 | 2 | 3 | 8.8711 | 8.7593 | 7.0802 | 0.80 | 0.81 | 0.83 |
+| 8192 | 4 | 3 | 6.7829 | 6.7036 | 5.6066 | 0.83 | 0.84 | 0.85 |
+| 8192 | 8 | 3 | 5.5039 | 5.5034 | 4.7897 | 0.87 | 0.87 | 0.88 |
+| 32768 | 1 | 3 | 20.0680 | 19.9362 | 17.7829 | 0.89 | 0.89 | 0.91 |
+Out of memory for all implementations (no speed or energy): prompt 1024 batch 128; prompt 2048 batch 64/128. Prompt 32768 + 256 new tokens is 256 positions past Mixtral's 32,768-position context (max_position_embeddings); measured as run, see section 113. At prompt 128 batch 192/256 ours hands over to stock above 128 rows, so ours = stock+graph by design.
+
+Findings:
+- Ours uses less energy per generated token than stock at every point where ours runs its own kernels (batch ≤ 128), 35 points:
+  - batch 1: 0.53-0.58x at prompts 128-2048, 0.67x at 8192, 0.89x at 32768;
+  - batch 2-16: 0.63-0.87x;
+  - batch 32-128: 0.74-0.94x.
+- Prompt 128 × batch 192/256: 1.00x, as expected. Above 128 rows ours hands decode to stock grouped_mm with CUDA graphs, so it is the same as stock+graph (TPOT 90.36 vs 90.37 ms and 107.32 vs 107.28 ms).
+- The saving shrinks with prompt length, as the speedup does (§113): attention, which we don't change, takes a larger share of each step. At batch 1: 0.53x (prompt 128) → 0.67x (8192) → 0.89x (32768).
+- With idle power removed, ours is 0.69-0.95x of stock at batch ≤ 128 (the ratio rises most at batch 1, by up to 0.18, because stock's slower decode spends more idle energy per token). So most of the saving is in the decode work itself, not only in shorter idle time.
+- Tokens match stock in 3/3 processes at every new point with prompt ≥ 512. At prompt 128 × 192/256, ours and stock+graph both differ from stock (0/3), the same prompt-128 behaviour as §107/§108 (stock's own path changes tokens there).
