@@ -2850,6 +2850,7 @@ Findings:
 - Long context:
   - prompt 8192: 2.11x / 1.40x / 1.31x / 1.22x vs stock at batch 1 / 2 / 4 / 8, and 1.18-1.34x vs stock+graph;
   - prompt 32768 at batch 1: 1.24x vs stock and 1.16x vs stock+graph.
+  - Note (found 2026-12-13 from the vLLM run, §117): prompt 32768 + 64 new tokens = 32,832 positions, 64 past Mixtral's 32,768-position limit (`max_position_embeddings`). Stock Transformers does not check this; vLLM refuses it. The timing is valid, but this point is at the context limit, not inside it.
   - The MoE gain holds even when attention dominates.
 - Above the hand-over (prompt 128, batch 192 and 256): ours runs stock's MoE in decode, as designed. It equals stock+graph (1.00x, 66.47 vs 66.45 ms and 76.22 vs 76.18 ms), so the dispatch costs nothing measurable.
 - TTFT: ours / stock is 0.994-1.006 at every point.

@@ -65,6 +65,8 @@ for k in sorted(speed):
       f"{v['stock'] / v['ours']:.2f}x | {v['stock+graph'] / v['ours']:.2f}x | {v['ttft']} | {v['tok']} |")
 w("")
 w("- 64 new tokens at every point. Section 107 points (prompt 128-2048, batch 1-128): 5 processes; section 113 points: 3 processes.")
+w("- Prompt 32768: prompt + 64 new tokens = 32,832 positions, 64 past Mixtral's 32,768-position context limit "
+  "(max_position_embeddings). Stock Transformers does not check this; vLLM refuses it. Speed is valid, the point is at the context limit.")
 w("- Batch 192/256 (prompt 128): above the 128-row hand-over ours runs stock's MoE, so ours = stock+graph by design.")
 w("- Tokens: at prompt 128, batch >= 8 stock's batched kernels change results with the execution path "
   "(stock+graph also differs from stock); ours is bit-exact at the MoE layer at every batch (replay 256/256).")

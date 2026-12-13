@@ -48,6 +48,7 @@ Medians over separate processes (n). Greedy decoding.
 | 32768 | 1 | 3 | 38.92 | 36.51 | 31.37 | 1.24x | 1.16x | 1.001 | 3/3 |
 
 - 64 new tokens at every point. Section 107 points (prompt 128-2048, batch 1-128): 5 processes; section 113 points: 3 processes.
+- Prompt 32768: prompt + 64 new tokens = 32,832 positions, 64 past Mixtral's 32,768-position context limit (max_position_embeddings). Stock Transformers does not check this; vLLM refuses it. Speed is valid, the point is at the context limit.
 - Batch 192/256 (prompt 128): above the 128-row hand-over ours runs stock's MoE, so ours = stock+graph by design.
 - Tokens: at prompt 128, batch >= 8 stock's batched kernels change results with the execution path (stock+graph also differs from stock); ours is bit-exact at the MoE layer at every batch (replay 256/256).
 
