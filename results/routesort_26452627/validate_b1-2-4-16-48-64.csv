@@ -1,0 +1,13 @@
+implementation,batch_size,prompt_tokens_per_request,new_tokens_per_request,repeats,run_seconds,median_batch_latency_seconds,aggregate_output_tokens_per_second,peak_pytorch_gpu_memory_gib,generation_ids_match_stock,expert_ids_match_stock,gate_weights_exact_stock,gate_max_abs_stock,gate_rms_stock,gate_relative_l2_stock,timed_with_route_variation,packing,adaptive_threshold,block_m,block_n,block_k,num_warps
+transformers,1,128,8,1,0.220562,0.220562,36.271042,87.663809,True,True,True,0.0,0.0,0.0,False,padded-vectorized,128,32,128,64,4
+triton_all_layers_adaptive-all-fused_bf16_silu_padded-vectorized_bm32_bn128_bk64_w4_mle128,1,128,8,1,0.202947,0.202947,39.419079,87.043532,True,True,True,0.000000000e+00,0.000000000e+00,0.000000000e+00,False,padded-vectorized,128,32,128,64,4
+transformers,2,128,8,1,0.317050,0.317050,50.465291,88.336881,True,True,True,0.0,0.0,0.0,False,padded-vectorized,128,32,128,64,4
+triton_all_layers_adaptive-all-fused_bf16_silu_padded-vectorized_bm32_bn128_bk64_w4_mle128,2,128,8,1,0.223166,0.223166,71.695593,87.125943,True,True,True,0.000000000e+00,0.000000000e+00,0.000000000e+00,False,padded-vectorized,128,32,128,64,4
+transformers,4,128,8,1,0.516008,0.516008,62.014557,89.725720,True,True,True,0.0,0.0,0.0,False,padded-vectorized,128,32,128,64,4
+triton_all_layers_adaptive-all-fused_bf16_silu_padded-vectorized_bm32_bn128_bk64_w4_mle128,4,128,8,1,0.254584,0.254584,125.695007,87.237378,True,True,True,0.000000000e+00,0.000000000e+00,0.000000000e+00,False,padded-vectorized,128,32,128,64,4
+transformers,16,128,8,1,1.782114,1.782114,71.824827,97.759895,True,True,True,0.0,0.0,0.0,False,padded-vectorized,128,32,128,64,4
+triton_all_layers_adaptive-all-fused_bf16_silu_padded-vectorized_bm32_bn128_bk64_w4_mle128,16,128,8,1,0.419459,0.419459,305.155185,87.906354,True,False,False,3.989040852e-02,4.147327256e-04,7.669301814e-04,True,padded-vectorized,128,32,128,64,4
+transformers,48,128,8,1,5.281825,5.281825,72.702148,119.298214,True,True,True,0.0,0.0,0.0,False,padded-vectorized,128,32,128,64,4
+triton_all_layers_adaptive-all-fused_bf16_silu_padded-vectorized_bm32_bn128_bk64_w4_mle128,48,128,8,1,0.916031,0.916031,419.199570,89.691268,True,False,False,8.238539100e-02,1.021770194e-03,1.889771545e-03,True,padded-vectorized,128,32,128,64,4
+transformers,64,128,8,1,6.873155,6.873155,74.492722,130.067556,True,True,True,0.0,0.0,0.0,False,padded-vectorized,128,32,128,64,4
+triton_all_layers_adaptive-all-fused_bf16_silu_padded-vectorized_bm32_bn128_bk64_w4_mle128,64,128,8,1,1.157546,1.157546,442.315028,90.582261,True,False,False,1.736550927e-01,1.097406911e-03,2.029717330e-03,True,padded-vectorized,128,32,128,64,4

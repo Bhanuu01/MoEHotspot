@@ -2988,6 +2988,90 @@ Consequence for Plan A:
 2. Batch 48-64: a smaller (4%) kernel-efficiency gap. Candidates are 16/32-row tiles below 64 routes per expert and the launch config. Lower priority.
 Not implemented yet (awaiting the owner's go).
 
+## 116. Counting route sort: exactness gates, per-layer and end-to-end timing (H200; not the default)
+
+Job 26452627 (worker 2, step `53_routesort`, 03:20-04:35 cluster time = 08:20-09:35 UTC on 2026-12-13). Follows §115: at batch 96/128 the all-pairs route sort took 75-94 µs of a ~700 µs MoE call.
+- Change: `fused_route_sort_counting_kernel` in `moe_fixed_triton_baseline.py` replaces the O(routes²) all-pairs rank with an O(experts × routes) one-hot count + prefix sum. It is selected with `MOE_ROUTE_SORT=counting`; the default stays `pairs`, so every earlier number is unchanged.
+- Why exactness can't change: both kernels compute the stable sort of the expert ids. A stable integer sort has exactly one result, so the kernels downstream see the same order and compute the same bits.
+- Order inside the step (a failed gate stops the step):
+  1. `moe_route_sort_check.py`: pairs vs counting vs PyTorch's stable sort on 64 routings (2-512 routes; uniform, skewed, one expert, distinct top-2).
+  2. `moe_fused_check.py` with counting: fused kernels vs the unfused reference, bitwise.
+  3. Route-locked all-layer replay vs stock at batch 1, 2, 4, 16, 48, 64, 96, 128.
+  4. Per-layer CUDA-graph time on real captured calls (`moe_planA_diag.py`, batch 48-128, layers 0/15/31) for pairs, counting and vLLM's Triton `fused_experts`.
+  5. End to end: final config with pairs vs with counting, plus stock+graph, 3 processes each, at prompt 128 × 64/96/128, prompt 512 × 96/128 and prompt 1024 × 96, with tokens saved.
+- Files: `results/routesort_26452627/` (logs, diag JSONs, `e2e_*_p*_r*.csv`, `tokens_*_r*/`, `53_routesort_26452627.out`); tables by `tools/routesort_report.py` → `routesort.md`.
+
+#### Gates
+
+- Gate 1 (sort check, 2-512 routes): `route sort identical for all cases: True`; `64 cases on the GPU (pairs kernel, counting kernel, torch stable sort)`
+- Gate 2 (bitwise kernel check, counting sort): `fused bitwise equal to grouped-small for all cases: True`
+- Gate 3 (route-locked replay, counting sort): 8/8 batches 256/256
+
+#### Route sort alone (CUDA graph, us per call)
+
+| routes | pairs us | counting us |
+|---|---|---|
+| 2 | 3.38 | 3.37 |
+| 32 | 3.41 | 3.35 |
+| 64 | 3.48 | 3.35 |
+| 96 | 6.87 | 3.40 |
+| 128 | 7.08 | 3.39 |
+| 192 | 50.47 | 3.42 |
+| 256 | 62.47 | 3.44 |
+| 512 | 243.68 | 3.37 |
+
+#### Per MoE layer, real calls (CUDA graph us, median of 5 captures)
+
+| batch | layer | pairs us | counting us | counting / pairs | sort us pairs -> counting | vLLM us | vLLM / counting | exact (pairs, counting) |
+|---|---|---|---|---|---|---|---|---|
+| 48 | 0 | 695.2 | 691.5 | 0.995 | 6.2 -> 1.6 | 664.8 | 0.961 | True, True |
+| 48 | 15 | 615.4 | 615.3 | 1.000 | 7.0 -> 2.0 | 596.0 | 0.969 | True, True |
+| 48 | 31 | 627.6 | 619.1 | 0.986 | 7.1 -> 1.8 | 595.2 | 0.961 | True, True |
+| 64 | 0 | 701.3 | 703.4 | 1.003 | 6.7 -> 1.7 | 671.2 | 0.954 | True, True |
+| 64 | 15 | 630.5 | 624.8 | 0.991 | 8.0 -> 1.9 | 600.4 | 0.961 | True, True |
+| 64 | 31 | 631.1 | 626.7 | 0.993 | 8.0 -> 1.9 | 612.0 | 0.977 | True, True |
+| 96 | 0 | 765.4 | 706.7 | 0.923 | 82.5 -> 2.1 | 805.3 | 1.140 | True, True |
+| 96 | 15 | 689.0 | 628.7 | 0.913 | 75.2 -> 2.3 | 735.1 | 1.169 | True, True |
+| 96 | 31 | 693.4 | 632.0 | 0.911 | 79.5 -> 2.5 | 720.2 | 1.140 | True, True |
+| 128 | 0 | 791.5 | 716.6 | 0.905 | 92.4 -> 2.1 | 703.4 | 0.982 | True, True |
+| 128 | 15 | 706.9 | 635.0 | 0.898 | 92.2 -> 2.5 | 636.3 | 1.002 | True, True |
+| 128 | 31 | 723.8 | 655.9 | 0.906 | 92.7 -> 2.4 | 700.0 | 1.067 | True, True |
+
+#### End to end (TPOT ms, median over processes; stock+graph pooled from both runs)
+
+| prompt | batch | n | stock+graph | final, pairs sort | final, counting sort | counting vs pairs | counting vs stock+graph | tokens counting = pairs | control: stock+graph tokens, run A = run B |
+|---|---|---|---|---|---|---|---|---|---|
+| 128 | 64 | 3 | 47.55 | 35.58 | 35.43 | 1.004x | 1.34x | 0/3 | 0/3 |
+| 128 | 96 | 3 | 52.94 | 42.83 | 40.50 | 1.058x | 1.31x | 0/3 | 0/3 |
+| 128 | 128 | 3 | 57.22 | 48.57 | 45.86 | 1.059x | 1.25x | 0/3 | 0/3 |
+| 512 | 96 | 3 | 75.05 | 65.93 | 63.60 | 1.037x | 1.18x | 3/3 | 3/3 |
+| 512 | 128 | 3 | 87.47 | 80.34 | 77.62 | 1.035x | 1.13x | 3/3 | 3/3 |
+| 1024 | 96 | 3 | 107.26 | 97.97 | 95.72 | 1.024x | 1.12x | 3/3 | 3/3 |
+
+Findings:
+- **Exactness: all three gates pass.**
+  - The counting sort equals the pairs sort and PyTorch's stable sort in 64/64 cases.
+  - The fused kernels are bitwise equal with it.
+  - The route-locked replay is 256/256 exact at all 8 batch sizes.
+  - Per layer, both sorts are exact vs stock in 12/12 real calls.
+- **Sort time:**
+  - Counting: 3.4 µs flat from 2 to 512 routes.
+  - Pairs: 3.4 µs up to 64 routes, 6.9-7.1 µs at 96-128, 50 µs at 192, 62 µs at 256 and 244 µs at 512.
+  - Inside the real MoE call at batch 96/128 (192/256 routes), the sort drops from 75-93 µs to 2.1-2.5 µs.
+- **Per MoE layer:**
+  - Counting/pairs is 0.91-0.92x at batch 96 and 0.90-0.91x at 128, and 0.99-1.00x at 48-64 (no change, as expected).
+  - With counting, vLLM's kernel takes 14-17% longer than ours at batch 96. At batch 128 it ranges from 2% faster (layer 0) to 7% slower (layer 31).
+  - At batch 48/64, vLLM stays 2-5% faster: that gap is in the matmuls, as §115 found.
+- **End to end (TPOT):**
+  - Counting is faster than pairs by 5.8-5.9% at prompt 128 × 96/128, 3.5-3.7% at prompt 512 × 96/128 and 2.4% at prompt 1024 × 96.
+  - At batch 64 (128 routes) it is 0.4% (noise level).
+  - Against stock+graph, the final config with counting reaches 1.31x / 1.25x at prompt 128 × 96 / 128 (it was 1.24x / 1.18x in §107).
+- **Tokens:**
+  - At prompt ≥ 512, counting and pairs give identical tokens in 3/3 processes.
+  - At prompt 128 they differ (0/3), but so does stock+graph between the two runs (0/3, control column), and two runs of the *same* pairs config differ by as many rows (19-41 of 64-128 sequences).
+  - So the prompt-128 differences come from the run-to-run nondeterminism outside the MoE layer that §107/§108 already show at prompt 128. They are not caused by the sort; gates 1-3 show the MoE output is bit-identical.
+- **Not adopted as the default.** The owner decides. Adopting it would change only the batch-96/128 rows (and 192/256 are unaffected: those use stock above 128 rows). Those rows would need re-measuring under the 5-process protocol of §107.
+
 ## 117. Final numbers, part 8: vLLM engine end to end (reference, not bit-exact)
 
 Job 26412093 (step `48d_vllm_fix`, 23:50-01:02 cluster time = 04:50-06:02 UTC on 2026-12-13).

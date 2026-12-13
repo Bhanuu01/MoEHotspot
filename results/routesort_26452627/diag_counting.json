@@ -1,0 +1,806 @@
+[
+ {
+  "impl": "ours",
+  "batch": 48,
+  "layer": 0,
+  "routes": 96,
+  "routes_per_expert": [
+   20,
+   17,
+   16,
+   15,
+   10,
+   9,
+   6,
+   3
+  ],
+  "active_experts": 8,
+  "padded_rows": {
+   "16": 64,
+   "32": 160,
+   "64": 416
+  },
+  "row_tiles": {
+   "16": 10,
+   "32": 8,
+   "64": 8
+  },
+  "graph_us": 691.4977264404297,
+  "graph_us_all": [
+   684.8353576660156,
+   691.4977264404297,
+   704.5369720458984,
+   688.4276580810547,
+   699.6731567382812
+  ],
+  "weight_GBps": 4076.0398483288595,
+  "pct_hbm_peak": 84.91749684018457,
+  "exact_vs_stock": true,
+  "kernels": [
+   {
+    "kernel": "fused_gate_up_swiglu_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 449.7608500000001
+   },
+   {
+    "kernel": "fused_down_combine_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 221.29240000000013
+   },
+   {
+    "kernel": "fused_route_sort_counting_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.592150000000106
+   },
+   {
+    "kernel": "void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.3935500000000958
+   },
+   {
+    "kernel": "Memset (Device)",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.0255999999998267
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 675.0645500000003
+ },
+ {
+  "impl": "ours",
+  "batch": 48,
+  "layer": 15,
+  "routes": 96,
+  "routes_per_expert": [
+   24,
+   17,
+   17,
+   13,
+   12,
+   11,
+   2,
+   0
+  ],
+  "active_experts": 7,
+  "padded_rows": {
+   "16": 64,
+   "32": 128,
+   "64": 352
+  },
+  "row_tiles": {
+   "16": 10,
+   "32": 7,
+   "64": 7
+  },
+  "graph_us": 615.31982421875,
+  "graph_us_all": [
+   603.0740737915039,
+   627.147216796875,
+   605.3945541381836,
+   615.31982421875,
+   628.6324691772461
+  ],
+  "weight_GBps": 4008.079465229829,
+  "pct_hbm_peak": 83.50165552562143,
+  "exact_vs_stock": true,
+  "kernels": [
+   {
+    "kernel": "fused_gate_up_swiglu_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 399.0965000000003
+   },
+   {
+    "kernel": "fused_down_combine_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 214.20279999999994
+   },
+   {
+    "kernel": "fused_route_sort_counting_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.9934000000001562
+   },
+   {
+    "kernel": "void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.6239500000000362
+   },
+   {
+    "kernel": "Memset (Device)",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.222649999999976
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 618.1393000000004
+ },
+ {
+  "impl": "ours",
+  "batch": 48,
+  "layer": 31,
+  "routes": 96,
+  "routes_per_expert": [
+   25,
+   21,
+   14,
+   13,
+   12,
+   7,
+   4,
+   0
+  ],
+  "active_experts": 7,
+  "padded_rows": {
+   "16": 48,
+   "32": 128,
+   "64": 352
+  },
+  "row_tiles": {
+   "16": 9,
+   "32": 7,
+   "64": 7
+  },
+  "graph_us": 619.1140747070312,
+  "graph_us_all": [
+   606.003532409668,
+   628.6452865600586,
+   619.1140747070312,
+   610.5839920043945,
+   626.6847991943359
+  ],
+  "weight_GBps": 3983.5158862557696,
+  "pct_hbm_peak": 82.9899142969952,
+  "exact_vs_stock": true,
+  "kernels": [
+   {
+    "kernel": "fused_gate_up_swiglu_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 398.4780000000002
+   },
+   {
+    "kernel": "fused_down_combine_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 210.54375000000013
+   },
+   {
+    "kernel": "fused_route_sort_counting_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.7936000000001058
+   },
+   {
+    "kernel": "void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.4946500000001834
+   },
+   {
+    "kernel": "Memset (Device)",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.1662500000000364
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 613.4762500000006
+ },
+ {
+  "impl": "ours",
+  "batch": 64,
+  "layer": 0,
+  "routes": 128,
+  "routes_per_expert": [
+   27,
+   22,
+   21,
+   21,
+   13,
+   12,
+   9,
+   3
+  ],
+  "active_experts": 8,
+  "padded_rows": {
+   "16": 64,
+   "32": 128,
+   "64": 384
+  },
+  "row_tiles": {
+   "16": 12,
+   "32": 8,
+   "64": 8
+  },
+  "graph_us": 703.3518218994141,
+  "graph_us_all": [
+   690.07568359375,
+   703.3518218994141,
+   715.7806396484375,
+   692.3696136474609,
+   703.7556457519531
+  ],
+  "weight_GBps": 4007.3434094311374,
+  "pct_hbm_peak": 83.48632102981536,
+  "exact_vs_stock": true,
+  "kernels": [
+   {
+    "kernel": "fused_gate_up_swiglu_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 457.0676500000001
+   },
+   {
+    "kernel": "fused_down_combine_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 224.6196
+   },
+   {
+    "kernel": "fused_route_sort_counting_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.6543499999999198
+   },
+   {
+    "kernel": "void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.5329500000000054
+   },
+   {
+    "kernel": "Memset (Device)",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.124749999999881
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 685.9993
+ },
+ {
+  "impl": "ours",
+  "batch": 64,
+  "layer": 15,
+  "routes": 128,
+  "routes_per_expert": [
+   32,
+   25,
+   22,
+   17,
+   16,
+   14,
+   2,
+   0
+  ],
+  "active_experts": 7,
+  "padded_rows": {
+   "16": 48,
+   "32": 96,
+   "64": 320
+  },
+  "row_tiles": {
+   "16": 11,
+   "32": 7,
+   "64": 7
+  },
+  "graph_us": 624.7919845581055,
+  "graph_us_all": [
+   625.1264190673828,
+   614.9595260620117,
+   624.8086547851562,
+   624.7919845581055,
+   616.58447265625
+  ],
+  "weight_GBps": 3947.314967147501,
+  "pct_hbm_peak": 82.2357284822396,
+  "exact_vs_stock": true,
+  "kernels": [
+   {
+    "kernel": "fused_gate_up_swiglu_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 401.92584999999997
+   },
+   {
+    "kernel": "fused_down_combine_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 217.0894
+   },
+   {
+    "kernel": "fused_route_sort_counting_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.9391500000001316
+   },
+   {
+    "kernel": "void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.6799500000000307
+   },
+   {
+    "kernel": "Memset (Device)",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.271949999999879
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 623.9063
+ },
+ {
+  "impl": "ours",
+  "batch": 64,
+  "layer": 31,
+  "routes": 128,
+  "routes_per_expert": [
+   34,
+   29,
+   18,
+   18,
+   14,
+   10,
+   5,
+   0
+  ],
+  "active_experts": 7,
+  "padded_rows": {
+   "16": 64,
+   "32": 128,
+   "64": 320
+  },
+  "row_tiles": {
+   "16": 12,
+   "32": 8,
+   "64": 7
+  },
+  "graph_us": 626.6697692871094,
+  "graph_us_all": [
+   626.6697692871094,
+   626.8622589111328,
+   623.7793731689453,
+   627.0686340332031,
+   620.6913757324219
+  ],
+  "weight_GBps": 3935.4870345917147,
+  "pct_hbm_peak": 81.98931322066073,
+  "exact_vs_stock": true,
+  "kernels": [
+   {
+    "kernel": "fused_gate_up_swiglu_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 401.3943500000002
+   },
+   {
+    "kernel": "fused_down_combine_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 213.56770000000014
+   },
+   {
+    "kernel": "fused_route_sort_counting_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.872099999999864
+   },
+   {
+    "kernel": "void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.6064000000001215
+   },
+   {
+    "kernel": "Memset (Device)",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.2416999999999916
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 619.6822500000003
+ },
+ {
+  "impl": "ours",
+  "batch": 96,
+  "layer": 0,
+  "routes": 192,
+  "routes_per_expert": [
+   41,
+   34,
+   33,
+   29,
+   19,
+   18,
+   15,
+   3
+  ],
+  "active_experts": 8,
+  "padded_rows": {
+   "16": 80,
+   "32": 160,
+   "64": 320
+  },
+  "row_tiles": {
+   "16": 17,
+   "32": 11,
+   "64": 8
+  },
+  "graph_us": 706.6513824462891,
+  "graph_us_all": [
+   698.7515258789062,
+   716.2754821777344,
+   716.5966033935547,
+   702.7734375,
+   706.6513824462891
+  ],
+  "weight_GBps": 3988.631959146041,
+  "pct_hbm_peak": 83.09649914887585,
+  "exact_vs_stock": true,
+  "kernels": [
+   {
+    "kernel": "fused_gate_up_swiglu_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 460.95304999999996
+   },
+   {
+    "kernel": "fused_down_combine_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 227.7781
+   },
+   {
+    "kernel": "fused_route_sort_counting_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 2.0943500000000768
+   },
+   {
+    "kernel": "void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.8383499999997184
+   },
+   {
+    "kernel": "Memset (Device)",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.3200499999998783
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 693.9838999999996
+ },
+ {
+  "impl": "ours",
+  "batch": 96,
+  "layer": 15,
+  "routes": 192,
+  "routes_per_expert": [
+   48,
+   39,
+   34,
+   26,
+   24,
+   18,
+   3,
+   0
+  ],
+  "active_experts": 7,
+  "padded_rows": {
+   "16": 64,
+   "32": 128,
+   "64": 256
+  },
+  "row_tiles": {
+   "16": 16,
+   "32": 10,
+   "64": 7
+  },
+  "graph_us": 628.6940765380859,
+  "graph_us_all": [
+   631.9697570800781,
+   628.6940765380859,
+   627.7558517456055,
+   631.7868804931641,
+   627.2974395751953
+  ],
+  "weight_GBps": 3922.8153151695806,
+  "pct_hbm_peak": 81.72531906603292,
+  "exact_vs_stock": true,
+  "kernels": [
+   {
+    "kernel": "fused_gate_up_swiglu_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 402.9730500000004
+   },
+   {
+    "kernel": "fused_down_combine_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 215.42319999999995
+   },
+   {
+    "kernel": "fused_route_sort_counting_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 2.327949999999942
+   },
+   {
+    "kernel": "void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.8592499999998382
+   },
+   {
+    "kernel": "Memset (Device)",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.4305499999999483
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 624.0140000000001
+ },
+ {
+  "impl": "ours",
+  "batch": 96,
+  "layer": 31,
+  "routes": 192,
+  "routes_per_expert": [
+   52,
+   44,
+   28,
+   26,
+   19,
+   16,
+   7,
+   0
+  ],
+  "active_experts": 7,
+  "padded_rows": {
+   "16": 48,
+   "32": 96,
+   "64": 256
+  },
+  "row_tiles": {
+   "16": 15,
+   "32": 9,
+   "64": 7
+  },
+  "graph_us": 631.9676971435547,
+  "graph_us_all": [
+   630.7972717285156,
+   632.1096038818359,
+   630.8047866821289,
+   631.9676971435547,
+   632.0236968994141
+  ],
+  "weight_GBps": 3902.4949584405394,
+  "pct_hbm_peak": 81.30197830084458,
+  "exact_vs_stock": true,
+  "kernels": [
+   {
+    "kernel": "fused_gate_up_swiglu_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 406.1281000000002
+   },
+   {
+    "kernel": "fused_down_combine_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 218.0128499999998
+   },
+   {
+    "kernel": "fused_route_sort_counting_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 2.5025500000000873
+   },
+   {
+    "kernel": "void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.8898000000001502
+   },
+   {
+    "kernel": "Memset (Device)",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.4850000000000363
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 630.0183000000003
+ },
+ {
+  "impl": "ours",
+  "batch": 128,
+  "layer": 0,
+  "routes": 256,
+  "routes_per_expert": [
+   55,
+   46,
+   45,
+   37,
+   25,
+   24,
+   21,
+   3
+  ],
+  "active_experts": 8,
+  "padded_rows": {
+   "16": 64,
+   "32": 128,
+   "64": 256
+  },
+  "row_tiles": {
+   "16": 20,
+   "32": 12,
+   "64": 8
+  },
+  "graph_us": 716.55517578125,
+  "graph_us_all": [
+   709.3489837646484,
+   715.4203033447266,
+   720.0771331787109,
+   716.8592071533203,
+   716.55517578125
+  ],
+  "weight_GBps": 3933.5034945870716,
+  "pct_hbm_peak": 81.947989470564,
+  "exact_vs_stock": true,
+  "kernels": [
+   {
+    "kernel": "fused_gate_up_swiglu_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 468.5339499999999
+   },
+   {
+    "kernel": "fused_down_combine_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 232.19189999999995
+   },
+   {
+    "kernel": "fused_route_sort_counting_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 2.1455000000002427
+   },
+   {
+    "kernel": "void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens",
+    "launches_per_call": 1.0,
+    "us_per_call": 2.0097999999998137
+   },
+   {
+    "kernel": "Memset (Device)",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.496050000000173
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 706.3772
+ },
+ {
+  "impl": "ours",
+  "batch": 128,
+  "layer": 15,
+  "routes": 256,
+  "routes_per_expert": [
+   63,
+   51,
+   48,
+   36,
+   33,
+   22,
+   3,
+   0
+  ],
+  "active_experts": 7,
+  "padded_rows": {
+   "16": 64,
+   "32": 128,
+   "64": 192
+  },
+  "row_tiles": {
+   "16": 20,
+   "32": 12,
+   "64": 7
+  },
+  "graph_us": 635.0124740600586,
+  "graph_us_all": [
+   634.3312072753906,
+   635.0124740600586,
+   632.5688171386719,
+   635.1860809326172,
+   636.0342407226562
+  ],
+  "weight_GBps": 3883.7831581978426,
+  "pct_hbm_peak": 80.91214912912172,
+  "exact_vs_stock": true,
+  "kernels": [
+   {
+    "kernel": "fused_gate_up_swiglu_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 407.39565000000005
+   },
+   {
+    "kernel": "fused_down_combine_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 222.80109999999996
+   },
+   {
+    "kernel": "fused_route_sort_counting_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 2.4607999999999266
+   },
+   {
+    "kernel": "void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens",
+    "launches_per_call": 1.0,
+    "us_per_call": 2.179150000000095
+   },
+   {
+    "kernel": "Memset (Device)",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.592049999999881
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 636.4287499999999
+ },
+ {
+  "impl": "ours",
+  "batch": 128,
+  "layer": 31,
+  "routes": 256,
+  "routes_per_expert": [
+   70,
+   62,
+   37,
+   34,
+   22,
+   22,
+   9,
+   0
+  ],
+  "active_experts": 7,
+  "padded_rows": {
+   "16": 64,
+   "32": 128,
+   "64": 256
+  },
+  "row_tiles": {
+   "16": 20,
+   "32": 12,
+   "64": 8
+  },
+  "graph_us": 655.8988952636719,
+  "graph_us_all": [
+   652.4652862548828,
+   655.8988952636719,
+   656.5691375732422,
+   652.6646423339844,
+   657.6712036132812
+  ],
+  "weight_GBps": 3760.108104784298,
+  "pct_hbm_peak": 78.33558551633955,
+  "exact_vs_stock": true,
+  "kernels": [
+   {
+    "kernel": "fused_gate_up_swiglu_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 423.65250000000003
+   },
+   {
+    "kernel": "fused_down_combine_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 221.62839999999983
+   },
+   {
+    "kernel": "fused_route_sort_counting_kernel",
+    "launches_per_call": 1.0,
+    "us_per_call": 2.414400000000046
+   },
+   {
+    "kernel": "void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens",
+    "launches_per_call": 1.0,
+    "us_per_call": 2.177599999999893
+   },
+   {
+    "kernel": "Memset (Device)",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.5648000000003095
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 651.4377000000001
+ }
+]
