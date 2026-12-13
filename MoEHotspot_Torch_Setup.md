@@ -2851,7 +2851,7 @@ Findings:
   - The MoE gain holds even when attention dominates.
 - Above the hand-over (prompt 128, batch 192 and 256): ours runs stock's MoE in decode, as designed. It equals stock+graph (1.00x, 66.47 vs 66.45 ms and 76.22 vs 76.18 ms), so the dispatch costs nothing measurable.
 - TTFT: ours / stock is 0.994-1.006 at every point.
-- Tokens: ours matches stock in 3/3 processes at every point up to batch 64 except above the hand-over, where stock+graph also differs from stock (0/3). Stock's batched kernels change results with the execution path there, as at batch ≥ 8 in §107.
+- Tokens: ours matches stock in 3/3 processes at every measured point with prompt ≥ 512, including batch 128 at prompt 512. At prompt 128 batch 192/256 neither ours nor stock+graph matches stock (0/3). There ours runs stock's own MoE, so the difference is stock's execution path (eager vs CUDA graph), as at prompt 128 batch ≥ 8 in §107.
 
 vLLM step (`48_vllm_all`, 02:22-02:53 UTC): failed at engine start in every call.
 - Cause: `/home/sa9876` is at its file-count quota (30,009 of 30,000 files). vLLM, FlashInfer and torch.compile write caches under `~/.cache` and `~/.config`, and got "Disk quota exceeded". No vLLM result was produced.
