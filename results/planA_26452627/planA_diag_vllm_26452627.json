@@ -1,0 +1,746 @@
+[
+ {
+  "impl": "vllm",
+  "batch": 48,
+  "layer": 0,
+  "routes": 96,
+  "routes_per_expert": [
+   20,
+   17,
+   16,
+   15,
+   10,
+   9,
+   6,
+   3
+  ],
+  "active_experts": 8,
+  "padded_rows": {
+   "16": 64,
+   "32": 160,
+   "64": 416
+  },
+  "row_tiles": {
+   "16": 10,
+   "32": 8,
+   "64": 8
+  },
+  "graph_us": 666.8911743164062,
+  "graph_us_all": [
+   663.4124755859375,
+   667.2364807128906,
+   666.8911743164062,
+   666.2089538574219,
+   676.7772674560547
+  ],
+  "weight_GBps": 4226.435131472785,
+  "pct_hbm_peak": 88.05073190568301,
+  "exact_vs_stock": false,
+  "kernels": [
+   {
+    "kernel": "fused_moe_kernel",
+    "launches_per_call": 2.0,
+    "us_per_call": 649.9878999999997
+   },
+   {
+    "kernel": "void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa",
+    "launches_per_call": 1.0,
+    "us_per_call": 4.7889500000001135
+   },
+   {
+    "kernel": "void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u",
+    "launches_per_call": 1.0,
+    "us_per_call": 4.04144999999985
+   },
+   {
+    "kernel": "void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long, ",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.7554000000000087
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 660.5736999999997
+ },
+ {
+  "impl": "vllm",
+  "batch": 48,
+  "layer": 15,
+  "routes": 96,
+  "routes_per_expert": [
+   24,
+   17,
+   17,
+   13,
+   12,
+   11,
+   2,
+   0
+  ],
+  "active_experts": 7,
+  "padded_rows": {
+   "16": 64,
+   "32": 128,
+   "64": 352
+  },
+  "row_tiles": {
+   "16": 10,
+   "32": 7,
+   "64": 7
+  },
+  "graph_us": 593.7854385375977,
+  "graph_us_all": [
+   591.0921478271484,
+   593.7854385375977,
+   591.6961669921875,
+   598.0408096313477,
+   594.4480133056641
+  ],
+  "weight_GBps": 4153.43757515172,
+  "pct_hbm_peak": 86.5299494823275,
+  "exact_vs_stock": false,
+  "kernels": [
+   {
+    "kernel": "fused_moe_kernel",
+    "launches_per_call": 2.0,
+    "us_per_call": 586.3504499999998
+   },
+   {
+    "kernel": "void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa",
+    "launches_per_call": 1.0,
+    "us_per_call": 5.5680999999999585
+   },
+   {
+    "kernel": "void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u",
+    "launches_per_call": 1.0,
+    "us_per_call": 5.176149999999984
+   },
+   {
+    "kernel": "void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long, ",
+    "launches_per_call": 1.0,
+    "us_per_call": 2.0016500000001316
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 599.0963499999999
+ },
+ {
+  "impl": "vllm",
+  "batch": 48,
+  "layer": 31,
+  "routes": 96,
+  "routes_per_expert": [
+   25,
+   21,
+   14,
+   13,
+   12,
+   7,
+   4,
+   0
+  ],
+  "active_experts": 7,
+  "padded_rows": {
+   "16": 48,
+   "32": 128,
+   "64": 352
+  },
+  "row_tiles": {
+   "16": 9,
+   "32": 7,
+   "64": 7
+  },
+  "graph_us": 596.2419128417969,
+  "graph_us_all": [
+   592.4244689941406,
+   598.8711929321289,
+   592.0569610595703,
+   596.417121887207,
+   596.2419128417969
+  ],
+  "weight_GBps": 4136.325707539416,
+  "pct_hbm_peak": 86.17345224040449,
+  "exact_vs_stock": false,
+  "kernels": [
+   {
+    "kernel": "fused_moe_kernel",
+    "launches_per_call": 2.0,
+    "us_per_call": 585.0373000000001
+   },
+   {
+    "kernel": "void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa",
+    "launches_per_call": 1.0,
+    "us_per_call": 5.516649999999982
+   },
+   {
+    "kernel": "void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u",
+    "launches_per_call": 1.0,
+    "us_per_call": 5.009700000000248
+   },
+   {
+    "kernel": "void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long, ",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.993549999999732
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 597.5572000000001
+ },
+ {
+  "impl": "vllm",
+  "batch": 64,
+  "layer": 0,
+  "routes": 128,
+  "routes_per_expert": [
+   27,
+   22,
+   21,
+   21,
+   13,
+   12,
+   9,
+   3
+  ],
+  "active_experts": 8,
+  "padded_rows": {
+   "16": 64,
+   "32": 128,
+   "64": 384
+  },
+  "row_tiles": {
+   "16": 12,
+   "32": 8,
+   "64": 8
+  },
+  "graph_us": 672.0947265625,
+  "graph_us_all": [
+   668.7273406982422,
+   671.8020629882812,
+   673.4928131103516,
+   672.0947265625,
+   681.36962890625
+  ],
+  "weight_GBps": 4193.712845235206,
+  "pct_hbm_peak": 87.36901760906682,
+  "exact_vs_stock": false,
+  "kernels": [
+   {
+    "kernel": "fused_moe_kernel",
+    "launches_per_call": 2.0,
+    "us_per_call": 654.7136
+   },
+   {
+    "kernel": "void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa",
+    "launches_per_call": 1.0,
+    "us_per_call": 5.088049999999998
+   },
+   {
+    "kernel": "void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u",
+    "launches_per_call": 1.0,
+    "us_per_call": 5.0400499999998605
+   },
+   {
+    "kernel": "void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long, ",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.8208499999999277
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 666.6625499999998
+ },
+ {
+  "impl": "vllm",
+  "batch": 64,
+  "layer": 15,
+  "routes": 128,
+  "routes_per_expert": [
+   32,
+   25,
+   22,
+   17,
+   16,
+   14,
+   2,
+   0
+  ],
+  "active_experts": 7,
+  "padded_rows": {
+   "16": 48,
+   "32": 96,
+   "64": 320
+  },
+  "row_tiles": {
+   "16": 11,
+   "32": 7,
+   "64": 7
+  },
+  "graph_us": 600.7334518432617,
+  "graph_us_all": [
+   602.4832153320312,
+   599.0398406982422,
+   602.7604675292969,
+   599.5435333251953,
+   600.7334518432617
+  ],
+  "weight_GBps": 4105.399398739449,
+  "pct_hbm_peak": 85.52915414040518,
+  "exact_vs_stock": false,
+  "kernels": [
+   {
+    "kernel": "fused_moe_kernel",
+    "launches_per_call": 2.0,
+    "us_per_call": 581.5771499999996
+   },
+   {
+    "kernel": "void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa",
+    "launches_per_call": 1.0,
+    "us_per_call": 5.24955000000009
+   },
+   {
+    "kernel": "void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u",
+    "launches_per_call": 1.0,
+    "us_per_call": 5.214549999999894
+   },
+   {
+    "kernel": "void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long, ",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.8417499999999563
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 593.8829999999996
+ },
+ {
+  "impl": "vllm",
+  "batch": 64,
+  "layer": 31,
+  "routes": 128,
+  "routes_per_expert": [
+   34,
+   29,
+   18,
+   18,
+   14,
+   10,
+   5,
+   0
+  ],
+  "active_experts": 7,
+  "padded_rows": {
+   "16": 64,
+   "32": 128,
+   "64": 320
+  },
+  "row_tiles": {
+   "16": 12,
+   "32": 8,
+   "64": 7
+  },
+  "graph_us": 612.1897506713867,
+  "graph_us_all": [
+   614.162712097168,
+   609.2520141601562,
+   613.3571243286133,
+   611.1625671386719,
+   612.1897506713867
+  ],
+  "weight_GBps": 4028.572430843983,
+  "pct_hbm_peak": 83.92859230924965,
+  "exact_vs_stock": false,
+  "kernels": [
+   {
+    "kernel": "fused_moe_kernel",
+    "launches_per_call": 2.0,
+    "us_per_call": 592.8246500000002
+   },
+   {
+    "kernel": "void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u",
+    "launches_per_call": 1.0,
+    "us_per_call": 5.61770000000007
+   },
+   {
+    "kernel": "void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa",
+    "launches_per_call": 1.0,
+    "us_per_call": 5.556650000000014
+   },
+   {
+    "kernel": "void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long, ",
+    "launches_per_call": 1.0,
+    "us_per_call": 1.883149999999705
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 605.88215
+ },
+ {
+  "impl": "vllm",
+  "batch": 96,
+  "layer": 0,
+  "routes": 192,
+  "routes_per_expert": [
+   41,
+   34,
+   33,
+   29,
+   19,
+   18,
+   15,
+   3
+  ],
+  "active_experts": 8,
+  "padded_rows": {
+   "16": 80,
+   "32": 160,
+   "64": 320
+  },
+  "row_tiles": {
+   "16": 17,
+   "32": 11,
+   "64": 8
+  },
+  "graph_us": 806.6928100585938,
+  "graph_us_all": [
+   810.2008056640625,
+   806.4323425292969,
+   807.7223968505859,
+   804.9620819091797,
+   806.6928100585938
+  ],
+  "weight_GBps": 3493.9846405663075,
+  "pct_hbm_peak": 72.79134667846473,
+  "exact_vs_stock": false,
+  "kernels": [
+   {
+    "kernel": "fused_moe_kernel",
+    "launches_per_call": 2.0,
+    "us_per_call": 779.5847999999999
+   },
+   {
+    "kernel": "void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa",
+    "launches_per_call": 1.0,
+    "us_per_call": 7.9935999999997875
+   },
+   {
+    "kernel": "void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u",
+    "launches_per_call": 1.0,
+    "us_per_call": 6.198550000000023
+   },
+   {
+    "kernel": "void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long, ",
+    "launches_per_call": 1.0,
+    "us_per_call": 2.1614999999998874
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 795.9384499999995
+ },
+ {
+  "impl": "vllm",
+  "batch": 96,
+  "layer": 15,
+  "routes": 192,
+  "routes_per_expert": [
+   48,
+   39,
+   34,
+   25,
+   24,
+   19,
+   3,
+   0
+  ],
+  "active_experts": 7,
+  "padded_rows": {
+   "16": 64,
+   "32": 128,
+   "64": 256
+  },
+  "row_tiles": {
+   "16": 16,
+   "32": 10,
+   "64": 7
+  },
+  "graph_us": 737.8033447265625,
+  "graph_us_all": [
+   737.8955078125,
+   736.9229125976562,
+   740.1715087890625,
+   737.6181030273438,
+   737.8033447265625
+  ],
+  "weight_GBps": 3342.693916512425,
+  "pct_hbm_peak": 69.63945659400885,
+  "exact_vs_stock": false,
+  "kernels": [
+   {
+    "kernel": "fused_moe_kernel",
+    "launches_per_call": 2.0,
+    "us_per_call": 731.1755500000002
+   },
+   {
+    "kernel": "void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa",
+    "launches_per_call": 1.0,
+    "us_per_call": 8.1568500000001
+   },
+   {
+    "kernel": "void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u",
+    "launches_per_call": 1.0,
+    "us_per_call": 6.228900000000226
+   },
+   {
+    "kernel": "void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long, ",
+    "launches_per_call": 1.0,
+    "us_per_call": 2.1135499999998273
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 747.6748500000003
+ },
+ {
+  "impl": "vllm",
+  "batch": 96,
+  "layer": 31,
+  "routes": 192,
+  "routes_per_expert": [
+   52,
+   44,
+   28,
+   26,
+   19,
+   16,
+   7,
+   0
+  ],
+  "active_experts": 7,
+  "padded_rows": {
+   "16": 48,
+   "32": 96,
+   "64": 256
+  },
+  "row_tiles": {
+   "16": 15,
+   "32": 9,
+   "64": 7
+  },
+  "graph_us": 719.4892883300781,
+  "graph_us_all": [
+   719.4892883300781,
+   718.5555267333984,
+   722.8253173828125,
+   720.9548950195312,
+   718.2826995849609
+  ],
+  "weight_GBps": 3427.779665384768,
+  "pct_hbm_peak": 71.41207636218267,
+  "exact_vs_stock": false,
+  "kernels": [
+   {
+    "kernel": "fused_moe_kernel",
+    "launches_per_call": 2.0,
+    "us_per_call": 702.6209000000001
+   },
+   {
+    "kernel": "void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa",
+    "launches_per_call": 1.0,
+    "us_per_call": 7.638549999999986
+   },
+   {
+    "kernel": "void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u",
+    "launches_per_call": 1.0,
+    "us_per_call": 6.368099999999845
+   },
+   {
+    "kernel": "void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long, ",
+    "launches_per_call": 1.0,
+    "us_per_call": 2.09599999999989
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 718.7235499999998
+ },
+ {
+  "impl": "vllm",
+  "batch": 128,
+  "layer": 0,
+  "routes": 256,
+  "routes_per_expert": [
+   55,
+   46,
+   45,
+   37,
+   25,
+   24,
+   21,
+   3
+  ],
+  "active_experts": 8,
+  "padded_rows": {
+   "16": 64,
+   "32": 128,
+   "64": 256
+  },
+  "row_tiles": {
+   "16": 20,
+   "32": 12,
+   "64": 8
+  },
+  "graph_us": 704.2014312744141,
+  "graph_us_all": [
+   696.2300872802734,
+   713.9656066894531,
+   714.5339202880859,
+   698.5841369628906,
+   704.2014312744141
+  ],
+  "weight_GBps": 4002.5086045325793,
+  "pct_hbm_peak": 83.38559592776207,
+  "exact_vs_stock": false,
+  "kernels": [
+   {
+    "kernel": "fused_moe_kernel",
+    "launches_per_call": 2.0,
+    "us_per_call": 681.7308
+   },
+   {
+    "kernel": "void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa",
+    "launches_per_call": 1.0,
+    "us_per_call": 8.358449999999857
+   },
+   {
+    "kernel": "void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u",
+    "launches_per_call": 1.0,
+    "us_per_call": 7.096149999999875
+   },
+   {
+    "kernel": "void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long, ",
+    "launches_per_call": 1.0,
+    "us_per_call": 2.273699999999894
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 699.4590999999997
+ },
+ {
+  "impl": "vllm",
+  "batch": 128,
+  "layer": 15,
+  "routes": 256,
+  "routes_per_expert": [
+   63,
+   51,
+   48,
+   35,
+   33,
+   23,
+   3,
+   0
+  ],
+  "active_experts": 7,
+  "padded_rows": {
+   "16": 64,
+   "32": 128,
+   "64": 192
+  },
+  "row_tiles": {
+   "16": 20,
+   "32": 12,
+   "64": 7
+  },
+  "graph_us": 634.2190551757812,
+  "graph_us_all": [
+   640.3054046630859,
+   633.4747314453125,
+   634.2190551757812,
+   639.4046401977539,
+   628.9380645751953
+  ],
+  "weight_GBps": 3888.641837348217,
+  "pct_hbm_peak": 81.01337161142118,
+  "exact_vs_stock": false,
+  "kernels": [
+   {
+    "kernel": "fused_moe_kernel",
+    "launches_per_call": 2.0,
+    "us_per_call": 611.4008499999998
+   },
+   {
+    "kernel": "void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa",
+    "launches_per_call": 1.0,
+    "us_per_call": 8.500700000000075
+   },
+   {
+    "kernel": "void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u",
+    "launches_per_call": 1.0,
+    "us_per_call": 7.299249999999892
+   },
+   {
+    "kernel": "void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long, ",
+    "launches_per_call": 1.0,
+    "us_per_call": 2.371250000000009
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 629.5720499999998
+ },
+ {
+  "impl": "vllm",
+  "batch": 128,
+  "layer": 31,
+  "routes": 256,
+  "routes_per_expert": [
+   70,
+   60,
+   38,
+   34,
+   23,
+   22,
+   9,
+   0
+  ],
+  "active_experts": 7,
+  "padded_rows": {
+   "16": 64,
+   "32": 128,
+   "64": 256
+  },
+  "row_tiles": {
+   "16": 20,
+   "32": 12,
+   "64": 8
+  },
+  "graph_us": 700.2726745605469,
+  "graph_us_all": [
+   696.4150238037109,
+   700.5048370361328,
+   700.5817413330078,
+   699.8477172851562,
+   700.2726745605469
+  ],
+  "weight_GBps": 3521.8434783960197,
+  "pct_hbm_peak": 73.37173913325041,
+  "exact_vs_stock": false,
+  "kernels": [
+   {
+    "kernel": "fused_moe_kernel",
+    "launches_per_call": 2.0,
+    "us_per_call": 680.1680999999996
+   },
+   {
+    "kernel": "void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa",
+    "launches_per_call": 1.0,
+    "us_per_call": 8.865549999999985
+   },
+   {
+    "kernel": "void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u",
+    "launches_per_call": 1.0,
+    "us_per_call": 8.451249999999982
+   },
+   {
+    "kernel": "void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long, ",
+    "launches_per_call": 1.0,
+    "us_per_call": 2.331300000000192
+   }
+  ],
+  "eager_launches_per_call": 5.0,
+  "eager_kernel_us_per_call": 699.8161999999998
+ }
+]

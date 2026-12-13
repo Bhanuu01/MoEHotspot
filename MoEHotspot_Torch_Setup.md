@@ -2949,3 +2949,40 @@ Findings:
 - With idle power removed, ours is 0.69-0.79x of stock at batch 1-32 and 0.86-0.90x at batch 64-128. The saving therefore comes from the decode work itself, not from shorter idle time.
 - The saving follows the speedup: it shrinks with batch size and slowly with prompt length (batch 1: 0.53x → 0.54x → 0.55x → 0.58x from prompt 128 to 2048), as in §107.
 - Tokens match stock in 3/3 processes at every prompt-512/1024/2048 point. At prompt 128, over 256 tokens, ours matches in 0-1/3 and stock+graph in 0/3, as in §108.
+
+## 115. Plan A diagnosis: where ours loses to vLLM at batch 48-128 (H200, measurement only)
+
+New allocation 26452627 (approved by the owner 2026-12-13), step `50_planA_diag` (04:43-04:51 UTC). Script `moe_planA_diag.py`, no kernel code changed.
+- Fresh capture of real decode MoE calls (prompt 128, batch 48/64/96/128, layers 0/15/31) with `moe_layer_capture_bench.py`.
+- Each call timed in CUDA graphs (median of 5 captures) for ours (code defaults, `adaptive-all-fused`, hand-over 128) and for vLLM 0.35.0 `fused_experts` (its own venv).
+- Kernel breakdown from torch.profiler over 20 eager calls. Bandwidth = active experts × 352.3 MB / graph time; H200 HBM peak taken as 4.8 TB/s.
+- Files: `results/planA_26452627/` (`planA_diag_ours/vllm_26452627.json`, `diag.md`, `50_planA_diag_26452627.out`).
+
+| batch | layer | routes per expert | ours us | vLLM us | vLLM/ours | ours % HBM peak | vLLM % | ours route sort us | ours gate_up + down us | vLLM 2 × fused_moe us | ours − vLLM, without the sort | ours exact |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 48 | 0 | 20 17 16 15 10 9 6 3 | 697.6 | 666.9 | 0.956 | 84.2 | 88.1 | 6.1 | 671.0 | 650.0 | +24.6 | True |
+| 48 | 15 | 24 17 17 13 12 11 2 0 | 614.7 | 593.8 | 0.966 | 83.6 | 86.5 | 8.0 | 617.5 | 586.4 | +12.9 | True |
+| 48 | 31 | 25 21 14 13 12 7 4 0 | 622.1 | 596.2 | 0.959 | 82.6 | 86.2 | 6.7 | 600.1 | 585.0 | +19.1 | True |
+| 64 | 0 | 27 22 21 21 13 12 9 3 | 699.3 | 672.1 | 0.961 | 84.0 | 87.4 | 6.7 | 682.0 | 654.7 | +20.5 | True |
+| 64 | 15 | 32 25 22 17 16 14 2 0 | 630.4 | 600.7 | 0.953 | 81.5 | 85.5 | 8.1 | 618.6 | 581.6 | +21.6 | True |
+| 64 | 31 | 34 29 18 18 14 10 5 0 | 630.4 | 612.2 | 0.971 | 81.5 | 83.9 | 8.0 | 622.1 | 592.8 | +10.1 | True |
+| 96 | 0 | 41 34 33 29 19 18 15 3 | 764.8 | 806.7 | 1.055 | 76.8 | 72.8 | 78.6 | 694.7 | 779.6 | -120.5 | True |
+| 96 | 15 | 48 39 34 25 24 19 3 0 | 690.1 | 737.8 | 1.069 | 74.5 | 69.6 | 75.5 | 602.6 | 731.2 | -123.3 | True |
+| 96 | 31 | 52 44 28 26 19 16 7 0 | 691.1 | 719.5 | 1.041 | 74.3 | 71.4 | 78.3 | 612.1 | 702.6 | -106.8 | True |
+| 128 | 0 | 55 46 45 37 25 24 21 3 | 790.8 | 704.2 | 0.890 | 74.3 | 83.4 | 92.8 | 694.0 | 681.7 | -6.1 | True |
+| 128 | 15 | 63 51 48 35 33 23 3 0 | 706.8 | 634.2 | 0.897 | 72.7 | 81.0 | 91.1 | 605.3 | 611.4 | -18.5 | True |
+| 128 | 31 | 70 60 38 34 23 22 9 0 | 724.4 | 700.3 | 0.967 | 70.9 | 73.4 | 93.7 | 622.7 | 680.2 | -69.6 | True |
+
+Findings:
+- Both use 5 launches per call. Ours: route sort, zero-fill, conversion copy, gate_up+SwiGLU, down+combine. vLLM: align, 2 × fused_moe_kernel, act_and_mul, sum. So launch count is not the gap.
+- **The route sort is the main loss at batch 96-128.** Our one-program sort compares all route pairs (`fused_route_sort_kernel`, RB × RB). It costs 6-8 us at ≤128 routes (batch ≤ 64), but 75-79 us at batch 96 and 91-94 us at batch 128 (RB = 256). That is 11-13% of the call.
+  - Without it, ours would be 6-70 us faster than vLLM at batch 128 (all 3 layers) and 107-123 us faster at batch 96.
+  - Ours already beats vLLM at batch 96 despite the sort (vLLM/ours 1.04-1.07) and loses at batch 128 (0.89-0.97).
+- **At batch 48-64 the gap is in the matrix kernels:** ours takes 10-25 us longer (3-4%) without the sort. Ours reaches 81.5-84.2% of HBM peak, vLLM 83.9-88.1%.
+  - Padding: our 64-row tiles leave 320-416 padded rows per call (16-row tiles would leave 48-64). Every expert still fits in one tile, so each expert's weights are read once and the padding costs compute, not memory traffic.
+  - The remaining gap is the kernel's own streaming efficiency, about 4 points of bandwidth.
+- vLLM is not bit-exact (0/12); ours is bit-exact (12/12).
+Consequence for Plan A:
+1. A faster exact route sort (for example a blocked comparison or a histogram + prefix sum) is the clear first fix. Sorting integers by expert id with stable ties has one result, so any correct stable sort is bit-identical. Expected gain is ~75-90 us per layer at batch 96-128; over 32 layers about 2.4-3.0 ms per token on 42.8-48.6 ms, i.e. ~5-6% end to end.
+2. Batch 48-64: a smaller (4%) kernel-efficiency gap. Candidates are 16/32-row tiles below 64 routes per expert and the launch config. Lower priority.
+Not implemented yet (awaiting the owner's go).

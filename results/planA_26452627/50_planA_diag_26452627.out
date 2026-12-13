@@ -1,0 +1,203 @@
+name, memory.total [MiB], power.limit [W]
+NVIDIA H200, 143771 MiB, 700.00 W
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<01:17,  3.69it/s]Loading weights:   4%|▍         | 12/291 [00:01<00:25, 10.97it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:20, 13.29it/s]Loading weights:  10%|█         | 30/291 [00:02<00:17, 15.04it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:16, 15.34it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:16, 15.07it/s]Loading weights:  20%|█▉        | 57/291 [00:04<00:14, 15.67it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:14, 15.46it/s]Loading weights:  26%|██▌       | 75/291 [00:05<00:14, 15.10it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:13, 15.85it/s]Loading weights:  32%|███▏      | 93/291 [00:06<00:12, 15.82it/s]Loading weights:  35%|███▌      | 102/291 [00:06<00:11, 15.82it/s]Loading weights:  38%|███▊      | 111/291 [00:07<00:11, 16.20it/s]Loading weights:  41%|████      | 120/291 [00:08<00:10, 15.89it/s]Loading weights:  44%|████▍     | 129/291 [00:08<00:10, 16.08it/s]Loading weights:  47%|████▋     | 138/291 [00:09<00:09, 16.08it/s]Loading weights:  51%|█████     | 147/291 [00:09<00:09, 15.67it/s]Loading weights:  54%|█████▎    | 156/291 [00:10<00:08, 16.32it/s]Loading weights:  57%|█████▋    | 165/291 [00:10<00:07, 17.04it/s]Loading weights:  60%|█████▉    | 174/291 [00:11<00:06, 16.89it/s]Loading weights:  63%|██████▎   | 183/291 [00:11<00:06, 16.87it/s]Loading weights:  66%|██████▌   | 192/291 [00:12<00:05, 16.97it/s]Loading weights:  69%|██████▉   | 201/291 [00:12<00:05, 16.42it/s]Loading weights:  72%|███████▏  | 210/291 [00:13<00:04, 16.46it/s]Loading weights:  75%|███████▌  | 219/291 [00:14<00:04, 15.91it/s]Loading weights:  78%|███████▊  | 228/291 [00:14<00:03, 16.70it/s]Loading weights:  81%|████████▏ | 237/291 [00:15<00:03, 16.81it/s]Loading weights:  85%|████████▍ | 246/291 [00:15<00:02, 16.50it/s]Loading weights:  88%|████████▊ | 255/291 [00:16<00:02, 16.56it/s]Loading weights:  91%|█████████ | 264/291 [00:16<00:01, 16.38it/s]Loading weights:  94%|█████████▍| 273/291 [00:17<00:01, 16.39it/s]Loading weights:  97%|█████████▋| 282/291 [00:17<00:00, 17.24it/s]Loading weights: 100%|██████████| 291/291 [00:17<00:00, 16.43it/s]
+Experts implementation: grouped_mm
+| batch | layer | stock us | ours us | fused us | ours/stock | fused/stock | ours exact | fused exact | fused==ours | max abs |
+| 48 | 0 | 1066.0 | 821.6 | 700.4 | 1.30x | 1.52x | True | True | True | 0.000e+00 |
+| 48 | 15 | 970.1 | 744.6 | 619.4 | 1.30x | 1.57x | True | True | True | 0.000e+00 |
+| 48 | 31 | 976.2 | 743.6 | 617.3 | 1.31x | 1.58x | True | True | True | 0.000e+00 |
+| 64 | 0 | 1113.0 | 825.7 | 705.8 | 1.35x | 1.58x | True | True | True | 0.000e+00 |
+| 64 | 15 | 982.1 | 759.8 | 624.1 | 1.29x | 1.57x | True | True | True | 0.000e+00 |
+| 64 | 31 | 956.2 | 761.8 | 626.5 | 1.26x | 1.53x | True | True | True | 0.000e+00 |
+| 96 | 0 | 1074.9 | 920.2 | 775.7 | 1.17x | 1.39x | True | True | True | 0.000e+00 |
+| 96 | 15 | 970.9 | 876.7 | 691.5 | 1.11x | 1.40x | True | True | True | 0.000e+00 |
+| 96 | 31 | 975.0 | 865.9 | 690.1 | 1.13x | 1.41x | True | True | True | 0.000e+00 |
+| 128 | 0 | 1101.4 | 971.8 | 791.1 | 1.13x | 1.39x | True | True | True | 0.000e+00 |
+| 128 | 15 | 988.2 | 943.7 | 707.8 | 1.05x | 1.40x | True | True | True | 0.000e+00 |
+| 128 | 31 | 976.7 | 946.6 | 720.5 | 1.03x | 1.36x | True | True | True | 0.000e+00 |
+Saved /scratch/sa9876/moehotspot/planA_capture_26452627.pt
+impl ours, torch 2.15.0+cu134, GPU NVIDIA H200
+USDT:2026-12-12 23:48:11 1766026:1766026 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:48:11 1766026:1766026 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 48 | 0 | 697.6 us | 4040 GB/s (84.2%) | exact True | routes/expert [20, 17, 16, 15, 10, 9, 6, 3] | pad64 416 | launches 5.0 |
+|   | 1.0x 450.0 us fused_gate_up_swiglu_kernel |
+|   | 1.0x 221.0 us fused_down_combine_kernel |
+|   | 1.0x 6.1 us fused_route_sort_kernel |
+|   | 1.0x 1.4 us void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens |
+|   | 1.0x 1.0 us Memset (Device) |
+USDT:2026-12-12 23:48:14 1766026:1766026 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:48:14 1766026:1766026 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 48 | 15 | 614.7 us | 4012 GB/s (83.6%) | exact True | routes/expert [24, 17, 17, 13, 12, 11, 2, 0] | pad64 352 | launches 5.0 |
+|   | 1.0x 400.6 us fused_gate_up_swiglu_kernel |
+|   | 1.0x 216.9 us fused_down_combine_kernel |
+|   | 1.0x 8.0 us fused_route_sort_kernel |
+|   | 1.0x 1.6 us void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens |
+|   | 1.0x 1.2 us Memset (Device) |
+USDT:2026-12-12 23:48:18 1766026:1766026 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:48:18 1766026:1766026 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 48 | 31 | 622.1 us | 3965 GB/s (82.6%) | exact True | routes/expert [25, 21, 14, 13, 12, 7, 4, 0] | pad64 352 | launches 5.0 |
+|   | 1.0x 395.2 us fused_gate_up_swiglu_kernel |
+|   | 1.0x 205.0 us fused_down_combine_kernel |
+|   | 1.0x 6.7 us fused_route_sort_kernel |
+|   | 1.0x 1.4 us void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens |
+|   | 1.0x 1.1 us Memset (Device) |
+USDT:2026-12-12 23:48:21 1766026:1766026 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:48:21 1766026:1766026 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 64 | 0 | 699.3 us | 4031 GB/s (84.0%) | exact True | routes/expert [27, 22, 21, 21, 13, 12, 9, 3] | pad64 384 | launches 5.0 |
+|   | 1.0x 457.9 us fused_gate_up_swiglu_kernel |
+|   | 1.0x 224.1 us fused_down_combine_kernel |
+|   | 1.0x 6.7 us fused_route_sort_kernel |
+|   | 1.0x 1.5 us void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens |
+|   | 1.0x 1.1 us Memset (Device) |
+USDT:2026-12-12 23:48:25 1766026:1766026 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:48:25 1766026:1766026 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 64 | 15 | 630.4 us | 3912 GB/s (81.5%) | exact True | routes/expert [32, 25, 22, 17, 16, 14, 2, 0] | pad64 320 | launches 5.0 |
+|   | 1.0x 402.0 us fused_gate_up_swiglu_kernel |
+|   | 1.0x 216.6 us fused_down_combine_kernel |
+|   | 1.0x 8.1 us fused_route_sort_kernel |
+|   | 1.0x 1.7 us void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens |
+|   | 1.0x 1.2 us Memset (Device) |
+USDT:2026-12-12 23:48:28 1766026:1766026 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:48:28 1766026:1766026 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 64 | 31 | 630.4 us | 3912 GB/s (81.5%) | exact True | routes/expert [34, 29, 18, 18, 14, 10, 5, 0] | pad64 320 | launches 5.0 |
+|   | 1.0x 403.6 us fused_gate_up_swiglu_kernel |
+|   | 1.0x 218.4 us fused_down_combine_kernel |
+|   | 1.0x 8.0 us fused_route_sort_kernel |
+|   | 1.0x 1.7 us void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens |
+|   | 1.0x 1.2 us Memset (Device) |
+USDT:2026-12-12 23:48:32 1766026:1766026 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:48:32 1766026:1766026 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 96 | 0 | 764.8 us | 3685 GB/s (76.8%) | exact True | routes/expert [41, 34, 33, 29, 19, 18, 15, 3] | pad64 320 | launches 5.0 |
+|   | 1.0x 464.9 us fused_gate_up_swiglu_kernel |
+|   | 1.0x 229.8 us fused_down_combine_kernel |
+|   | 1.0x 78.6 us fused_route_sort_kernel |
+|   | 1.0x 1.8 us void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens |
+|   | 1.0x 1.2 us Memset (Device) |
+USDT:2026-12-12 23:48:35 1766026:1766026 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:48:35 1766026:1766026 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 96 | 15 | 690.1 us | 3574 GB/s (74.5%) | exact True | routes/expert [48, 39, 34, 25, 24, 19, 3, 0] | pad64 256 | launches 5.0 |
+|   | 1.0x 397.1 us fused_gate_up_swiglu_kernel |
+|   | 1.0x 205.5 us fused_down_combine_kernel |
+|   | 1.0x 75.5 us fused_route_sort_kernel |
+|   | 1.0x 1.8 us void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens |
+|   | 1.0x 1.1 us Memset (Device) |
+USDT:2026-12-12 23:48:39 1766026:1766026 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:48:39 1766026:1766026 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 96 | 31 | 691.1 us | 3569 GB/s (74.3%) | exact True | routes/expert [52, 44, 28, 26, 19, 16, 7, 0] | pad64 256 | launches 5.0 |
+|   | 1.0x 402.5 us fused_gate_up_swiglu_kernel |
+|   | 1.0x 209.6 us fused_down_combine_kernel |
+|   | 1.0x 78.3 us fused_route_sort_kernel |
+|   | 1.0x 1.8 us void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens |
+|   | 1.0x 1.2 us Memset (Device) |
+USDT:2026-12-12 23:48:43 1766026:1766026 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:48:43 1766026:1766026 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 128 | 0 | 790.8 us | 3564 GB/s (74.3%) | exact True | routes/expert [55, 46, 45, 37, 25, 24, 21, 3] | pad64 256 | launches 5.0 |
+|   | 1.0x 465.3 us fused_gate_up_swiglu_kernel |
+|   | 1.0x 228.6 us fused_down_combine_kernel |
+|   | 1.0x 92.8 us fused_route_sort_kernel |
+|   | 1.0x 2.0 us void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens |
+|   | 1.0x 1.2 us Memset (Device) |
+USDT:2026-12-12 23:48:46 1766026:1766026 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:48:46 1766026:1766026 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 128 | 15 | 706.8 us | 3489 GB/s (72.7%) | exact True | routes/expert [63, 51, 48, 35, 33, 23, 3, 0] | pad64 192 | launches 5.0 |
+|   | 1.0x 398.7 us fused_gate_up_swiglu_kernel |
+|   | 1.0x 206.5 us fused_down_combine_kernel |
+|   | 1.0x 91.1 us fused_route_sort_kernel |
+|   | 1.0x 2.0 us void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens |
+|   | 1.0x 1.1 us Memset (Device) |
+USDT:2026-12-12 23:48:50 1766026:1766026 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:48:50 1766026:1766026 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 128 | 31 | 724.4 us | 3405 GB/s (70.9%) | exact True | routes/expert [70, 60, 38, 34, 23, 22, 9, 0] | pad64 256 | launches 5.0 |
+|   | 1.0x 413.0 us fused_gate_up_swiglu_kernel |
+|   | 1.0x 209.7 us fused_down_combine_kernel |
+|   | 1.0x 93.7 us fused_route_sort_kernel |
+|   | 1.0x 2.0 us void at::native::vectorized_elementwise_kernel<8, at::native::converting_copy_kernel_cuda<float, c10::BFloat16>(at::Tens |
+|   | 1.0x 1.2 us Memset (Device) |
+Saved logs/planA_diag_ours_26452627.json
+impl vllm, torch 2.14.0+cu130, GPU NVIDIA H200
+vllm 0.35.0
+USDT:2026-12-12 23:50:12 1767484:1767484 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:50:12 1767484:1767484 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 48 | 0 | 666.9 us | 4226 GB/s (88.1%) | exact False | routes/expert [20, 17, 16, 15, 10, 9, 6, 3] | pad64 416 | launches 5.0 |
+|   | 2.0x 650.0 us fused_moe_kernel |
+|   | 1.0x 4.8 us void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa |
+|   | 1.0x 4.0 us void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u |
+|   | 1.0x 1.8 us void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long,  |
+USDT:2026-12-12 23:50:15 1767484:1767484 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:50:15 1767484:1767484 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 48 | 15 | 593.8 us | 4153 GB/s (86.5%) | exact False | routes/expert [24, 17, 17, 13, 12, 11, 2, 0] | pad64 352 | launches 5.0 |
+|   | 2.0x 586.4 us fused_moe_kernel |
+|   | 1.0x 5.6 us void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa |
+|   | 1.0x 5.2 us void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u |
+|   | 1.0x 2.0 us void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long,  |
+USDT:2026-12-12 23:50:18 1767484:1767484 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:50:18 1767484:1767484 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 48 | 31 | 596.2 us | 4136 GB/s (86.2%) | exact False | routes/expert [25, 21, 14, 13, 12, 7, 4, 0] | pad64 352 | launches 5.0 |
+|   | 2.0x 585.0 us fused_moe_kernel |
+|   | 1.0x 5.5 us void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa |
+|   | 1.0x 5.0 us void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u |
+|   | 1.0x 2.0 us void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long,  |
+USDT:2026-12-12 23:50:21 1767484:1767484 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:50:22 1767484:1767484 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 64 | 0 | 672.1 us | 4194 GB/s (87.4%) | exact False | routes/expert [27, 22, 21, 21, 13, 12, 9, 3] | pad64 384 | launches 5.0 |
+|   | 2.0x 654.7 us fused_moe_kernel |
+|   | 1.0x 5.1 us void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa |
+|   | 1.0x 5.0 us void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u |
+|   | 1.0x 1.8 us void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long,  |
+USDT:2026-12-12 23:50:25 1767484:1767484 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:50:25 1767484:1767484 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 64 | 15 | 600.7 us | 4105 GB/s (85.5%) | exact False | routes/expert [32, 25, 22, 17, 16, 14, 2, 0] | pad64 320 | launches 5.0 |
+|   | 2.0x 581.6 us fused_moe_kernel |
+|   | 1.0x 5.2 us void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa |
+|   | 1.0x 5.2 us void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u |
+|   | 1.0x 1.8 us void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long,  |
+USDT:2026-12-12 23:50:28 1767484:1767484 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:50:28 1767484:1767484 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 64 | 31 | 612.2 us | 4029 GB/s (83.9%) | exact False | routes/expert [34, 29, 18, 18, 14, 10, 5, 0] | pad64 320 | launches 5.0 |
+|   | 2.0x 592.8 us fused_moe_kernel |
+|   | 1.0x 5.6 us void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u |
+|   | 1.0x 5.6 us void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa |
+|   | 1.0x 1.9 us void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long,  |
+USDT:2026-12-12 23:50:32 1767484:1767484 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:50:32 1767484:1767484 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 96 | 0 | 806.7 us | 3494 GB/s (72.8%) | exact False | routes/expert [41, 34, 33, 29, 19, 18, 15, 3] | pad64 320 | launches 5.0 |
+|   | 2.0x 779.6 us fused_moe_kernel |
+|   | 1.0x 8.0 us void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa |
+|   | 1.0x 6.2 us void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u |
+|   | 1.0x 2.2 us void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long,  |
+USDT:2026-12-12 23:50:35 1767484:1767484 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:50:35 1767484:1767484 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 96 | 15 | 737.8 us | 3343 GB/s (69.6%) | exact False | routes/expert [48, 39, 34, 25, 24, 19, 3, 0] | pad64 256 | launches 5.0 |
+|   | 2.0x 731.2 us fused_moe_kernel |
+|   | 1.0x 8.2 us void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa |
+|   | 1.0x 6.2 us void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u |
+|   | 1.0x 2.1 us void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long,  |
+USDT:2026-12-12 23:50:39 1767484:1767484 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:50:39 1767484:1767484 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 96 | 31 | 719.5 us | 3428 GB/s (71.4%) | exact False | routes/expert [52, 44, 28, 26, 19, 16, 7, 0] | pad64 256 | launches 5.0 |
+|   | 2.0x 702.6 us fused_moe_kernel |
+|   | 1.0x 7.6 us void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa |
+|   | 1.0x 6.4 us void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u |
+|   | 1.0x 2.1 us void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long,  |
+USDT:2026-12-12 23:50:43 1767484:1767484 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:50:43 1767484:1767484 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 128 | 0 | 704.2 us | 4003 GB/s (83.4%) | exact False | routes/expert [55, 46, 45, 37, 25, 24, 21, 3] | pad64 256 | launches 5.0 |
+|   | 2.0x 681.7 us fused_moe_kernel |
+|   | 1.0x 8.4 us void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa |
+|   | 1.0x 7.1 us void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u |
+|   | 1.0x 2.3 us void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long,  |
+USDT:2026-12-12 23:50:46 1767484:1767484 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:50:46 1767484:1767484 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 128 | 15 | 634.2 us | 3889 GB/s (81.0%) | exact False | routes/expert [63, 51, 48, 35, 33, 23, 3, 0] | pad64 192 | launches 5.0 |
+|   | 2.0x 611.4 us fused_moe_kernel |
+|   | 1.0x 8.5 us void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa |
+|   | 1.0x 7.3 us void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u |
+|   | 1.0x 2.4 us void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long,  |
+USDT:2026-12-12 23:50:50 1767484:1767484 SyncActivityProfilerHandler.cpp:39] profiler_start
+USDT:2026-12-12 23:50:50 1767484:1767484 SyncActivityProfilerHandler.cpp:46] profiler_stop
+| 128 | 31 | 700.3 us | 3522 GB/s (73.4%) | exact False | routes/expert [70, 60, 38, 34, 23, 22, 9, 0] | pad64 256 | launches 5.0 |
+|   | 2.0x 680.2 us fused_moe_kernel |
+|   | 1.0x 8.9 us void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bfloat162, &(c10::BFloat16 vllm::silu_kernel<c10::BFloat16>(c10::BFloa |
+|   | 1.0x 8.5 us void vllm::moe::moe_align_block_size_small_batch_expert_kernel<int, 256>(int const*, int*, int*, int*, int*, int, int, u |
+|   | 1.0x 2.3 us void vllm::moe::moe_sum_vec_kernel<c10::BFloat16, int, 2, false>(c10::BFloat16*, c10::BFloat16 const*, long, int, long,  |
+Saved logs/planA_diag_vllm_26452627.json
