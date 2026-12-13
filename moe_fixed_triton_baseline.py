@@ -775,6 +775,59 @@ def fused_route_sort_kernel(
 
 
 @triton.jit
+def fused_route_sort_counting_kernel(
+    ExpertIds, SortedRoutes, Counts, Offsets,
+    ROUTES: tl.constexpr, RB: tl.constexpr, E: tl.constexpr,
+):
+    """Same stable sort as fused_route_sort_kernel in O(E * RB) work instead of O(RB^2).
+
+    Position of route r = offsets[expert_r] + (#earlier routes with the same expert).
+    The second term is an inclusive prefix count over a [E, RB] one-hot matrix minus one.
+    A stable sort of integer keys has one result, so the permutation, counts and offsets
+    are identical to the all-pairs kernel (checked by moe_route_sort_check.py).
+    Section 115: the all-pairs kernel took 75-94 us at 192-256 routes.
+    """
+    r = tl.arange(0, RB)
+    valid = r < ROUTES
+    ids = tl.load(ExpertIds + r, mask=valid, other=E).to(tl.int32)
+    e = tl.arange(0, E)
+    onehot = ((ids[None, :] == e[:, None]) & valid[None, :]).to(tl.int32)  # [E, RB]
+    counts = tl.sum(onehot, axis=1)
+    offsets = tl.cumsum(counts, axis=0) - counts
+    rank = tl.cumsum(onehot, axis=1)  # inclusive, per expert
+    pos = tl.sum(onehot * (rank - 1 + offsets[:, None]), axis=0)
+    tl.store(SortedRoutes + pos, r.to(tl.int32), mask=valid)
+    tl.store(Counts + e, counts)
+    tl.store(Offsets + e, offsets)
+
+
+def route_sort(expert_ids, routes, experts, method=None):
+    """Stable sort of routes by expert: (sorted_routes, counts, offsets), one launch.
+
+    method: "pairs" (all-pairs comparison, the section 94-112 kernel) or "counting"
+    (O(E * routes)); default from MOE_ROUTE_SORT, else "pairs".
+    """
+    method = method or os.environ.get("MOE_ROUTE_SORT", "pairs")
+    sorted_routes = torch.empty(routes, device=expert_ids.device, dtype=torch.int32)
+    counts = torch.empty(experts, device=expert_ids.device, dtype=torch.int32)
+    offsets = torch.empty(experts, device=expert_ids.device, dtype=torch.int32)
+    route_block = max(16, triton.next_power_of_2(routes))
+    if method == "counting":
+        fused_route_sort_counting_kernel[(1,)](
+            expert_ids, sorted_routes, counts, offsets, routes, route_block, experts,
+            num_warps=1 if route_block <= 64 else 4,
+        )
+    elif method == "pairs":
+        fused_route_sort_kernel[(1,)](
+            expert_ids, sorted_routes, counts, offsets, routes, route_block, experts,
+            num_warps=1 if route_block <= 64 else 4,
+        )
+    else:
+        raise ValueError(f"MOE_ROUTE_SORT must be pairs or counting, got {method!r}")
+    return sorted_routes, counts, offsets
+
+
+@triton.jit
 def _fused_tile(Counts, Offsets, BLOCK_M: tl.constexpr, E: tl.constexpr, TILE_GRID: tl.constexpr):
     """Rows this program handles: (expert, start, count, m_lo, m_hi).
 
@@ -972,15 +1025,7 @@ def fused_small_moe(x, top_experts, gates, w_gate_up, w_down, top_k):
     routes = tokens * top_k
     expert_ids = top_experts.reshape(-1)
     route_gates = gates.reshape(-1)
-    sorted_routes = torch.empty(routes, device=x.device, dtype=torch.int32)
-    counts = torch.empty(experts, device=x.device, dtype=torch.int32)
-    offsets = torch.empty(experts, device=x.device, dtype=torch.int32)
-    route_block = max(16, triton.next_power_of_2(routes))
-    fused_route_sort_kernel[(1,)](
-        expert_ids, sorted_routes, counts, offsets,
-        routes, route_block, experts,
-        num_warps=1 if route_block <= 64 else 4,
-    )
+    sorted_routes, counts, offsets = route_sort(expert_ids, routes, experts)
     # Rows per tile: decode-sized calls use 16; larger batches use taller tiles so each
     # expert's weights are streamed fewer times. M tiling does not change the K order.
     tall = routes > FUSED_TALL_MIN_ROUTES
