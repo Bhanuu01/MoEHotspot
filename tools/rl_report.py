@@ -70,6 +70,21 @@ for k in keys:
     if k[1] == 1 and k[0] in ("stock", "ours"):
         eq = int((dec[k] == gen[k]["logp"]).all(1).sum())
         san.append(f"{k[0]} sampler batch 1 {k[2]} vs stock decode path: {eq}/16 sequences bitwise equal")
+for k in keys:
+    if k[0] == "ours":
+        st = ("stock", k[1], k[2])
+        same = (gen[k]["tokens"] == gen[st]["tokens"]).all(1)
+        if same.any():
+            d = (dec[k][same] - dec[st][same]).abs()
+            J.setdefault("stock_decode_repeat", {})[f"b{k[1]},{k[2]}"] = {
+                "seqs": int(same.sum()), "mean_abs": float(d.mean()), "max_abs": float(d.max()),
+                "pct_nonzero": float(100 * (d != 0).double().mean())}
+            s_ = (gen[k]["logp"][same] - gen[st]["logp"][same]).abs()
+            san.append(f"stock decode path run twice on the same tokens ({int(same.sum())} sequences of the batch-{k[1]} "
+                       f"{k[2]} set, batch 1, same process): bitwise equal {bool((d == 0).all())}; |delta| mean "
+                       f"{float(d.mean()):.2e}, max {float(d.max()):.2e}, {100 * float((d != 0).double().mean()):.1f}% of "
+                       f"tokens differ. For comparison ours vs stock sampler on the same sequences: mean "
+                       f"{float(s_.mean()):.2e}, max {float(s_.max()):.2e}, {100 * float((s_ != 0).double().mean()):.1f}%")
 for k, v in r["trainer_repeat"].items():
     san.append(f"one-pass trainer run twice ({k[0]} b{k[1]} {k[2]} sequences): bitwise equal: {torch.equal(v, tr[k])}")
 for k in keys:

@@ -1,0 +1,21 @@
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:51,  5.65it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:20, 13.29it/s]Loading weights:   5%|▍         | 14/291 [00:01<00:19, 14.24it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:21, 12.68it/s]Loading weights:  10%|█         | 30/291 [00:02<00:18, 14.14it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:17, 14.29it/s]Loading weights:  16%|█▋        | 48/291 [00:03<00:16, 14.32it/s]Loading weights:  20%|█▉        | 57/291 [00:04<00:16, 14.15it/s]Loading weights:  23%|██▎       | 66/291 [00:04<00:15, 14.21it/s]Loading weights:  26%|██▌       | 75/291 [00:05<00:13, 15.54it/s]Loading weights:  29%|██▉       | 84/291 [00:05<00:11, 17.40it/s]Loading weights:  32%|███▏      | 93/291 [00:05<00:10, 19.51it/s]Loading weights:  35%|███▌      | 102/291 [00:06<00:09, 20.39it/s]Loading weights:  38%|███▊      | 111/291 [00:06<00:08, 21.05it/s]Loading weights:  41%|████      | 120/291 [00:07<00:07, 22.47it/s]Loading weights:  44%|████▍     | 129/291 [00:07<00:07, 22.04it/s]Loading weights:  47%|████▋     | 138/291 [00:07<00:06, 23.81it/s]Loading weights:  51%|█████     | 147/291 [00:08<00:05, 24.04it/s]Loading weights:  54%|█████▎    | 156/291 [00:08<00:05, 23.61it/s]Loading weights:  57%|█████▋    | 165/291 [00:08<00:05, 24.75it/s]Loading weights:  60%|█████▉    | 174/291 [00:09<00:04, 24.41it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:04, 24.16it/s]Loading weights:  66%|██████▌   | 192/291 [00:10<00:04, 24.59it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:03, 24.63it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:03, 24.65it/s]Loading weights:  75%|███████▌  | 219/291 [00:11<00:02, 24.35it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:02, 24.64it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:02, 24.79it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:01, 24.62it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 24.11it/s]Loading weights:  91%|█████████ | 264/291 [00:13<00:01, 22.23it/s]Loading weights:  92%|█████████▏| 267/291 [00:13<00:01, 22.84it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:00, 18.72it/s]Loading weights:  97%|█████████▋| 282/291 [00:14<00:00, 18.50it/s]Loading weights: 100%|██████████| 291/291 [00:14<00:00, 20.52it/s]
+sequences sets: [('ours', 1, 'greedy'), ('ours', 1, 'sample'), ('ours', 16, 'greedy'), ('ours', 16, 'sample'), ('stock', 1, 'greedy'), ('stock', 1, 'sample'), ('stock', 16, 'greedy'), ('stock', 16, 'sample'), ('vllm', 1, 'greedy'), ('vllm', 1, 'sample'), ('vllm', 16, 'greedy'), ('vllm', 16, 'sample'), ('vllm_bi', 1, 'greedy'), ('vllm_bi', 1, 'sample'), ('vllm_bi', 16, 'greedy'), ('vllm_bi', 16, 'sample')]
+scored ('ours', 1, 'greedy')
+scored ('ours', 1, 'sample')
+scored ('ours', 16, 'greedy')
+scored ('ours', 16, 'sample')
+scored ('stock', 1, 'greedy')
+scored ('stock', 1, 'sample')
+scored ('stock', 16, 'greedy')
+scored ('stock', 16, 'sample')
+scored ('vllm', 1, 'greedy')
+scored ('vllm', 1, 'sample')
+scored ('vllm', 16, 'greedy')
+scored ('vllm', 16, 'sample')
+scored ('vllm_bi', 1, 'greedy')
+scored ('vllm_bi', 1, 'sample')
+scored ('vllm_bi', 16, 'greedy')
+scored ('vllm_bi', 16, 'sample')
+router b1 done
+router b8 done
+Saved logs/rl_26528100/score.pt
