@@ -26,7 +26,7 @@ name is the Slurm job id. Every number in `MoEHotspot_Torch_Setup.md` is compute
 | `fused_tall_26393975/` | 104 | fused kernel for 33-128 rows | report |
 | `small_fused_26393975/` | 105 | fused per-route path for 1-2 rows | report |
 | `final_26393975/` | 106 | final configuration, gates and end to end | report |
-| `plots/` | 97-118 | figures: `refresh_*.png` are the final figures (107-118); `cost_model*`, `step_profile` belong to sections 97 and 103 | report |
+| `plots/` | 97-123 | figures: `refresh_*.png` are the final figures (107-121); `roofline_h200.png` is section 123; `cost_model*`, `step_profile` belong to sections 97 and 103 | report |
 | `archive/serving_26360966/` | 95 | serving simulation (Poisson arrivals, static batching) | superseded by 111 |
 | `archive/report_e2e_26363460/` | 99 | end-to-end matrix, 5 processes, error bars | superseded by 107 |
 | `archive/ablation_26366176/` | 100 | ablation waterfall | superseded by 109 |

@@ -35,7 +35,7 @@ Energy: 256 new tokens, 3 processes (sections 108, 114, 118). Every final number
 - The vLLM engine end to end (section 117) is faster than ours: ours takes 1.12-3.17x vLLM's time per token. It is a whole re-engineered serving engine and not bit-exact; ours is an exact drop-in MoE layer for Transformers.
 - Route sort: an O(experts × routes) counting sort is the default above 64 rows (sections 116, 121). Exact (same stable order, all gates pass), and 3.3-5.6% faster per output token at batch 96/128.
 - Memory-bound (section 123): per MoE call our kernels read expert weights at 84-85% of HBM peak (stock 42-52%, vLLM 79-87%) and use 0.16-0.17 J per GB (stock 0.25-0.27).
-- Lossless compression headroom (section 124, CPU analysis): only the exponent is compressible (2.56 of 8 bits); expert weights need about 10.6 bits/weight losslessly, and a fixed 12-bit format leaves 0.007% escapes. Upper bound if decoding were free: 1.17-1.24x faster at batch 1. A kernel for it is future work.
+- Lossless compression headroom (section 124, CPU analysis; prior work DFloat11, ZipNN, ZipServ in [docs/references.md](docs/references.md)): only the exponent is compressible (2.56 of 8 bits); expert weights need about 10.6 bits/weight losslessly, and a fixed 12-bit format leaves 0.007% escapes. Upper bound if decoding were free: 1.17-1.24x faster at batch 1. A kernel for it is future work.
 - Limit: batch × prompt >= 131k tokens runs out of memory in stock's one-shot prefill for every implementation (section 113).
 
 ![speedup](results/plots/refresh_speed_all_h200.png)
@@ -70,6 +70,7 @@ rounding, and an FP32 top-2 combine whose two additions onto zero are order inde
 | `moe_exact_stress.py`, `moe_batch_invariance.py`, `moe_batch_invariance_vllm.py` | exactness stress test (section 119), batch-invariance test (section 120) and its vLLM run (section 122) |
 | `moe_route_sort_check.py`, `moe_planA_diag.py` | route-sort check (section 116); per-layer kernel diagnosis vs vLLM (section 115) |
 | `tools/` | table and figure scripts: `make_numbers.py` (results/NUMBERS.md), `energy_complete.py`, `vllm_compare.py`, `routesort_report.py`, `stress_report.py`, `counting_report.py`, `vllm_batchinv_report.py`, `roofline.py` (section 123), `weight_entropy.py` + `weight_entropy_report.py` (section 124) |
+| `docs/references.md`, `docs/references.bib` | references for the report, with how each was checked |
 | `MoEHotspot_Torch_Setup.md` | full experiment log: every command, result and caveat (sections 1-124; final numbers in 107-122, analyses in 123-124) |
 | `results/` | raw results per GPU job, indexed in `results/README.md` (superseded runs in `results/archive/`) |
 | `jobs/` | Slurm scripts, one per experiment |
