@@ -43,6 +43,8 @@ This is a draft for review. Wording and layout are still to be decided with the 
   2. Route-locked replay: all 256 real stock expert calls are reproduced bit for bit at batch 1-128 [§107, §116].
   3. Stress test: 0 of 72,640 cases differ from stock in any bit (every row count, all 32 layers, cancellation/subnormal/Inf/NaN inputs); 0 of 8,256 with Triton FP fusion off [§119].
   4. Batch invariance: a row's output never changed with batch size or position, 0 of 2,880 placements [§120].
+     - vLLM's MoE kernel is batch-invariant too, but not equal to stock in either mode (1 of 384 rows bit-identical, rel. error 3e-3); its batch-invariant mode costs 1.24-1.87x our time per call [§122].
+     - 2×2 for the slide: batch-invariant? ours yes, stock yes, vLLM default yes, vLLM BI mode yes. Equal to stock Transformers? only ours.
   5. Teacher-forced quality: 100% top-1 agreement, with KL at the stock-vs-stock noise level [§99].
 - Equality with cuBLAS is verified empirically, not proven (cuBLAS is closed source).
 

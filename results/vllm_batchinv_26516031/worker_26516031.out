@@ -1,0 +1,7 @@
+name, memory.total [MiB]
+NVIDIA H200, 143771 MiB
+2026-12-13 19:02:14 start 70_vllm_batchinv
+2026-12-13 19:09:20 end 70_vllm_batchinv exit 0
+2026-12-13 19:09:20 start 79_stop
+2026-12-13 19:09:20 end 79_stop exit 0
+2026-12-13 19:09:20 worker stopped

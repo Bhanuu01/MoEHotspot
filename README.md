@@ -31,7 +31,7 @@ Energy: 256 new tokens, 3 processes (sections 108, 114, 118). Every final number
 - Per MoE layer, our kernels read expert weights at 75-81% of HBM peak at batch 1-16 (stock 44-46%; section 103).
 - Against vLLM's fused MoE kernel on the same real layer calls: vLLM takes 2-8% longer at batch 1-32 (section 110) and 14-17% longer at batch 96 with the counting sort (section 116); at batch 128 it ranges from 2% faster to 7% slower, and at 48-64 it is 2-5% faster. vLLM is not bit-exact.
 - Exactness stress test (section 119): 0 of 72,640 cases differ from stock in any bit: every row count, all 32 layers, cancellation/subnormal/Inf/NaN inputs, both stock paths. Also 0 of 8,256 with Triton FP fusion off.
-- Batch invariance (section 120): a row's MoE output never changed with batch size (1-128) or position, in 2,880 placements.
+- Batch invariance (section 120): a row's MoE output never changed with batch size (1-128) or position, in 2,880 placements. vLLM's MoE kernel is batch-invariant too, but equals stock in neither its default nor its batch-invariant mode (1 of 384 rows bit-identical); the batch-invariant mode takes 1.24-1.87x our time per call (section 122).
 - The vLLM engine end to end (section 117) is faster than ours: ours takes 1.12-3.17x vLLM's time per token. It is a whole re-engineered serving engine and not bit-exact; ours is an exact drop-in MoE layer for Transformers.
 - Route sort: an O(experts × routes) counting sort is the default above 64 rows (sections 116, 121). Exact (same stable order, all gates pass), and 3.3-5.6% faster per output token at batch 96/128.
 - Limit: batch × prompt >= 131k tokens runs out of memory in stock's one-shot prefill for every implementation (section 113).
@@ -65,10 +65,10 @@ rounding, and an FP32 top-2 combine whose two additions onto zero are order inde
 | `moe_step_profile.py`, `moe_cost_model.py`, `moe_path_timing.py` | step profile, per-path cost model, path timing |
 | `moe_*_tune.py`, `pick_launch_configs.py` | launch-config tuners (bitwise-checked candidates only) |
 | `analyze_e2e.py`, `plot_step_profile.py` | tables and figures from the result CSVs |
-| `moe_exact_stress.py`, `moe_batch_invariance.py` | exactness stress test (section 119) and batch-invariance test (section 120) |
+| `moe_exact_stress.py`, `moe_batch_invariance.py`, `moe_batch_invariance_vllm.py` | exactness stress test (section 119), batch-invariance test (section 120) and its vLLM run (section 122) |
 | `moe_route_sort_check.py`, `moe_planA_diag.py` | route-sort check (section 116); per-layer kernel diagnosis vs vLLM (section 115) |
-| `tools/` | table and figure scripts: `make_numbers.py` (results/NUMBERS.md), `energy_complete.py`, `vllm_compare.py`, `routesort_report.py`, `stress_report.py`, `counting_report.py` |
-| `MoEHotspot_Torch_Setup.md` | full experiment log: every command, result and caveat (sections 1-121; final numbers in 107-121) |
+| `tools/` | table and figure scripts: `make_numbers.py` (results/NUMBERS.md), `energy_complete.py`, `vllm_compare.py`, `routesort_report.py`, `stress_report.py`, `counting_report.py`, `vllm_batchinv_report.py` |
+| `MoEHotspot_Torch_Setup.md` | full experiment log: every command, result and caveat (sections 1-122; final numbers in 107-122) |
 | `results/` | raw results per GPU job, indexed in `results/README.md` (superseded runs in `results/archive/`) |
 | `jobs/` | Slurm scripts, one per experiment |
 | `tools/diagnostics/` | early correctness and profiling diagnostics |
