@@ -193,12 +193,19 @@ def ablation(args):
 
 def energy(args):
     rows = load(args.files)
+    if args.replace:
+        # Re-measured points (section 121): their rows replace every earlier row at the same prompt x batch.
+        new = load(args.replace)
+        for p, b in {(p, b) for (_, p, b, _) in new}:
+            for k in [k for k in rows if k[1:3] == (p, b)]:
+                del rows[k]
+        rows.update(new)
     points = sorted({(p, b) for (_, p, b, _) in rows})
     idle = None
     if args.idle_log:
         # Idle power per allocation (job id in the log name): different jobs can land on different GPUs.
         per_job = defaultdict(list)
-        for path in sorted(glob.glob(args.idle_log)):
+        for path in sorted(p for g in args.idle_log.split(",") for p in glob.glob(g)):
             job = re.search(r"_(\d+)\.out$", path)
             per_job[job.group(1) if job else ""] += [
                 float(m) for m in re.findall(r"Idle GPU power[^:]*: ([\d.]+) W", open(path).read())]
@@ -321,6 +328,8 @@ def main():
     parser.add_argument("mode", choices=("errorbars", "ablation", "energy", "compare"))
     parser.add_argument("files")
     parser.add_argument("--plot", default="")
+    parser.add_argument("--replace", default="",
+                        help="energy: glob of re-measured CSVs whose prompt x batch points replace the earlier rows")
     parser.add_argument("--ours", default="", help="errorbars/energy: implementation shown as ours")
     parser.add_argument("--idle-log", default="",
                         help="energy: glob of run logs with 'Idle GPU power ... W' lines; adds idle-"

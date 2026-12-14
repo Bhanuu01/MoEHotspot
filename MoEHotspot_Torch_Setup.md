@@ -3416,7 +3416,7 @@ Findings:
   - §109 ablation: its final row at batch 128 is the pairs-sort number; §121's row replaces it as the final value.
   - §110 per-layer: the batch-96/128 rows of ours used the pairs sort; the counting-sort per-layer times on the same kernels are in §116 (8-10% faster at batch 96/128).
   - The vLLM per-layer numbers are unchanged.
-  - The energy figure `results/plots/refresh_energy_all_h200.png` still shows the §118 values at these three points (the change is at most 2.3%); `results/NUMBERS.md` and the speed figure use §121.
+  - The energy figure `results/plots/refresh_energy_all_h200.png` was regenerated with these three points replaced (`analyze_e2e.py energy "results/refresh_*/refresh_energy*_r*_*.csv" --replace "results/counting_26498699/energy_p*_b*_r*_26498699.csv" --idle-log "results/refresh_*/*energy*_2*.out,results/counting_26498699/60_counting_default_26498699.out" --ours "hybrid@adaptive-all-fused/128+graph" --plot ...`); its values at these points equal `energy_complete.md` above.
   - §117's vLLM table (`tools/vllm_compare.py`) now takes these three rows from §121; its ours/vLLM range stays 1.12-3.17x.
 
 ## 122. vLLM's fused MoE kernel: batch invariance and equality with stock, default and batch-invariant mode (H200)
