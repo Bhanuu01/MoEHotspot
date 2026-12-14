@@ -12,7 +12,7 @@ This is a draft for review. Wording and layout are still to be decided with the 
 
 ## 2. Problem and motivation (1:30)
 - MoE models (Mixtral-8x7B: 47B parameters, 2 of 8 experts per token) are cheap per token in FLOPs but expensive to serve. Each decode step must read the selected experts' weights from GPU memory.
-- On one H200, stock Transformers decodes at 32 ms per token at batch 1, using about 17% of the memory-bandwidth limit [§91, estimate].
+- On one H200, stock Transformers decodes at 32.93 ms per token at batch 1 [§107]; its MoE kernels read expert weights at only 44-46% of the 4.8 TB/s memory-bandwidth limit at batch 1-16 (ours: 75-81%) [§103].
 - Goal: make decode faster **without changing a single output bit**, so that it is a drop-in replacement.
 
 ## 3. Why decode MoE is slow (background) (1:30)
@@ -92,7 +92,7 @@ This is a draft for review. Wording and layout are still to be decided with the 
 ---
 
 ## Backup slides (for Q&A)
-- Roofline estimate: our decode reaches 45-74% of the bandwidth floor vs 16-48% for stock [§91].
+- Measured MoE bandwidth: ours 75-81% of HBM peak at batch 1-16, stock 44-46% [§103].
 - Why batched_mm OOMs at batch 128: stock copies expert weights per route (56 GiB) [§96].
 - Prefill tile sweep table [§98].
 - Quality table (KL, NLL) [§99].
