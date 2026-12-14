@@ -36,6 +36,7 @@ Energy: 256 new tokens, 3 processes (sections 108, 114, 118). Every final number
 - Route sort: an O(experts × routes) counting sort is the default above 64 rows (sections 116, 121). Exact (same stable order, all gates pass), and 3.3-5.6% faster per output token at batch 96/128.
 - Memory-bound (section 123): per MoE call our kernels read expert weights at 84-85% of HBM peak (stock 42-52%, vLLM 79-87%) and use 0.16-0.17 J per GB (stock 0.25-0.27).
 - Lossless compression headroom (section 124, CPU analysis; prior work DFloat11, ZipNN, ZipServ in [docs/references.md](docs/references.md)): only the exponent is compressible (2.56 of 8 bits); expert weights need about 10.6 bits/weight losslessly, and a fixed 12-bit format leaves 0.007% escapes. Upper bound if decoding were free: 1.17-1.24x faster at batch 1. A kernel for it is future work.
+- RL sampler vs trainer (section 127, 128 GSM8K prompts, one H200): stock token-by-token decode is not bitwise repeatable under PyTorch's default attention-backend choice; pinning one SDPA backend fixes it at no cost (memory-efficient attention is even 10% faster). With it pinned, our sampler is bitwise identical to stock end to end (tokens, log-probs, router logits) and has zero log-prob mismatch against a decode-mode trainer, where vLLM (default or batch-invariant) differs by 2.8e-2 per token on average. Against a one-pass trainer every sampler differs (prefill vs decode numerics), and 1.8% of routing decisions change, rising with depth.
 - Limit: batch × prompt >= 131k tokens runs out of memory in stock's one-shot prefill for every implementation (section 113).
 
 ![speedup](results/plots/refresh_speed_all_h200.png)
@@ -68,10 +69,11 @@ rounding, and an FP32 top-2 combine whose two additions onto zero are order inde
 | `moe_*_tune.py`, `pick_launch_configs.py` | launch-config tuners (bitwise-checked candidates only) |
 | `analyze_e2e.py`, `plot_step_profile.py` | tables and figures from the result CSVs |
 | `moe_exact_stress.py`, `moe_batch_invariance.py`, `moe_batch_invariance_vllm.py` | exactness stress test (section 119), batch-invariance test (section 120) and its vLLM run (section 122) |
+| `moe_rl_mismatch.py`, `moe_rl_study.py`, `moe_rl_sampler_vllm.py` | RL sampler vs trainer mismatch: pilot (sections 125, 126) and research-scale study (section 127) |
 | `moe_route_sort_check.py`, `moe_planA_diag.py` | route-sort check (section 116); per-layer kernel diagnosis vs vLLM (section 115) |
-| `tools/` | table and figure scripts: `make_numbers.py` (results/NUMBERS.md), `energy_complete.py`, `vllm_compare.py`, `routesort_report.py`, `stress_report.py`, `counting_report.py`, `vllm_batchinv_report.py`, `roofline.py` (section 123), `weight_entropy.py` + `weight_entropy_report.py` (section 124) |
+| `tools/` | table and figure scripts: `make_numbers.py` (results/NUMBERS.md), `energy_complete.py`, `vllm_compare.py`, `routesort_report.py`, `stress_report.py`, `counting_report.py`, `vllm_batchinv_report.py`, `roofline.py` (section 123), `weight_entropy.py` + `weight_entropy_report.py` (section 124), `rl_report.py` (sections 125-126), `make_gsm8k_prompts.py` + `rl_study_report.py` (section 127) |
 | `docs/references.md`, `docs/references.bib` | references for the report, with how each was checked |
-| `MoEHotspot_Torch_Setup.md` | full experiment log: every command, result and caveat (sections 1-124; final numbers in 107-122, analyses in 123-124) |
+| `MoEHotspot_Torch_Setup.md` | full experiment log: every command, result and caveat (sections 1-127; final numbers in 107-122, analyses and experiments in 123-127) |
 | `results/` | raw results per GPU job, indexed in `results/README.md` (superseded runs in `results/archive/`) |
 | `jobs/` | Slurm scripts, one per experiment |
 | `tools/diagnostics/` | early correctness and profiling diagnostics |

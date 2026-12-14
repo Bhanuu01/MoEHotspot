@@ -124,6 +124,12 @@ for sf in scores:
 
     def src(k):
         return (stag if k[0] in ("stock", "ours") else k[0], k)
+    noeos = [k for k in keys if k[0].startswith("vllm") and not bool((gen[src(k)]["tokens"] == EOS).any())]
+    if noeos:
+        w(f"Note: the vLLM sequences contain no EOS ({len(noeos)} sets): min_tokens = max_tokens makes vLLM suppress "
+          f"EOS, so after its answer vLLM keeps writing, and those tokens stay in its rows. This barely affects the "
+          f"128-token sets (the Transformers samplers ended before 128 tokens in a few sequences only) but inflates "
+          f"the vLLM 512-token rows, which should not be compared with the others.\n")
     w("| batch | mode | seed | tokens | sampler | trainer | prompts / tokens | mean abs delta | % equal | k3 KL | % abs(r-1)>0.2 | % r>2 | mean abs log ratio | log ratio p5 / p95 |")
     w("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     pps = {}
@@ -176,8 +182,8 @@ for sf in scores:
     # ---------------- router
     rt1, rt2 = S["T1_router"], S["T2_router"]
     w("\nRouter, temperature-1 seed-0 128-token sets (positions whose input token is before the first EOS):\n")
-    w("| batch | pair | prompts | decisions | flips [95% CI] | predicted | layers with flips |")
-    w("|---|---|---|---|---|---|---|")
+    w("| batch | pair | prompts | decisions | flips [95% CI] | predicted | layers with flips | layers 0-9 / 10-21 / 22-31 | per-layer corr(pred, actual) |")
+    w("|---|---|---|---|---|---|---|---|---|")
     for k in keys:
         if k[2:] != ("sample", 0, 128) or k not in rt1:
             continue
@@ -215,8 +221,13 @@ for sf in scores:
                                                  "per_layer_pred": pred, "decisions": int(cnt.sum()),
                                                  "equal": bool(torch.equal(A, B))}
             figdata.setdefault(st, {})[name] = J["phase1"][st][f"router|{name}"]
+            pt, at = torch.tensor(pred), per_layer
+            J["phase1"][st][f"router|{name}"]["pred_actual_corr"] = float(torch.corrcoef(torch.stack([pt, at.float()]))[0, 1])
+            J["phase1"][st][f"router|{name}"]["thirds"] = [float(fl[:, a:b].sum() / cnt[:, a:b].sum()) for a, b in ((0, 10), (10, 22), (22, nl))]
             w(f"| {k[1]} | {label} | {n} | {int(cnt.sum())} | {100 * actual:.3f}% [{100 * ci(tot)[0]:.3f}, "
-              f"{100 * ci(tot)[1]:.3f}] | {100 * sum(pred) / nl:.3f}% | {int((per_layer > 0).sum())}/{nl} |")
+              f"{100 * ci(tot)[1]:.3f}] | {100 * sum(pred) / nl:.3f}% | {int((per_layer > 0).sum())}/{nl} | "
+              + " / ".join(f"{100 * x:.2f}%" for x in J["phase1"][st][f"router|{name}"]["thirds"])
+              + f" | {J['phase1'][st][f'router|{name}']['pred_actual_corr']:.3f} |")
     ref = rt1.get(("stock", 16, "sample", 0, 128))
     if ref is not None:
         mg = ref.float().sort(-1, descending=True).values
@@ -260,7 +271,7 @@ for r, st in enumerate(sets):
     ax = axes[r][1]
     seq = fd.get("seq", {})
     if seq:
-        ax.boxplot([v.numpy() for v in seq.values()], labels=list(seq), showfliers=True)
+        ax.boxplot([v.numpy() for v in seq.values()], tick_labels=list(seq), showfliers=True)
     ax.set_ylabel("sequence log importance ratio (T1 - sampler)")
     ax.set_title(f"[{st}] per-sequence log ratio, 128 prompts", fontsize=9)
     ax.grid(alpha=0.3)

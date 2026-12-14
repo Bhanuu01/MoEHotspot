@@ -1,0 +1,71 @@
+name, memory.total [MiB], driver_version
+NVIDIA H200, 143771 MiB, 620.70.10
+default repeatable False first_diff {'call': 621, 'module': 'model.layers.15.self_attn.attn_core', 'max_abs': 0.001953125, 'of_calls': 10080} error None
+det repeatable False first_diff {'call': 1920, 'module': 'model.layers.18.self_attn.attn_core', 'max_abs': 0.0078125, 'of_calls': 10080} error None
+sdpa-math repeatable True first_diff None error None
+sdpa-flash repeatable True first_diff None error None
+sdpa-efficient repeatable True first_diff None error None
+eager-attn repeatable True first_diff None error None
+static-cache repeatable False first_diff {'call': 1972, 'module': 'model.layers.22.self_attn.attn_core', 'max_abs': 0.001953125, 'of_calls': 10080} error None
+det+sdpa-math repeatable True first_diff None error None
+PHASE0 CHOSEN SETTING: sdpa-efficient
+('vllm', 16, 'greedy', 0, 128) done 27s
+('vllm', 16, 'sample', 0, 128) done 24s
+('vllm', 16, 'sample', 1, 128) done 24s
+('vllm', 16, 'sample', 2, 128) done 24s
+('vllm', 16, 'sample', 0, 512) done 94s
+('vllm', 1, 'greedy', 0, 128) done 63s
+('vllm', 1, 'sample', 0, 128) done 63s
+Saved logs/rlstudy_26539536/gen_vllm.pt
+('vllm_bi', 16, 'greedy', 0, 128) done 34s
+('vllm_bi', 16, 'sample', 0, 128) done 30s
+('vllm_bi', 16, 'sample', 1, 128) done 30s
+('vllm_bi', 16, 'sample', 2, 128) done 30s
+('vllm_bi', 16, 'sample', 0, 512) done 119s
+('vllm_bi', 1, 'greedy', 0, 128) done 110s
+('vllm_bi', 1, 'sample', 0, 128) done 110s
+Saved logs/rlstudy_26539536/gen_vllm_bi.pt
+('ours', 1, 'greedy', 0, 128) 193s
+('ours', 1, 'sample', 0, 128) 211s
+Saved logs/rlstudy_26539536/gen_hf_sdpa-efficient.pt
+scored ('vllm_bi', 16, 'sample', 1, 128) 6s
+scored ('vllm_bi', 16, 'sample', 2, 128) 6s
+Saved logs/rlstudy_26539536/score_sdpa-efficient.pt
+('ours', 1, 'greedy', 0, 128) 195s
+('ours', 1, 'sample', 0, 128) 211s
+Saved logs/rlstudy_26539536/gen_hf_default.pt
+scored ('vllm_bi', 16, 'sample', 1, 128) 6s
+scored ('vllm_bi', 16, 'sample', 2, 128) 6s
+Saved logs/rlstudy_26539536/score_default.pt
+total 194205
+drwxr-xr-x. 2 sa9876 sa9876     4096 Dec 14 02:39 .
+drwxr-xr-x. 2 sa9876 sa9876     4096 Dec 14 00:18 ..
+-rw-r--r--. 1 sa9876 sa9876       38 Dec 14 00:44 chosen.txt
+-rw-r--r--. 1 sa9876 sa9876     3158 Dec 14 02:18 gen_hf_default.log
+-rw-r--r--. 1 sa9876 sa9876 28518349 Dec 14 02:18 gen_hf_default.pt
+-rw-r--r--. 1 sa9876 sa9876     3165 Dec 14 01:30 gen_hf_sdpa-efficient.log
+-rw-r--r--. 1 sa9876 sa9876 28518615 Dec 14 01:30 gen_hf_sdpa-efficient.pt
+-rw-r--r--. 1 sa9876 sa9876    21886 Dec 14 00:53 gen_vllm.log
+-rw-r--r--. 1 sa9876 sa9876  1774669 Dec 14 00:53 gen_vllm.pt
+-rw-r--r--. 1 sa9876 sa9876    19893 Dec 14 01:02 gen_vllm_bi.log
+-rw-r--r--. 1 sa9876 sa9876  1774729 Dec 14 01:02 gen_vllm_bi.pt
+-rw-r--r--. 1 sa9876 sa9876     1400 Dec 14 00:22 phase0_default.json
+-rw-r--r--. 1 sa9876 sa9876     4603 Dec 14 00:22 phase0_default.log
+-rw-r--r--. 1 sa9876 sa9876      955 Dec 14 00:44 phase0_det+sdpa-math.json
+-rw-r--r--. 1 sa9876 sa9876     3892 Dec 14 00:44 phase0_det+sdpa-math.log
+-rw-r--r--. 1 sa9876 sa9876     1399 Dec 14 00:25 phase0_det.json
+-rw-r--r--. 1 sa9876 sa9876     4345 Dec 14 00:25 phase0_det.log
+-rw-r--r--. 1 sa9876 sa9876      953 Dec 14 00:38 phase0_eager-attn.json
+-rw-r--r--. 1 sa9876 sa9876     3567 Dec 14 00:38 phase0_eager-attn.log
+-rw-r--r--. 1 sa9876 sa9876      953 Dec 14 00:34 phase0_sdpa-efficient.json
+-rw-r--r--. 1 sa9876 sa9876     4009 Dec 14 00:34 phase0_sdpa-efficient.log
+-rw-r--r--. 1 sa9876 sa9876      951 Dec 14 00:31 phase0_sdpa-flash.json
+-rw-r--r--. 1 sa9876 sa9876     3644 Dec 14 00:31 phase0_sdpa-flash.log
+-rw-r--r--. 1 sa9876 sa9876      953 Dec 14 00:28 phase0_sdpa-math.json
+-rw-r--r--. 1 sa9876 sa9876     3567 Dec 14 00:28 phase0_sdpa-math.log
+-rw-r--r--. 1 sa9876 sa9876     1409 Dec 14 00:41 phase0_static-cache.json
+-rw-r--r--. 1 sa9876 sa9876     4023 Dec 14 00:41 phase0_static-cache.log
+-rw-r--r--. 1 sa9876 sa9876     3835 Dec 14 02:39 score_default.log
+-rw-r--r--. 1 sa9876 sa9876 69088587 Dec 14 02:39 score_default.pt
+-rw-r--r--. 1 sa9876 sa9876     3920 Dec 14 01:50 score_sdpa-efficient.log
+-rw-r--r--. 1 sa9876 sa9876 69088937 Dec 14 01:50 score_sdpa-efficient.pt

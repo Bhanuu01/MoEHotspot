@@ -1,0 +1,47 @@
+{
+ "setting": "sdpa-efficient",
+ "deterministic_warnings": [],
+ "load_s": 72.72651290893555,
+ "repeat_b1": [
+  true,
+  true
+ ],
+ "repeat_b1_max_abs": 0.0,
+ "repeat_b1_pct_tokens_differ": 0.0,
+ "repeat_bN": [
+  true,
+  true
+ ],
+ "one_pass_repeat": true,
+ "decode_b1_vs_one_pass_max_abs": 0.03231695294380188,
+ "first_diff": null,
+ "ours_vs_stock_decode_b1": {
+  "equal": true,
+  "max_abs": 0.0,
+  "pct_tokens_differ": 0.0
+ },
+ "moe_swap_alone_b1": {
+  "decode_calls": 16256,
+  "decode_equal": 16256,
+  "prefill_calls": 128,
+  "prefill_equal": 128
+ },
+ "ours_vs_stock_decode_b4": {
+  "equal": true,
+  "max_abs": 0.0,
+  "pct_tokens_differ": 0.0
+ },
+ "moe_swap_alone_b4": {
+  "decode_calls": 4064,
+  "decode_equal": 4064,
+  "prefill_calls": 32,
+  "prefill_equal": 32
+ },
+ "decode_step_ms": {
+  "stock_b1_ms": 28.22111698333174,
+  "stock_b4_ms": 28.84202601853758,
+  "ours_b1_ms": 21.67918795021251,
+  "ours_b4_ms": 23.6000080476515
+ },
+ "repeatable": true
+}

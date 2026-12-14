@@ -11,4 +11,5 @@ into `results/<name>_<jobid>/`. The log section that used each script names it.
 - `run_gpu_port.sbatch`: re-tunes the launch configs on a different GPU (uses `pick_launch_configs.py`).
 - `queue3/`: the step of job 26498699 (section 121: counting route sort default, re-measurement).
 - `queue4/`: the step of job 26516031 (section 122: vLLM batch invariance) and the CPU-only sbatch of job 26520351 (section 124: weight entropy).
+- `queue5/`: the steps of job 26528100 (`90_rl_mismatch.sh`, sections 125-126 pilot) and job 26539536 (`92_rl_study.sh`, section 127).
 - `archive/`: scripts of experiments whose results are archived or superseded (sections 84-101; see `archive/README.md`).

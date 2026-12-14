@@ -104,4 +104,5 @@ This is a draft for review. Wording and layout are still to be decided with the 
 - Quality table (KL, NLL) [§99].
 - Per-layer vLLM table with min-max ranges [§110].
 - Counting route sort (default above 64 rows): exact, 3.3-5.6% faster per output token at batch 96/128 [§116, §121].
+- Why exactness matters for RL [§127]: stock's own decode is not repeatable under PyTorch's default attention choice; with one SDPA backend pinned (no cost), our sampler = stock bitwise end to end on 128 GSM8K prompts and has zero mismatch vs a decode-mode trainer (vLLM default / batch-invariant: 2.8e-2 mean per token). Vs a one-pass trainer all samplers differ; 1.8% of routing decisions flip, 0.7% in layers 0-9 to 3.0-3.1% in 22-31. Figure: `results/plots/rl_study_h200.png`.
 - Out-of-memory points (prompt 1024 × 128, prompt 2048 × 64/128): stock's one-shot prefill [§113].

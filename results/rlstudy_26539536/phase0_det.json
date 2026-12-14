@@ -1,0 +1,61 @@
+{
+ "setting": "det",
+ "deterministic_warnings": [],
+ "load_s": 35.63666772842407,
+ "repeat_b1": [
+  false,
+  false
+ ],
+ "repeat_b1_max_abs": 0.029774844646453857,
+ "repeat_b1_pct_tokens_differ": 93.1640625,
+ "repeat_bN": [
+  false,
+  false
+ ],
+ "one_pass_repeat": true,
+ "decode_b1_vs_one_pass_max_abs": 0.02980557084083557,
+ "first_diff": {
+  "call": 1920,
+  "module": "model.layers.18.self_attn.attn_core",
+  "max_abs": 0.0078125,
+  "of_calls": 10080
+ },
+ "first_diff_context": [
+  "model.layers.17.mlp",
+  "model.layers.17",
+  "model.layers.18.input_layernorm",
+  "model.layers.18.self_attn.q_proj",
+  "model.layers.18.self_attn.k_proj",
+  "model.layers.18.self_attn.v_proj",
+  "model.layers.18.self_attn.attn_core"
+ ],
+ "ours_vs_stock_decode_b1": {
+  "equal": false,
+  "max_abs": 0.023980483412742615,
+  "pct_tokens_differ": 94.7265625
+ },
+ "moe_swap_alone_b1": {
+  "decode_calls": 16256,
+  "decode_equal": 16256,
+  "prefill_calls": 128,
+  "prefill_equal": 128
+ },
+ "ours_vs_stock_decode_b4": {
+  "equal": false,
+  "max_abs": 0.02982252836227417,
+  "pct_tokens_differ": 94.7265625
+ },
+ "moe_swap_alone_b4": {
+  "decode_calls": 4064,
+  "decode_equal": 4064,
+  "prefill_calls": 32,
+  "prefill_equal": 32
+ },
+ "decode_step_ms": {
+  "stock_b1_ms": 38.99860294768587,
+  "stock_b4_ms": 39.18339195661247,
+  "ours_b1_ms": 26.371384039521217,
+  "ours_b4_ms": 28.37833302328363
+ },
+ "repeatable": false
+}

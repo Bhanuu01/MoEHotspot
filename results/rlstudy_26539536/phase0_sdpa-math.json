@@ -1,0 +1,47 @@
+{
+ "setting": "sdpa-math",
+ "deterministic_warnings": [],
+ "load_s": 39.98733901977539,
+ "repeat_b1": [
+  true,
+  true
+ ],
+ "repeat_b1_max_abs": 0.0,
+ "repeat_b1_pct_tokens_differ": 0.0,
+ "repeat_bN": [
+  true,
+  true
+ ],
+ "one_pass_repeat": true,
+ "decode_b1_vs_one_pass_max_abs": 0.030382782220840454,
+ "first_diff": null,
+ "ours_vs_stock_decode_b1": {
+  "equal": true,
+  "max_abs": 0.0,
+  "pct_tokens_differ": 0.0
+ },
+ "moe_swap_alone_b1": {
+  "decode_calls": 16256,
+  "decode_equal": 16256,
+  "prefill_calls": 128,
+  "prefill_equal": 128
+ },
+ "ours_vs_stock_decode_b4": {
+  "equal": true,
+  "max_abs": 0.0,
+  "pct_tokens_differ": 0.0
+ },
+ "moe_swap_alone_b4": {
+  "decode_calls": 4064,
+  "decode_equal": 4064,
+  "prefill_calls": 32,
+  "prefill_equal": 32
+ },
+ "decode_step_ms": {
+  "stock_b1_ms": 37.044997967313975,
+  "stock_b4_ms": 37.48131199972704,
+  "ours_b1_ms": 30.672752996906638,
+  "ours_b4_ms": 32.686845981515944
+ },
+ "repeatable": true
+}
