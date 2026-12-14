@@ -3012,7 +3012,7 @@ Consequence for Plan A:
 2. Batch 48-64: a smaller (4%) kernel-efficiency gap. Candidates are 16/32-row tiles below 64 routes per expert and the launch config. Lower priority.
 Not implemented yet (awaiting the owner's go).
 
-## 116. Counting route sort: exactness gates, per-layer and end-to-end timing (H200; not the default)
+## 116. Counting route sort: exactness gates, per-layer and end-to-end timing (H200; not the default at the time, made the default in §121)
 
 Job 26452627 (worker 2, step `53_routesort`, 03:20-04:35 cluster time = 08:20-09:35 UTC on 2026-12-13). Follows §115: at batch 96/128 the all-pairs route sort took 75-94 µs of a ~700 µs MoE call.
 - Change: `fused_route_sort_counting_kernel` in `moe_fixed_triton_baseline.py` replaces the O(routes²) all-pairs rank with an O(experts × routes) one-hot count + prefix sum. It is selected with `MOE_ROUTE_SORT=counting`; the default stays `pairs`, so every earlier number is unchanged.

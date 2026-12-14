@@ -45,7 +45,7 @@ Energy: 256 new tokens, 3 processes (sections 108, 114, 118). Every final number
 | rows per MoE call | path |
 |---|---|
 | 1-2 | `small-tc-fused`: one program per route, gate+up+SwiGLU and down+combine in two kernels |
-| 3-128 | `grouped-small-fused`: route sort, expert-grouped gate+up+SwiGLU, down + FP32 combine; tall calls (33-128) use a tile-parallel grid with tuned 64-row tiles |
+| 3-128 | `grouped-small-fused`: route sort (all-pairs up to 64 rows, counting sort above; same stable order), expert-grouped gate+up+SwiGLU, down + FP32 combine; tall calls (33-128) use a tile-parallel grid with tuned 64-row tiles |
 | above 128 (decode) or above 64 (prefill) | stock Transformers experts (hybrid dispatch) |
 
 Exactness comes from keeping the stock arithmetic: the same BF16 rounding points, the same SiLU
