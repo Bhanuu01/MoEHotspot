@@ -3600,7 +3600,7 @@ Findings:
 
 Pilot; superseded by §127 (the non-repeatability of stock decode found here is traced there to the attention backend).
 
-Owner's request 2026-12-13 ("run both in one gpu by yourself"; item A of the extensions list). Job 26528100 (`run_worker_q.sbatch`, queue `queue5`, step `90_rl_mismatch`, 22:02-22:35 cluster time = 03:02-03:35 UTC 2026-12-14), one H200, exit 0, worker stopped. §126 ran in the same job.
+Owner's request 2026-12-13 ("run both in one gpu by yourself"; item A of the extensions list). Related work: see §127 [`he2025nondeterminism`, `ma2026r3`]. Job 26528100 (`run_worker_q.sbatch`, queue `queue5`, step `90_rl_mismatch`, 22:02-22:35 cluster time = 03:02-03:35 UTC 2026-12-14), one H200, exit 0, worker stopped. §126 ran in the same job.
 - Question: in RL training a fast engine samples text and records each chosen token's log-prob; the trainer (Transformers) recomputes it. How far apart are the two for each sampler, and does an exact MoE layer shrink the gap?
 - Setup:
   - The 16 saved prompt-512 prompts (`logs/tokens_26412093/tokens_p512_b16.pt`); 128 new tokens; batch 1 (each prompt alone) and batch 16.
@@ -3835,6 +3835,8 @@ Router (`sdpa-efficient`):
 | 1 | T2 vs T1 (vllm_bi tokens) | 64 | 260096 | 1.813% [1.694, 1.929] | 1.648% | 32/32 | 0.81% / 1.73% / 2.92% | 0.992 |
 | 16 | stock sampler vs T1 | 128 | 514688 | 1.814% [1.729, 1.900] | 1.619% | 32/32 | 0.72% / 1.74% / 2.99% | 0.996 |
 | 16 | ours sampler vs T1 | 128 | 514688 | 1.814% [1.731, 1.899] | 1.619% | 32/32 | 0.72% / 1.74% / 2.99% | 0.996 |
+
+Related work (docs/references.md): batch-invariant kernels make sampler and trainer bitwise equal [`he2025nondeterminism`, `sglang2025deterministic`]; tensor-parallel-invariant kernels on both sides give bitwise vLLM = FSDP [`zhang2025tbik`]; small mismatch alone can collapse RL training [`zhong2026vexact`]; the rollout-training gap and truncated importance sampling [`yao2025offpolicy`, not yet verified]; MoE routers choose different experts in inference and training, fixed by replaying the inference routing [`ma2026r3`]. Relative to these: our change is limited to the sampler's MoE layer and is exact without changing the trainer; the attention-backend cause and the per-layer flip rates with a margin model are, to our knowledge, not reported there (R3's abstract gives no rates; its appendix was not checked).
 
 Phase 1 findings:
 - **With attention pinned, the exact sampler is bitwise identical to stock end to end:** 7 of 7 configurations, 128/128 (batch 16) and 64/64 (batch 1) sequences, identical tokens, bitwise equal log-probs, bitwise equal router logits, at 128 and 512 new tokens. Under default settings ours and stock are not bitwise equal (identical tokens in 56-69 of 128 sequences at batch 16), but every paired interval of ours vs stock contains a ratio of 1.
