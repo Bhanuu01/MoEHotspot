@@ -12,7 +12,7 @@ This is a draft for review. Wording and layout are still to be decided with the 
 
 ## 2. Problem and motivation (1:30)
 - MoE models (Mixtral-8x7B: 47B parameters, 2 of 8 experts per token) are cheap per token in FLOPs but expensive to serve. Each decode step must read the selected experts' weights from GPU memory.
-- On one H200, stock Transformers decodes at 32.93 ms per token at batch 1 [§107]; its MoE kernels read expert weights at only 44-46% of the 4.8 TB/s memory-bandwidth limit at batch 1-16 (ours: 75-81%) [§103].
+- On one H200, stock Transformers decodes at 32.93 ms per token at batch 1 [§107]; its MoE layer reads expert weights at only 42-52% of the 4.8 TB/s memory-bandwidth limit [§123].
 - Goal: make decode faster **without changing a single output bit**, so that it is a drop-in replacement.
 
 ## 3. Why decode MoE is slow (background) (1:30)
@@ -23,6 +23,8 @@ This is a draft for review. Wording and layout are still to be decided with the 
 ## 4. Related work (1:00)
 - vLLM fused MoE kernel (Triton): fast, but not bit-exact (relative L2 error 2.1e-3 to 3.3e-3) [§110].
 - MegaBlocks (block-sparse MoE training), CUDA graphs, Triton.
+- Deterministic / batch-invariant inference: vLLM's batch-invariant mode is consistent with itself but not equal to Transformers, and 1.24-1.87x slower than ours per MoE call [§122].
+- Lossless BF16 weight compression (context for future work): DFloat11 (NeurIPS 2025), ZipNN (IEEE CLOUD), ZipServ (ASPLOS 2026) [§124].
 - Our angle: exact at the BF16 boundary, single GPU, works inside stock Transformers.
 
 ## 5. Method overview: the hybrid (1:30)
@@ -75,6 +77,8 @@ This is a draft for review. Wording and layout are still to be decided with the 
 - Serving simulation, Poisson arrivals: throughput 1.06x / 1.17x / 1.17x / 1.37x of stock at 0.5 / 1 / 2 / 4 req/s; median end-to-end latency 2.18 s vs 8.59 s (stock) at 1 req/s [§111].
 - Energy per generated token at all 37 points that fit in memory: 0.53-0.94x of stock at prompts 128-2048 × batch 1-128, 0.67-0.89x at prompts 8192-32768 [§108, §114, §118]. Figure: `results/plots/refresh_energy_all_h200.png`.
 
+- Why it is fast: per MoE call ours reads expert weights at 84-85% of peak bandwidth (stock 42-52%, vLLM 79-87%) and uses 0.16-0.17 J per GB (stock 0.25-0.27). Figure: `results/plots/roofline_h200.png` [§123].
+
 ## 13. Scaling limits and the cost model (1:00)
 - Rows sweep to 2048: our kernels win up to 128 rows; stock wins from 256 (prefill sizes) [§96].
 - Cost model (bytes + fixed + per-route terms): its predicted switch to stock is 161-196 rows, inside the measured 129-256; its policy is within 3.6% of the oracle on held-out sizes [§97].
@@ -87,15 +91,18 @@ This is a draft for review. Wording and layout are still to be decided with the 
   - vLLM's engine is faster end to end; ours is a drop-in MoE layer for Transformers, not a serving engine [§117].
   - Prefill is not accelerated (best Triton tiling reaches 0.92-0.96x of stock) [§98].
   - Stock's own tokens vary at large batches, so the replay check is the exactness evidence there.
+- Future work: the layer is memory-bound, so the next gain is fewer bytes. Expert weights compress losslessly to about 10.6 bits (12-bit fixed format: 0.0073% escapes); bound if decoding were free: 1.17-1.24x at batch 1. A compressed-weight kernel that stays bit-exact [§124].
 - Conclusion: an exact, drop-in MoE decode path. It is 1.31-3.38x faster than stock per output token at prompt 128 × batch 1-128, beats vLLM's MoE kernel at batch 1-32 and 96, and uses 0.53-0.94x of stock's energy per token [§107, §110, §118].
 
 ---
 
 ## Backup slides (for Q&A)
 - Measured MoE bandwidth: ours 75-81% of HBM peak at batch 1-16, stock 44-46% [§103].
+- Bandwidth and energy per GB per kernel path, table [§123]; weight entropy table [§124].
 - Why batched_mm OOMs at batch 128: stock copies expert weights per route (56 GiB) [§96].
 - Prefill tile sweep table [§98].
 - Quality table (KL, NLL) [§99].
 - Per-layer vLLM table with min-max ranges [§110].
 - Counting route sort (default above 64 rows): exact, 3.3-5.6% faster per output token at batch 96/128 [§116, §121].
+- Why exactness matters for RL [§127]: stock's own decode is not repeatable under PyTorch's default attention choice; with one SDPA backend pinned (no cost), our sampler = stock bitwise end to end on 128 GSM8K prompts and has zero mismatch vs a decode-mode trainer (vLLM default / batch-invariant: 2.8e-2 mean per token). Vs a one-pass trainer all samplers differ; 1.8% of routing decisions flip, 0.7% in layers 0-9 to 3.0-3.1% in 22-31. Figure: `results/plots/rl_study_h200.png`.
 - Out-of-memory points (prompt 1024 × 128, prompt 2048 × 64/128): stock's one-shot prefill [§113].

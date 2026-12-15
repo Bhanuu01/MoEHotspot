@@ -1,0 +1,48 @@
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:49,  5.86it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:16, 16.72it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.82it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 21.08it/s]Loading weights:  13%|█▎        | 39/291 [00:01<00:11, 21.72it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 23.70it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:09, 23.45it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.28it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.47it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.49it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.27it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 23.70it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.34it/s]Loading weights:  41%|████      | 120/291 [00:05<00:08, 21.24it/s]Loading weights:  44%|████▍     | 129/291 [00:06<00:08, 19.85it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:07, 20.53it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:06, 21.40it/s]Loading weights:  54%|█████▎    | 156/291 [00:07<00:06, 21.26it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:06, 18.98it/s]Loading weights:  60%|█████▉    | 174/291 [00:08<00:06, 17.70it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:06, 17.39it/s]Loading weights:  66%|██████▌   | 192/291 [00:09<00:05, 17.44it/s]Loading weights:  69%|██████▉   | 201/291 [00:09<00:05, 17.45it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:04, 19.43it/s]Loading weights:  75%|███████▌  | 219/291 [00:10<00:03, 19.98it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:03, 19.30it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:02, 19.07it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:02, 18.39it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:01, 19.04it/s]Loading weights:  91%|█████████ | 264/291 [00:13<00:01, 17.80it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:01, 17.14it/s]Loading weights:  97%|█████████▋| 282/291 [00:14<00:00, 17.67it/s]Loading weights: 100%|██████████| 291/291 [00:14<00:00, 20.30it/s]
+{
+ "setting": "sdpa-math",
+ "deterministic_warnings": [],
+ "load_s": 39.98733901977539,
+ "repeat_b1": [
+  true,
+  true
+ ],
+ "repeat_b1_max_abs": 0.0,
+ "repeat_b1_pct_tokens_differ": 0.0,
+ "repeat_bN": [
+  true,
+  true
+ ],
+ "one_pass_repeat": true,
+ "decode_b1_vs_one_pass_max_abs": 0.030382782220840454,
+ "first_diff": null,
+ "ours_vs_stock_decode_b1": {
+  "equal": true,
+  "max_abs": 0.0,
+  "pct_tokens_differ": 0.0
+ },
+ "moe_swap_alone_b1": {
+  "decode_calls": 16256,
+  "decode_equal": 16256,
+  "prefill_calls": 128,
+  "prefill_equal": 128
+ },
+ "ours_vs_stock_decode_b4": {
+  "equal": true,
+  "max_abs": 0.0,
+  "pct_tokens_differ": 0.0
+ },
+ "moe_swap_alone_b4": {
+  "decode_calls": 4064,
+  "decode_equal": 4064,
+  "prefill_calls": 32,
+  "prefill_equal": 32
+ },
+ "decode_step_ms": {
+  "stock_b1_ms": 37.044997967313975,
+  "stock_b4_ms": 37.48131199972704,
+  "ours_b1_ms": 30.672752996906638,
+  "ours_b4_ms": 32.686845981515944
+ },
+ "repeatable": true
+}

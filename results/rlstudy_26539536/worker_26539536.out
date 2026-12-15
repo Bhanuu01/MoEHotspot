@@ -1,0 +1,7 @@
+name, memory.total [MiB]
+NVIDIA H200, 143771 MiB
+2026-12-14 00:18:21 start 92_rl_study
+2026-12-14 02:39:47 end 92_rl_study exit 0
+2026-12-14 02:39:47 start 99_stop
+2026-12-14 02:39:47 end 99_stop exit 0
+2026-12-14 02:39:47 worker stopped
