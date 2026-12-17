@@ -111,12 +111,13 @@ the combine; GPU arithmetic is checked by `moe_exact_stress.py`.
 | `moehotspot/` | the package: kernels, Transformers plug-in, CUDA-graph decoding, KV caches |
 | `mixtral_cuda_graph_decode_benchmark.py`, `mixtral_generate_benchmark.py` | speed and energy on our loop; speed of ordinary `generate()` |
 | `moe_exact_stress.py`, `moe_kv_exact_check.py`, `moe_batch_invariance.py` | exactness checks on the real model |
+| `moehotspot_stress.py`, `moehotspot_tune.py` | exactness stress test and launch tuning for any supported model (Qwen3-MoE) |
 | `moe_layer_capture_bench.py`, `moe_layer_vllm_bench.py`, `mixtral_vllm_e2e.py` | comparisons with vLLM, per layer and end to end |
 | `moe_*_tune.py`, `moe_step_profile.py`, `moe_path_timing.py`, `moe_cost_model.py` | launch tuning, profiling, a descriptive fit of kernel time (it does not drive any choice) |
 | `moe_rl_*.py` | sampler vs trainer mismatch study (log section 127) |
 | `tools/` | tables and figures from the raw results |
-| `results/`, `jobs/` | raw results and the Slurm scripts that made them |
-| [MoEHotspot_Torch_Setup.md](MoEHotspot_Torch_Setup.md) | full experiment log with every command and caveat; corrections in section 128 |
+| `results/`, `jobs/` | raw results and the Slurm scripts that made them (`jobs/README.md`) |
+| [docs/experiment_log.md](docs/experiment_log.md) | full experiment log with every command and caveat; corrections in section 128 |
 | [docs/references.md](docs/references.md) | related work |
 
 ## Reproducing

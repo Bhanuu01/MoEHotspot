@@ -3888,3 +3888,19 @@ First GPU run, job 26977255 (2026-12-17, 18 min, H200 gh121): `90_package_gate.s
 - pytest on the GPU: 53 passed, 10 failed, all from errors in the tests, not the kernels. (1) The six broken-kernel tests built the broken copy with `exec`, which the CPU interpreter accepts but GPU Triton does not (it compiles from a source file); they now write it to a file. (2) Four `moehotspot.generate` tests captured a CUDA graph around FP32 stock experts, whose fallback copies from the CPU and cannot be captured; they now decode eagerly (graph replay has its own BF16 test). After the fix: 60 passed, 3 GPU-only skipped, in the CPU interpreter on the cluster.
 - The gate stopped the queue as designed, so 94-98 did not run. Resubmitted as job 26981673 with the fixed tests.
 
+## 129. Second model prepared: Qwen3-30B-A3B (2026-12-17, not run)
+
+Qwen3-30B-A3B-Instruct-2507: 48 layers, 128 experts of intermediate size 768, 8 experts per token, hidden 2048, BF16 router weights, 32 query and 4 key/value heads (so Transformers copies the KV cache 8x, not 4x). Apache-2.0, about 61 GB.
+
+What changes for the kernels:
+- Eight experts per token and BF16 gates: the combine is not order-safe, so the kernel stores every route and stock's own operations do the sum (§128). Small calls use the fused grouped path, not the per-route path.
+- At most 256 routes per call, so the kernels take decode calls of up to 32 rows; at batch 64 and above the experts are stock.
+- The launch settings were tuned on Mixtral's shapes; `moehotspot_tune.py` tunes them on Qwen's real decode calls and keeps only settings whose output is bitwise equal to stock.
+
+Prepared:
+- `moehotspot_stress.py`: the §119 stress test for any model, through `moehotspot.experts.experts_forward`, the function `patch()` installs. Calls outside the kernels' range are counted separately.
+- `moe_kv_exact_check.py --ours package`, and `moehotspot` as an implementation in `mixtral_cuda_graph_decode_benchmark.py`.
+- `tools/download_qwen3.sh` (pinned revision 0d7cf239) and `jobs/queue8/`: 80 tune and gate (a failed stress test stops the queue), 81 speed (filler and real text, batch 1-128), 82 `generate()` with SonicMoE, and the vLLM engine. Not downloaded, not submitted.
+
+The experiment log moved from `MoEHotspot_Torch_Setup.md` to `docs/experiment_log.md`.
+

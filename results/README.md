@@ -1,7 +1,7 @@
 # Results index
 
 Each folder holds the raw output of one GPU job (CSVs, logs, summary tables); the number after the
-name is the Slurm job id. Every number in `MoEHotspot_Torch_Setup.md` is computed from these files.
+name is the Slurm job id. Every number in `docs/experiment_log.md` is computed from these files.
 "Report" = used by the final report; "superseded" = replaced by a later section but kept as evidence.
 
 | folder | log section | contents | status |

@@ -12,5 +12,6 @@ into `results/<name>_<jobid>/`. The log section that used each script names it.
 - `queue3/`: the step of job 26498699 (section 121: counting route sort default, re-measurement).
 - `queue4/`: the step of job 26516031 (section 122: vLLM batch invariance) and the CPU-only sbatch of job 26520351 (section 124: weight entropy).
 - `queue5/`: the steps of job 26528100 (`90_rl_mismatch.sh`, sections 125-126 pilot) and job 26539536 (`92_rl_study.sh`, section 127).
-- `queue7/`: the package gate (`90`, stops the queue if it fails), the expanded and folded KV caches, exactness gate and speed (`94`), `generate()` as the baseline (`96`), real-text prompts (`97`) and vLLM's default MoE kernel per layer (`98`); prepared, not run. Copy `moehotspot/` and `tests/` to the cluster with the scripts.
+- `queue7/`: the package gate (`90`, stops the queue if it fails), the expanded and folded KV caches, exactness gate and speed (`94`), `generate()` as the baseline (`96`), real-text prompts (`97`) and vLLM's default MoE kernel per layer (`98`). Job 26977255 ran the gate (stress test exact, test errors fixed, §128); resubmitted as job 26981673. Copy `moehotspot/` and `tests/` to the cluster with the scripts.
+- `queue8/`: Qwen3-30B-A3B, the second model (§129): tuning and exactness gate (`80`, stops the queue if it fails), speed (`81`), `generate()`, SonicMoE and the vLLM engine (`82`). Needs `tools/download_qwen3.sh` first; prepared, not run.
 - `archive/`: scripts of experiments whose results are archived or superseded (sections 84-101; see `archive/README.md`).

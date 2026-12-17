@@ -1,6 +1,6 @@
 """Bitwise gate for the KV caches of moehotspot/kv_cache.py: whole-model logits vs stock.
 
-Real Mixtral, greedy generation, one pinned SDPA backend (the default choice is not
+Real Mixtral (or any model with --ours package), greedy generation, one pinned SDPA backend (the default choice is not
 repeatable in decode, section 127). For every batch size, each configuration generates
 the same prompts; the raw BF16 logits of every step (prefill and decode, whole
 vocabulary) and the tokens are compared bit for bit with stock Transformers on its own
@@ -112,11 +112,18 @@ def main():
     parser.add_argument("--attn-backend", choices=("default", "efficient", "math"), default="efficient")
     parser.add_argument("--configs", default=",".join(CONFIGS),
                         help=f"for the folded cache: {','.join(FOLDED_CONFIGS)}")
+    parser.add_argument("--ours", choices=("hybrid", "package"), default="hybrid",
+                        help="how 'ours' is applied: Mixtral's hybrid@adaptive-all-fused/128 (section 107) "
+                             "or moehotspot.patch(model), which works for any supported model")
     parser.add_argument("--json", required=True)
     args = parser.parse_args()
 
     from transformers import AutoModelForCausalLM, AutoTokenizer
-    from moe_rl_study import patch_ours, restore
+    if args.ours == "package":
+        import moehotspot
+        patch_ours, restore = (lambda model, batch: moehotspot.patch(model)), moehotspot.unpatch
+    else:
+        from moe_rl_study import patch_ours, restore
     tokenizer = AutoTokenizer.from_pretrained(args.model, local_files_only=True)
     model = AutoModelForCausalLM.from_pretrained(
         args.model, dtype=torch.bfloat16, device_map={"": 0}, low_cpu_mem_usage=True,

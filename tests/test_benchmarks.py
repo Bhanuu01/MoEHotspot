@@ -53,3 +53,44 @@ def test_implementation_labels():
     for bad in ("stock-default+xkv+fkv", "stock-default+graph+dyn", "stock-default+foo"):
         with pytest.raises(ValueError):
             parse_implementations(bad)
+
+
+def test_moehotspot_is_a_graph_benchmark_implementation():
+    (name, graph, label, override), = parse_implementations("moehotspot+fkv+graph")
+    assert (name, graph, cache_kind(label), override) == ("moehotspot", True, "folded", (None, None))
+    with pytest.raises(ValueError, match="only applies"):
+        parse_implementations("moehotspot@grouped+graph")
+
+
+@pytest.mark.parametrize("routing", ["random", "skewed", "one-set", "round-robin"])
+@pytest.mark.parametrize("experts, top_k", [(8, 2), (128, 8)])
+def test_stress_routes_are_valid(routing, experts, top_k):
+    from moehotspot_stress import make_routes
+    g = torch.Generator().manual_seed(0)
+    ids, gates = make_routes(routing, 40, experts, top_k, g, torch.bfloat16, device="cpu")
+    assert ids.shape == gates.shape == (40, top_k) and gates.dtype == torch.bfloat16
+    assert int(ids.min()) >= 0 and int(ids.max()) < experts
+    assert all(len(set(row)) == top_k for row in ids.tolist())  # distinct experts per token
+    assert torch.allclose(gates.float().sum(1), torch.ones(40), atol=1e-2)
+
+
+@pytest.mark.parametrize("kind", ["normal", "uniform", "heavy", "cancel", "subnormal", "zeros", "inf", "nan"])
+def test_stress_inputs(kind):
+    from moehotspot_stress import make_input
+    x = make_input(kind, 5, 64, 0.5, torch.Generator().manual_seed(0), device="cpu")
+    assert x.shape == (5, 64) and x.dtype == torch.bfloat16
+    assert int(torch.isinf(x).sum()) == (5 if kind == "inf" else 0)
+    assert int(torch.isnan(x).sum()) == (5 if kind == "nan" else 0)
+
+
+def test_stress_counts_only_calls_the_kernels_take():
+    from moehotspot_stress import kernels_take
+    assert kernels_take(32, 8) and not kernels_take(33, 8)  # 256 routes at most
+    assert kernels_take(128, 2) and not kernels_take(129, 2)  # 128 rows at most
+
+
+def test_tuning_candidates_are_unique_launch_settings():
+    from moehotspot_tune import candidates
+    settings = list(candidates())
+    assert len(settings) == len(set(settings)) == 108
+    assert all(len(s.split(",")) == 4 for s in settings)

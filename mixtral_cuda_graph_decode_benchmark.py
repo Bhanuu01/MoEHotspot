@@ -1,4 +1,4 @@
-"""CUDA-graph decode benchmark for stock and Triton Mixtral expert execution.
+"""CUDA-graph decode benchmark for stock and Triton expert execution (Mixtral; any model with ``moehotspot``).
 
 Every implementation runs the same greedy loop over a static KV cache:
 
@@ -19,6 +19,8 @@ capture decode):
 * ``stock-grouped_mm`` Transformers' grouped_mm experts implementation, a
                        stronger and graph-safe stock baseline on H200.
 * ``stock-batched_mm`` Transformers' batched_mm experts implementation.
+* ``moehotspot``       ``moehotspot.patch(model)``: the package as a user gets it, for any
+                       supported model (Qwen3-MoE too). No @execution settings.
 * ``triton``           MoEHotspot Triton experts with the selected execution,
                        packing, tile, and threshold settings.
 Triton and hybrid entries may override the execution mode and adaptive
@@ -60,6 +62,7 @@ import transformers
 import triton
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+import moehotspot
 from mixtral_batch_baseline import make_prompts
 from mixtral_triton_generation_benchmark import patch_all_experts, restore_experts
 from moehotspot.generation import GreedyStaticRunner
@@ -232,7 +235,7 @@ def parse_implementations(text):
             raise ValueError(f"choose one of +xkv and +fkv: {item!r}")
         if "dyn" in flags and len(flags) > 1:
             raise ValueError(f"+dyn grows its tensors and cannot be combined: {item!r}")
-        if name not in ("triton", "hybrid") and name not in STOCK_IMPLEMENTATIONS:
+        if name not in ("triton", "hybrid", "moehotspot") and name not in STOCK_IMPLEMENTATIONS:
             raise ValueError(f"Unknown implementation {name!r}")
         if name == "stock-eager" and "graph" in flags:
             raise ValueError(
@@ -341,6 +344,11 @@ def benchmark_one(model, tokenizer, input_ids, args, name, use_graph, override=(
                     stock_forward, experts.forward, args.hybrid_max_rows,
                     args.hybrid_prefill_max_rows or None, batch
                 )
+    elif name == "moehotspot":
+        # The package as a user gets it: patch() through Transformers' experts registry, for
+        # any supported model. Calls the kernels do not cover go to stock grouped_mm.
+        moehotspot.patch(model)
+        experts_impl = "moehotspot"
     else:
         requested = STOCK_IMPLEMENTATIONS[name] or args.default_experts
         experts_impl = (
@@ -390,6 +398,8 @@ def benchmark_one(model, tokenizer, input_ids, args, name, use_graph, override=(
         runner.release()
         if originals is not None:
             restore_experts(originals)
+        if name == "moehotspot":
+            moehotspot.unpatch(model)
         torch.cuda.empty_cache()
 
     decode_steps = max(args.new_tokens - 1, 1)
