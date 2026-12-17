@@ -197,6 +197,8 @@ def pct(values, q):
 def main():
     args = parse_args()
     implementations = parse_implementations(args.implementations)
+    if any(flag in label.split("+") for flag in ("xkv", "fkv", "dyn") for _, _, label, _ in implementations):
+        raise ValueError("the serving simulation only runs the stock static cache (no +xkv/+dyn)")
     rates = [float(v) for v in args.rates.split(",")]
     buckets = [int(v) for v in args.buckets.split(",")]
     def cap(prompt_len):

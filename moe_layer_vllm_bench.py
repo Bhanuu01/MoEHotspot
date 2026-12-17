@@ -9,8 +9,8 @@ Times inside a CUDA graph, and compares each output with the captured stock one.
 """
 
 import argparse
+import contextlib
 import inspect
-
 import statistics
 
 import torch
@@ -47,6 +47,43 @@ def compare(actual, expected):
     return float(diff.abs().max()), rel, bool(torch.equal(actual, expected))
 
 
+def make_cutedsl_kernel(w13, w2, top_k, max_rows):
+    """vLLM's default backend for BF16 MoE on H200: FlashInfer CuteDSL.
+
+    Built as in vLLM 0.35's tests/kernels/moe/test_flashinfer_cutedsl_sm90_moe.py. Returns a
+    function (hidden, gates, ids) -> output. Call it inside set_current_vllm_config.
+    """
+    from types import SimpleNamespace
+
+    from vllm.model_executor.layers.fused_moe.activation import MoEActivation
+    from vllm.model_executor.layers.fused_moe.config import (
+        FusedMoEConfig, FusedMoEParallelConfig, FusedMoEQuantConfig, RoutingMethodType)
+    from vllm.model_executor.layers.fused_moe.experts.flashinfer_cutedsl_sm90_moe import (
+        FlashInferCuteDSLSm90Experts)
+    from vllm.model_executor.layers.fused_moe.oracle.unquantized import (
+        UnquantizedMoeBackend, convert_to_unquantized_kernel_format, make_unquantized_moe_kernel)
+
+    experts, two_inter, hidden_dim = w13.shape
+    config = FusedMoEConfig(
+        num_experts=experts, experts_per_token=top_k, hidden_dim=hidden_dim,
+        intermediate_size=two_inter // 2, num_local_experts=experts, num_logical_experts=experts,
+        activation=MoEActivation.SILU, device="cuda",
+        moe_parallel_config=FusedMoEParallelConfig.make_no_parallel(), in_dtype=torch.bfloat16,
+        routing_method=RoutingMethodType.TopK, max_num_tokens=max_rows)
+    backend = UnquantizedMoeBackend.FLASHINFER_CUTEDSL
+    w13, w2 = convert_to_unquantized_kernel_format(backend, config, w13.clone(), w2.clone())
+    kernel = make_unquantized_moe_kernel(
+        FusedMoEQuantConfig.make(), config, backend, FlashInferCuteDSLSm90Experts)
+    kernel.fused_experts.process_weights_after_loading(SimpleNamespace(expert_map=None))
+
+    def run(hidden, gates, ids):
+        return kernel.apply(hidden_states=hidden, w1=w13, w2=w2, topk_weights=gates, topk_ids=ids,
+                            activation=config.activation, global_num_experts=experts, expert_map=None,
+                            apply_router_weight_on_input=False)
+
+    return run
+
+
 def load_fused_experts():
     from vllm.model_executor.layers.fused_moe import fused_experts
     return fused_experts
@@ -60,6 +97,9 @@ def main():
                         help="also measure vLLM energy per call: this many repeats of ~4 s replays; "
                              "printed next to the stock/ours/fused energy saved by the capture run")
     parser.add_argument("--energy-csv", default="")
+    parser.add_argument("--backend", choices=("triton", "cutedsl"), default="triton",
+                        help="triton: vLLM's fused_experts (sections 110-123). cutedsl: the kernel vLLM "
+                             "itself picks for BF16 on H200")
     args = parser.parse_args()
     sampler = None
     energy_rows = []
@@ -77,6 +117,15 @@ def main():
     weights = {
         index: {k: v.cuda() for k, v in w.items()} for index, w in data["weights"].items()
     }
+    cutedsl, scope = {}, contextlib.nullcontext()
+    if args.backend == "cutedsl":
+        from vllm.config import ParallelConfig, VllmConfig, set_current_vllm_config
+        from vllm.v1.worker.workspace import init_workspace_manager
+        init_workspace_manager(torch.device(0))
+        scope = set_current_vllm_config(
+            VllmConfig(parallel_config=ParallelConfig(pipeline_parallel_size=1)))
+    print(f"vLLM MoE backend: {args.backend}", flush=True)
+    scope.__enter__()  # for the rest of the process
     print("| batch | layer | stock us | ours us | fused us | vLLM us | vLLM/stock | "
           "vLLM time / fused time | vLLM exact | vLLM max abs | vLLM rel L2 |")
     for (batch, index), call in sorted(data["calls"].items()):
@@ -87,9 +136,14 @@ def main():
         w2 = weights[index]["down_proj"]
 
         def run_vllm():
+            if args.backend == "cutedsl":
+                return cutedsl[index](hidden, gates, ids)
             return fused_experts(hidden, w13, w2, gates, ids)
 
         try:
+            if args.backend == "cutedsl" and index not in cutedsl:
+                max_rows = max(c["hidden"].shape[0] for c in data["calls"].values())
+                cutedsl[index] = make_cutedsl_kernel(w13, w2, ids.shape[1], max_rows)
             out = run_vllm()
             max_abs, rel, exact = compare(out, call["stock_out"].cuda())
             vllm_all = [graph_time_us(run_vllm) for _ in range(args.captures)]

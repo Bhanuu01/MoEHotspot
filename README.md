@@ -1,18 +1,35 @@
 # MoEHotspot
 
-Faster, bit-exact Mixture-of-Experts decoding for Mixtral-8x7B in Hugging Face Transformers.
+Faster Mixture-of-Experts decoding for Hugging Face Transformers, with the same arithmetic as stock.
 
-MoEHotspot replaces the expert (MoE) layer of stock Transformers with Triton kernels chosen by the
-number of token rows in each call, and runs decode inside a CUDA graph. Every output is bit-identical
-to stock Transformers (BF16): this is checked by a bitwise kernel test and by replaying 256 real expert
-calls through our kernels with locked routes, at every batch size reported.
+MoEHotspot replaces the expert layer with Triton kernels chosen by the number of token rows in each call, and
+can replay decoding from a CUDA graph. Each expert call is bit-identical to stock Transformers on an H200 with
+the versions below. It was developed and measured on Mixtral-8x7B in BF16.
 
-## Headline results (NVIDIA H200, Mixtral-8x7B-Instruct BF16)
+## Use
 
-End to end, prompt 128 tokens, 64 new tokens, greedy; median of 5 processes (log section 107; batch 96/128 re-measured with the counting route sort default, section 121).
-Energy: 256 new tokens, 3 processes (sections 108, 114, 118). Every final number is in [results/NUMBERS.md](results/NUMBERS.md).
+```bash
+pip install -e .
+```
 
-| batch | stock Transformers ms/token | stock + CUDA graph | MoEHotspot | speedup vs stock | vs stock + graph | energy/token vs stock |
+```python
+import moehotspot
+
+moehotspot.patch(model)                          # model.generate() now uses our expert kernels
+out = moehotspot.generate(model, input_ids)      # faster: greedy decoding from a CUDA graph
+moehotspot.unpatch(model)
+```
+
+`patch` selects our kernels through Transformers' own experts registry. It refuses models it cannot run exactly
+(other activations, weight types or layouts), and calls outside the tuned range go to stock. A full example is in
+[examples/quickstart.py](examples/quickstart.py).
+
+## Results (NVIDIA H200, Mixtral-8x7B-Instruct, BF16)
+
+Prompt 128 tokens, 64 new tokens, greedy, median of 5 processes. All final numbers are in
+[results/NUMBERS.md](results/NUMBERS.md).
+
+| batch | stock, static cache ms/token | stock + CUDA graph | MoEHotspot | speedup vs stock | vs stock + graph | energy/token vs stock |
 |---|---|---|---|---|---|---|
 | 1 | 32.93 | 14.61 | 9.73 | 3.38x | 1.50x | 0.53x |
 | 2 | 32.97 | 21.81 | 13.69 | 2.41x | 1.59x | 0.63x |
@@ -24,79 +41,91 @@ Energy: 256 new tokens, 3 processes (sections 108, 114, 118). Every final number
 | 96 | 55.50 | 52.86 | 40.47 | 1.37x | 1.31x | 0.87x |
 | 128 | 59.90 | 57.08 | 45.85 | 1.31x | 1.24x | 0.88x |
 
-- Longer prompts (512-2048 tokens, batch 1-128): 1.16-3.34x vs stock, 1.13-1.56x vs stock + CUDA graph. Long context: prompt 8192 1.22-2.11x vs stock, prompt 32768 1.24x (sections 107, 113, 121).
-- Batch 192/256: above the 128-row hand-over ours runs stock's MoE, so it equals stock + CUDA graph (1.00x).
-- Time to first token is within 2.1% of stock everywhere (prefill above 64 rows uses stock kernels).
-- Energy per generated token, measured at all 37 points that fit in memory (sections 108, 114, 118, 121): 0.53-0.94x of stock at prompts 128-2048 × batch 1-128 (30 points), 0.67-0.89x at prompts 8192-32768 (5 points), and 1.00x at batch 192/256, where ours hands over to stock.
-- Per MoE layer, our kernels read expert weights at 75-81% of HBM peak at batch 1-16 (stock 44-46%; section 103).
-- Against vLLM's fused MoE kernel on the same real layer calls: vLLM takes 2-8% longer at batch 1-32 (section 110) and 14-17% longer at batch 96 with the counting sort (section 116); at batch 128 it ranges from 2% faster to 7% slower, and at 48-64 it is 2-5% faster. vLLM is not bit-exact.
-- Exactness stress test (section 119): 0 of 72,640 cases differ from stock in any bit: every row count, all 32 layers, cancellation/subnormal/Inf/NaN inputs, both stock paths. Also 0 of 8,256 with Triton FP fusion off.
-- Batch invariance (section 120): a row's MoE output never changed with batch size (1-128) or position, in 2,880 placements. vLLM's MoE kernel is batch-invariant too, but equals stock in neither its default nor its batch-invariant mode (1 of 384 rows bit-identical); the batch-invariant mode takes 1.24-1.87x our time per call (section 122).
-- The vLLM engine end to end (section 117) is faster than ours: ours takes 1.12-3.17x vLLM's time per token. It is a whole re-engineered serving engine and not bit-exact; ours is an exact drop-in MoE layer for Transformers.
-- Route sort: an O(experts × routes) counting sort is the default above 64 rows (sections 116, 121). Exact (same stable order, all gates pass), and 3.3-5.6% faster per output token at batch 96/128.
-- Memory-bound (section 123): per MoE call our kernels read expert weights at 84-85% of HBM peak (stock 42-52%, vLLM 79-87%) and use 0.16-0.17 J per GB (stock 0.25-0.27).
-- Lossless compression headroom (section 124, CPU analysis; prior work DFloat11, ZipNN, ZipServ in [docs/references.md](docs/references.md)): only the exponent is compressible (2.56 of 8 bits); expert weights need about 10.6 bits/weight losslessly, and a fixed 12-bit format leaves 0.007% escapes. Upper bound if decoding were free: 1.17-1.24x faster at batch 1. A kernel for it is future work.
-- RL sampler vs trainer (section 127, 128 GSM8K prompts, one H200): stock token-by-token decode is not bitwise repeatable under PyTorch's default attention-backend choice; pinning one SDPA backend fixes it at no cost (memory-efficient attention is even 10% faster). With it pinned, our sampler is bitwise identical to stock end to end (tokens, log-probs, router logits) and has zero log-prob mismatch against a decode-mode trainer, where vLLM (default or batch-invariant) differs by 2.8e-2 per token on average. Against a one-pass trainer every sampler differs (prefill vs decode numerics), and 1.8% of routing decisions change, rising with depth.
-- Limit: batch × prompt >= 131k tokens runs out of memory in stock's one-shot prefill for every implementation (section 113).
+**What "stock" means here.** It is our own greedy loop over unmodified Transformers modules with a *static* KV
+cache, not `model.generate()`, which uses a dynamic cache. At batch 1, most of the 3.38x comes from the CUDA graph
+(2.25x) and the rest from the kernels (1.50x). From older timings we estimate that `generate()` without its
+`batched_mm` switch takes about 40 ms per token at batch 96 and 128, so it **may match or beat us there**. The
+script that measures this (`mixtral_generate_benchmark.py`) is ready and has not been run.
 
-![speedup](results/plots/refresh_speed_all_h200.png)
+- **Longer prompts:** 1.16-3.34x vs stock at 512-2048 tokens and 1.22-2.11x at 8192. All prompts here are padded
+  with one repeated sentence, and at 512 and 1024 tokens every saved output only copies it. Speed on real text is
+  not measured yet (`--real-text`).
+- **Above 128 rows** stock's experts run, so batch 192 and 256 equal stock + CUDA graph.
+- **Energy per token:** 0.53-0.94x of stock at prompts 128-2048 and batch 1-128.
+- **Why it is faster:** our kernels read expert weights at 84-85% of peak memory bandwidth, stock at 42-52%.
+
+### Against vLLM
+
+- **The vLLM engine is faster end to end at every point:** we take 1.12-3.17x its time per token. At larger batches
+  and longer contexts most of that gap is Transformers' KV-cache handling, not the expert layer.
+- **Per expert layer** we compared with vLLM's *Triton* kernel, which takes 2-8% longer than ours at batch 1-32,
+  2-5% less at 48-64 and 14-17% longer at 96. On an H200 vLLM picks a different kernel by default (FlashInfer
+  CuteDSL), which we have not timed. Nor have we timed SonicMoE, which Transformers ships.
+
+## What is bit-exact
+
+| Claim | Evidence |
+|---|---|
+| Each expert call equals stock | 0 of 72,640 stress cases differ in any bit (all 32 layers, every row count, cancellation, subnormal, Inf and NaN inputs), and 256 of 256 replayed real calls |
+| Whole-model decoding equals stock | Shown in eager decoding with one attention backend pinned: tokens, log-probabilities and router logits, 7 of 7 configurations |
+| Generated tokens with default settings | Equal to stock at batch 1-4. Not at batch 8 and above, where stock does not repeat itself either, because PyTorch's default attention choice is not repeatable |
+
+These are tests on one GPU type and one set of versions, not a proof. The kernel file has since moved and gained
+support for more than two experts per token; the stress test has to be repeated on it (`jobs/queue7/`).
 
 ## How it works
 
-`moe_fixed_triton_baseline.py`, `fixed_grouped_moe(..., execution="adaptive-all-fused")`:
-
-| rows per MoE call | path |
+| rows per expert call | path |
 |---|---|
-| 1-2 | `small-tc-fused`: one program per route, gate+up+SwiGLU and down+combine in two kernels |
-| 3-128 | `grouped-small-fused`: route sort (all-pairs up to 64 rows, counting sort above; same stable order), expert-grouped gate+up+SwiGLU, down + FP32 combine; tall calls (33-128) use a tile-parallel grid with tuned 64-row tiles |
-| above 128 (decode) or above 64 (prefill) | stock Transformers experts (hybrid dispatch) |
+| 1-2 | one program per route, gate+up+SwiGLU and down+combine in two kernels |
+| 3-128 | stable route sort, then one program per expert and tile, so each expert's weights are read once |
+| above 128 | stock Transformers |
 
-Exactness comes from keeping the stock arithmetic: the same BF16 rounding points, the same SiLU
-rounding, and an FP32 top-2 combine whose two additions onto zero are order independent.
+Exactness comes from keeping stock's rounding points: BF16 after each projection and after SiLU, and an FP32
+combine. With two experts per token the order of the two additions cannot matter. With more, the kernel stores
+each expert's output and stock's own operations do the sum.
 
-## Repository map
+**KV cache.** Transformers copies the KV cache 4x at every static-cache step. [kv_cache.py](moehotspot/kv_cache.py)
+has two ways to avoid it. Neither has been run on a GPU yet.
 
-| file | role |
+## Limits
+
+- Tuned on one model and one GPU. Top-8 models such as Qwen3-MoE are supported in the code and tested only on tiny
+  models on a CPU; they have no measurements and no tuning.
+- Prefill is not accelerated. `moehotspot.generate` is greedy and needs prompts of equal length.
+
+## Tests
+
+```bash
+pip install -e ".[test]" && python -m pytest
+```
+
+Without a GPU the real kernels run in Triton's CPU interpreter and are compared with stock bit for bit on inputs
+whose sums are exact. Six deliberately broken kernels must be caught. This checks routing, indexing, rounding and
+the combine; GPU arithmetic is checked by `moe_exact_stress.py`.
+
+## Repository
+
+| path | role |
 |---|---|
-| `moe_fixed_triton_baseline.py` | all kernels, tuned launch settings, dispatch |
-| `mixtral_cuda_graph_decode_benchmark.py` | end-to-end benchmark (TTFT, TPOT, energy), hybrid dispatch, CUDA-graph decode |
-| `mixtral_triton_generation_benchmark.py` | exactness gate: route-locked replay of real expert calls |
-| `moe_fused_check.py` | bitwise kernel check against the unfused reference |
-| `moe_layer_capture_bench.py`, `moe_layer_vllm_bench.py` | per-layer time and energy: stock, ours, vLLM on the same captured calls |
-| `mixtral_vllm_e2e.py` | vLLM engine end to end on the same prompts (reference) |
-| `mixtral_decode_quality_check.py`, `mixtral_serving_sim.py` | teacher-forced quality; serving simulation |
-| `moe_step_profile.py`, `moe_cost_model.py`, `moe_path_timing.py` | step profile, per-path cost model, path timing |
-| `moe_*_tune.py`, `pick_launch_configs.py` | launch-config tuners (bitwise-checked candidates only) |
-| `analyze_e2e.py`, `plot_step_profile.py` | tables and figures from the result CSVs |
-| `moe_exact_stress.py`, `moe_batch_invariance.py`, `moe_batch_invariance_vllm.py` | exactness stress test (section 119), batch-invariance test (section 120) and its vLLM run (section 122) |
-| `moe_rl_mismatch.py`, `moe_rl_study.py`, `moe_rl_sampler_vllm.py` | RL sampler vs trainer mismatch: pilot (sections 125, 126) and research-scale study (section 127) |
-| `moe_route_sort_check.py`, `moe_planA_diag.py` | route-sort check (section 116); per-layer kernel diagnosis vs vLLM (section 115) |
-| `tools/` | table and figure scripts: `make_numbers.py` (results/NUMBERS.md), `energy_complete.py`, `vllm_compare.py`, `routesort_report.py`, `stress_report.py`, `counting_report.py`, `vllm_batchinv_report.py`, `roofline.py` (section 123), `weight_entropy.py` + `weight_entropy_report.py` (section 124), `rl_report.py` (sections 125-126), `make_gsm8k_prompts.py` + `rl_study_report.py` (section 127) |
-| `docs/references.md`, `docs/references.bib` | references for the report, with how each was checked |
-| `MoEHotspot_Torch_Setup.md` | full experiment log: every command, result and caveat (sections 1-127; final numbers in 107-122, analyses and experiments in 123-127) |
-| `results/` | raw results per GPU job, indexed in `results/README.md` (superseded runs in `results/archive/`) |
-| `jobs/` | Slurm scripts, one per experiment |
-| `tools/diagnostics/` | early correctness and profiling diagnostics |
+| `moehotspot/` | the package: kernels, Transformers plug-in, CUDA-graph decoding, KV caches |
+| `mixtral_cuda_graph_decode_benchmark.py`, `mixtral_generate_benchmark.py` | speed and energy on our loop; speed of ordinary `generate()` |
+| `moe_exact_stress.py`, `moe_kv_exact_check.py`, `moe_batch_invariance.py` | exactness checks on the real model |
+| `moe_layer_capture_bench.py`, `moe_layer_vllm_bench.py`, `mixtral_vllm_e2e.py` | comparisons with vLLM, per layer and end to end |
+| `moe_*_tune.py`, `moe_step_profile.py`, `moe_path_timing.py`, `moe_cost_model.py` | launch tuning, profiling, a descriptive fit of kernel time (it does not drive any choice) |
+| `moe_rl_*.py` | sampler vs trainer mismatch study (log section 127) |
+| `tools/` | tables and figures from the raw results |
+| `results/`, `jobs/` | raw results and the Slurm scripts that made them |
+| [MoEHotspot_Torch_Setup.md](MoEHotspot_Torch_Setup.md) | full experiment log with every command and caveat; corrections in section 128 |
+| [docs/references.md](docs/references.md) | related work |
 
 ## Reproducing
 
-Needs a CUDA GPU with about 100 GB of memory for the BF16 model, a local Mixtral-8x7B checkpoint,
-and PyTorch, Transformers and Triton (versions used: torch 2.15, Transformers 5.22.2, Triton 3.9;
-vLLM 0.35 in a separate environment for the vLLM comparisons). Model weights and environments are not
-stored here. Cluster paths and allocation commands are in the log.
+Versions: PyTorch 2.15, Transformers 5.22.2, Triton 3.9; vLLM 0.35 in a separate environment. Mixtral in BF16
+needs about 100 GB of GPU memory. Weights are not stored here.
 
 ```bash
-# bitwise kernel check (synthetic Mixtral shapes)
-python moe_fused_check.py --tokens 1,2,4,8,16,32,64,128
-# exactness on the real model: all 256 expert calls must match stock
-python mixtral_triton_generation_benchmark.py --execution adaptive-all-fused --adaptive-threshold 128 \
-  --batch-sizes 1,4,16 --prompt-length 128 --new-tokens 8 --time-on-route-variation
-# end to end: stock vs stock + CUDA graph vs MoEHotspot
 python mixtral_cuda_graph_decode_benchmark.py \
   --implementations stock-default,stock-grouped_mm+graph,hybrid@adaptive-all-fused/128+graph \
   --batch-sizes 1,4,16 --prompt-length 128 --new-tokens 64 --repeats 3
 ```
-
-All tuned launch settings are code defaults: the short-call fused configs from section 94, the tall-call
-settings from section 104 and the 1-2 row configs from section 105. Nothing needs to be set by hand.
-Each can still be overridden with its `MOE_FUSED_*` environment variable (see `moe_fixed_triton_baseline.py`).

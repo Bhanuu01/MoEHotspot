@@ -1,0 +1,146 @@
+"""Decode speed through ordinary ``model.generate()``, the baseline a Transformers user has.
+
+The main benchmark (mixtral_cuda_graph_decode_benchmark.py) times a custom greedy loop on a
+static cache. This one times ``generate()`` itself, which uses a dynamic cache and switches
+stock experts to batched_mm for decoding:
+
+  generate              Transformers as shipped
+  generate+grouped      the same without the batched_mm switch. batched_mm copies expert
+                        weights per route (about 56 GiB at batch 128) and may run out of memory
+  generate+sonicmoe     Transformers' own SonicMoE integration (needs `kernels`, not bit-exact)
+  generate+moehotspot   moehotspot.patch(model), nothing else changed
+  moehotspot            moehotspot.generate: our kernels, static cache, CUDA graph. Capturing the
+  moehotspot+fkv        graph is part of the time here. +fkv uses the folded KV cache
+
+Time per output token = (time for all new tokens - time for one token) / (new tokens - 1),
+the definition used for vLLM in mixtral_vllm_e2e.py.
+
+Run on a CUDA GPU:
+  python mixtral_generate_benchmark.py --batch-sizes 1,16,96,128 --real-text logs/gsm8k_test.jsonl
+"""
+import argparse
+import contextlib
+import csv
+import os
+import statistics
+import time
+
+import torch
+import transformers
+
+import moehotspot
+from mixtral_batch_baseline import make_prompts
+
+IMPLEMENTATIONS = ("generate", "generate+grouped", "generate+sonicmoe", "generate+moehotspot",
+                   "moehotspot", "moehotspot+fkv")
+
+
+@contextlib.contextmanager
+def experts_for(model, name):
+    """Select the expert kernels of one implementation, and restore stock afterwards."""
+    stock = model.get_experts_implementation()
+    try:
+        if "moehotspot" in name:
+            moehotspot.patch(model)
+        elif name.endswith("+sonicmoe"):
+            model.set_experts_implementation("sonicmoe")
+        elif name.endswith("+grouped"):
+            model._optimize_model_for_decode = contextlib.nullcontext
+        yield
+    finally:
+        model.__dict__.pop("_optimize_model_for_decode", None)
+        model.__dict__.pop("_moehotspot_previous", None)
+        model.set_experts_implementation(stock)
+
+
+def run(model, ids, new_tokens, name):
+    """Returns (seconds, new tokens on the CPU)."""
+    if ids.is_cuda:
+        torch.cuda.synchronize()
+    start = time.perf_counter()
+    if name.startswith("generate"):
+        out = model.generate(ids, attention_mask=torch.ones_like(ids), max_new_tokens=new_tokens,
+                             min_new_tokens=new_tokens, do_sample=False, use_cache=True,
+                             pad_token_id=0)[:, ids.shape[1]:]
+    else:
+        out = moehotspot.generate(model, ids, new_tokens,
+                                  kv_cache="folded" if name.endswith("+fkv") else "static")
+    out = out.cpu()  # waits for the GPU
+    return time.perf_counter() - start, out
+
+
+def measure(model, ids, new_tokens, repeats, name):
+    with experts_for(model, name):
+        run(model, ids, 1, name)
+        run(model, ids, new_tokens, name)  # warm-up, compiles the kernels
+        firsts, totals = [], []
+        for _ in range(repeats):
+            firsts.append(run(model, ids, 1, name)[0])
+            total, tokens = run(model, ids, new_tokens, name)
+            totals.append(total)
+    per_token = [(total - first) / (new_tokens - 1) * 1e3 for total, first in zip(totals, firsts)]
+    return {"tpot_ms": statistics.median(per_token), "first_token_ms": statistics.median(firsts) * 1e3,
+            "total_s": statistics.median(totals), "tpot_samples_ms": per_token, "tokens": tokens}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument(
+        "--model", default=f"/scratch/{os.environ.get('USER', 'sa9876')}/models/Mixtral-8x7B-Instruct-v0.1")
+    parser.add_argument("--implementations", default=",".join(IMPLEMENTATIONS))
+    parser.add_argument("--batch-sizes", default="1,4,16,64,96,128")
+    parser.add_argument("--prompt-length", type=int, default=128)
+    parser.add_argument("--new-tokens", type=int, default=64)
+    parser.add_argument("--repeats", type=int, default=3)
+    parser.add_argument("--real-text", default="", help="GSM8K test.jsonl; default: the filler prompts")
+    parser.add_argument("--output-csv", default="generate_benchmark.csv")
+    args = parser.parse_args()
+    names = args.implementations.split(",")
+    if not set(names) <= set(IMPLEMENTATIONS) or args.new_tokens < 2:
+        raise ValueError(f"implementations must be from {IMPLEMENTATIONS}, with at least 2 new tokens")
+
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    tokenizer = AutoTokenizer.from_pretrained(args.model, local_files_only=True)
+    model = AutoModelForCausalLM.from_pretrained(
+        args.model, dtype=torch.bfloat16, device_map={"": 0}, low_cpu_mem_usage=True,
+        local_files_only=True).eval()
+    print(f"torch {torch.__version__}, transformers {transformers.__version__}, "
+          f"{torch.cuda.get_device_name(0)}, experts {model.get_experts_implementation()}", flush=True)
+
+    rows = []
+    for batch in (int(value) for value in args.batch_sizes.split(",")):
+        ids = torch.tensor(make_prompts(tokenizer, batch, args.prompt_length, args.real_text), device="cuda")
+        reference = None
+        for name in names:
+            row = {"batch": batch, "prompt_length": args.prompt_length, "implementation": name,
+                   "prompts": "real" if args.real_text else "filler", "new_tokens": args.new_tokens}
+            torch.cuda.reset_peak_memory_stats()
+            try:
+                result = measure(model, ids, args.new_tokens, args.repeats, name)
+            except Exception as error:  # out of memory or a missing package: report, go on
+                print(f"b{batch} {name}: FAILED {type(error).__name__}: {str(error)[:200]}", flush=True)
+                rows.append({**row, "status": f"failed: {type(error).__name__}"})
+                torch.cuda.empty_cache()
+                continue
+            if reference is None:
+                reference = result["tokens"]
+            same = int((result["tokens"] == reference).all(1).sum())
+            row.update(status="ok", tpot_ms=f"{result['tpot_ms']:.4f}",
+                       first_token_ms=f"{result['first_token_ms']:.3f}", total_s=f"{result['total_s']:.5f}",
+                       peak_gib=f"{torch.cuda.max_memory_allocated() / 2**30:.2f}",
+                       same_sequences=f"{same}/{batch}",
+                       tpot_samples_ms=";".join(f"{v:.4f}" for v in result["tpot_samples_ms"]))
+            rows.append(row)
+            print(f"b{batch} {name}: {result['tpot_ms']:.3f} ms/token, first token "
+                  f"{result['first_token_ms']:.1f} ms, peak {row['peak_gib']} GiB, sequences equal to the "
+                  f"first implementation {same}/{batch}", flush=True)
+            torch.cuda.empty_cache()
+        with open(args.output_csv, "w", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=sorted({key for row in rows for key in row}))
+            writer.writeheader()
+            writer.writerows(rows)
+    print(f"Saved {args.output_csv}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

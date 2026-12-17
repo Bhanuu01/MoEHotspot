@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "moehotspot"
+version = "0.1.0"
+description = "Bit-exact Triton expert kernels for Mixture-of-Experts decoding in Hugging Face Transformers"
+readme = "README.md"
+requires-python = ">=3.10"
+# Exactness is tied to the library versions: these are the ones every result was measured with.
+dependencies = ["torch==2.15.*", "transformers==5.22.2", "triton==3.9.*"]
+
+[project.optional-dependencies]
+test = ["pytest", "accelerate"]
+
+[tool.setuptools]
+packages = ["moehotspot"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

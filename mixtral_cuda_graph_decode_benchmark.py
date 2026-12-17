@@ -30,6 +30,17 @@ threshold, e.g. ``hybrid@adaptive-gs/16+graph``.
                        decode. Prefill keeps the stock TTFT; decode gets the
                        Triton kernels (and the CUDA graph with ``+graph``).
 
+Further suffixes (combine as e.g. ``+graph+xkv``):
+
+* ``+xkv``  static KV cache stored expanded to all query heads (``moehotspot/kv_cache.py``), so
+            decode does not copy the cache 4x per step. Exact, 4x the KV memory.
+* ``+fkv``  stock static KV cache, read without the copy by folding the query heads
+            (``moehotspot/kv_cache.py``). No extra memory; exactness must be checked.
+* ``+dyn``  Transformers' DynamicCache, the default of ``generate()``; no graph capture.
+
+``--attn-backend`` pins one PyTorch SDPA backend for every implementation (section 127:
+the default choice is not bitwise repeatable in decode).
+
 The first implementation listed is the token reference. Every other
 implementation's greedy tokens are compared with it position by position.
 Graph capture time is reported separately and excluded from TTFT and decode
@@ -37,8 +48,8 @@ time. Model loading and Triton compilation are excluded as well.
 """
 
 import argparse
+import contextlib
 import csv
-import inspect
 import os
 import statistics
 import time
@@ -47,16 +58,18 @@ from datetime import datetime
 import torch
 import transformers
 import triton
-from transformers import AutoModelForCausalLM, AutoTokenizer, StaticCache
+from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from mixtral_batch_baseline import PROMPTS, batch_prompts, exact_prompt_ids
+from mixtral_batch_baseline import make_prompts
 from mixtral_triton_generation_benchmark import patch_all_experts, restore_experts
+from moehotspot.generation import GreedyStaticRunner
 
 STOCK_IMPLEMENTATIONS = {
     "stock-default": None,
     "stock-eager": "eager",
     "stock-grouped_mm": "grouped_mm",
     "stock-batched_mm": "batched_mm",
+    "stock-sonicmoe": "sonicmoe",
 }
 
 
@@ -68,6 +81,8 @@ def parse_args():
     )
     parser.add_argument("--batch-sizes", default="1,2,4,8,16")
     parser.add_argument("--prompt-length", type=int, default=128)
+    parser.add_argument("--real-text", default="",
+                        help="GSM8K test.jsonl: use real text instead of the repeated filler sentence")
     parser.add_argument("--new-tokens", type=int, default=64)
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument(
@@ -115,6 +130,11 @@ def parse_args():
         action="store_true",
         help=("also run model.generate() with the dynamic cache once per batch and "
               "report whether the static-cache reference tokens match it"),
+    )
+    parser.add_argument(
+        "--attn-backend", choices=("default", "efficient", "flash", "math"), default="default",
+        help=("pin one SDPA backend for all implementations (section 127); flash rejects the "
+              "attention mask of static-cache decode, so it only works with +dyn"),
     )
     parser.add_argument("--output-csv", default="")
     parser.add_argument(
@@ -172,13 +192,32 @@ EXECUTIONS = (
 )
 
 
+def attention_backend(name):
+    """Context manager that pins one SDPA backend, or leaves PyTorch's default choice."""
+    if name == "default":
+        return contextlib.nullcontext()
+    from torch.nn.attention import SDPBackend, sdpa_kernel
+    return sdpa_kernel([{
+        "efficient": SDPBackend.EFFICIENT_ATTENTION,
+        "flash": SDPBackend.FLASH_ATTENTION,
+        "math": SDPBackend.MATH,
+    }[name]])
+
+
+def cache_kind(label):
+    """KV cache selected by an implementation label's suffixes."""
+    flags = label.split("+")[1:]
+    return next((kind for flag, kind in (("xkv", "expanded"), ("fkv", "folded"), ("dyn", "dynamic"))
+                 if flag in flags), "static")
+
+
 def parse_implementations(text):
     parsed = []
     for item in text.split(","):
         item = item.strip()
         if not item:
             continue
-        name, _, flag = item.partition("+")
+        name, *flags = item.split("+")
         name, _, execution = name.partition("@")
         execution, _, threshold = execution.partition("/")
         execution = execution or None
@@ -187,46 +226,23 @@ def parse_implementations(text):
             raise ValueError(f"@execution only applies to triton/hybrid: {item!r}")
         if execution and execution not in EXECUTIONS:
             raise ValueError(f"Unknown execution in {item!r}")
-        if flag not in ("", "graph"):
-            raise ValueError(f"Unknown suffix in {item!r}; only +graph is supported")
+        if not set(flags) <= {"graph", "xkv", "fkv", "dyn"}:
+            raise ValueError(f"Unknown suffix in {item!r}; use +graph, +xkv, +fkv, +dyn")
+        if {"xkv", "fkv"} <= set(flags):
+            raise ValueError(f"choose one of +xkv and +fkv: {item!r}")
+        if "dyn" in flags and len(flags) > 1:
+            raise ValueError(f"+dyn grows its tensors and cannot be combined: {item!r}")
         if name not in ("triton", "hybrid") and name not in STOCK_IMPLEMENTATIONS:
             raise ValueError(f"Unknown implementation {name!r}")
-        if name == "stock-eager" and flag == "graph":
+        if name == "stock-eager" and "graph" in flags:
             raise ValueError(
                 "stock-eager synchronizes with the host (nonzero/where) and cannot "
                 "be captured; use stock-grouped_mm+graph as the graph-safe stock baseline"
             )
-        parsed.append((name, flag == "graph", item, (execution, threshold)))
+        parsed.append((name, "graph" in flags, item, (execution, threshold)))
     if not parsed:
         raise ValueError("No implementations given")
     return parsed
-
-
-def forward_kwarg_names(model):
-    params = inspect.signature(model.forward).parameters
-    cache_kw = "cache" if "cache" in params else "past_key_values"
-    has_cache_position = "cache_position" in params
-    if "logits_to_keep" in params:
-        logits_kw = "logits_to_keep"
-    elif "num_logits_to_keep" in params:
-        logits_kw = "num_logits_to_keep"
-    else:
-        logits_kw = None
-    return cache_kw, has_cache_position, logits_kw
-
-
-def make_static_cache(model, batch_size, max_cache_len):
-    try:
-        return StaticCache(config=model.config, max_cache_len=max_cache_len)
-    except TypeError:
-        # Older Transformers allocate eagerly and need the batch, device, dtype.
-        return StaticCache(
-            config=model.config,
-            max_batch_size=batch_size,
-            max_cache_len=max_cache_len,
-            device=model.device,
-            dtype=model.dtype,
-        )
 
 
 def set_stock_experts(model, implementation):
@@ -243,105 +259,6 @@ def set_stock_experts(model, implementation):
         for layer in model.model.layers:
             layer.mlp.experts.config._experts_implementation = implementation
     return getattr(model.config, "_experts_implementation", implementation)
-
-
-class GreedyStaticRunner:
-    """Greedy decoding over a static cache with optional CUDA-graph decode."""
-
-    def __init__(self, model, input_ids, new_tokens, eos_token_id):
-        self.model = model
-        self.input_ids = input_ids
-        self.new_tokens = new_tokens
-        self.eos_token_id = eos_token_id
-        batch, prompt = input_ids.shape
-        self.prompt = prompt
-        device = input_ids.device
-        self.cache_kw, self.has_cache_position, self.logits_kw = forward_kwarg_names(model)
-        # Room for prefill, all decode steps, and the warm-up steps before capture.
-        self.cache = make_static_cache(model, batch, prompt + new_tokens + 8)
-        self.prefill_pos = torch.arange(prompt, device=device).unsqueeze(0).expand(batch, -1)
-        self.prefill_cache_pos = torch.arange(prompt, device=device)
-        self.ids = torch.zeros((batch, 1), dtype=torch.long, device=device)
-        self.pos = torch.zeros((batch, 1), dtype=torch.long, device=device)
-        self.cache_pos = torch.zeros(1, dtype=torch.long, device=device)
-        self.step = torch.zeros(1, dtype=torch.long, device=device)
-        self.tokens = torch.zeros((batch, new_tokens), dtype=torch.long, device=device)
-        self.graph = None
-
-    def _next_token(self, ids, pos, cache_pos):
-        kwargs = {
-            "input_ids": ids,
-            "position_ids": pos,
-            self.cache_kw: self.cache,
-            "use_cache": True,
-        }
-        if self.has_cache_position:
-            kwargs["cache_position"] = cache_pos
-        if self.logits_kw:
-            kwargs[self.logits_kw] = 1
-        logits = self.model(**kwargs).logits[:, -1, :].float()
-        if self.eos_token_id is not None:
-            # Same effect as min_new_tokens in the earlier generate() benchmark.
-            logits[:, self.eos_token_id] = float("-inf")
-        return logits.argmax(dim=-1)
-
-    def reset(self):
-        self.cache.reset()
-
-    def prefill(self):
-        nxt = self._next_token(self.input_ids, self.prefill_pos, self.prefill_cache_pos)
-        self.tokens[:, 0] = nxt
-        self.ids.copy_(nxt.unsqueeze(1))
-        self.pos.fill_(self.prompt)
-        self.cache_pos.fill_(self.prompt)
-        self.step.fill_(1)
-
-    def decode_step(self):
-        nxt = self._next_token(self.ids, self.pos, self.cache_pos)
-        self.tokens.index_copy_(1, self.step, nxt.unsqueeze(1))
-        self.ids.copy_(nxt.unsqueeze(1))
-        self.pos.add_(1)
-        self.cache_pos.add_(1)
-        self.step.add_(1)
-
-    def capture(self, warmup_steps=2):
-        """Capture one decode step. Returns capture time in ms."""
-        start = time.perf_counter()
-        self.reset()
-        self.prefill()
-        side = torch.cuda.Stream()
-        side.wait_stream(torch.cuda.current_stream())
-        with torch.cuda.stream(side):
-            for _ in range(warmup_steps):
-                self.decode_step()
-        torch.cuda.current_stream().wait_stream(side)
-        graph = torch.cuda.CUDAGraph()
-        with torch.cuda.graph(graph):
-            self.decode_step()
-        torch.cuda.synchronize()
-        self.graph = graph
-        return (time.perf_counter() - start) * 1000.0
-
-    def run(self):
-        """One full generation. Returns (ttft_s, decode_s, tokens on CPU)."""
-        self.reset()
-        torch.cuda.synchronize()
-        start = time.perf_counter()
-        self.prefill()
-        torch.cuda.synchronize()
-        prefill_done = time.perf_counter()
-        for _ in range(self.new_tokens - 1):
-            if self.graph is not None:
-                self.graph.replay()
-            else:
-                self.decode_step()
-        torch.cuda.synchronize()
-        end = time.perf_counter()
-        return prefill_done - start, end - prefill_done, self.tokens.cpu().clone()
-
-    def release(self):
-        self.graph = None
-        self.cache = None
 
 
 def make_hybrid_forward(stock_forward, triton_forward, max_rows,
@@ -379,7 +296,8 @@ def compare_tokens(reference, candidate):
     )
 
 
-def benchmark_one(model, tokenizer, input_ids, args, name, use_graph, override=(None, None)):
+def benchmark_one(model, tokenizer, input_ids, args, name, use_graph, override=(None, None),
+                  cache="static"):
     execution = override[0] or args.execution
     threshold = override[1] or args.adaptive_threshold
     batch = input_ids.shape[0]
@@ -429,7 +347,8 @@ def benchmark_one(model, tokenizer, input_ids, args, name, use_graph, override=(
             set_stock_experts(model, requested) if requested != "unknown" else "unknown"
         )
 
-    runner = GreedyStaticRunner(model, input_ids, args.new_tokens, tokenizer.eos_token_id)
+    runner = GreedyStaticRunner(model, input_ids, args.new_tokens, tokenizer.eos_token_id,
+                                cache=cache)
     try:
         # Untimed warm-up: compiles Triton kernels and initializes the cache.
         runner.run()
@@ -540,12 +459,10 @@ def main():
     args.default_experts = default_experts
 
     rows = []
-    with torch.inference_mode():
+    print(f"SDPA backend: {args.attn_backend}", flush=True)
+    with torch.inference_mode(), attention_backend(args.attn_backend):
         for batch in batch_sizes:
-            prompt_ids = [
-                exact_prompt_ids(tokenizer, prompt, args.prompt_length)
-                for prompt in batch_prompts(batch)
-            ]
+            prompt_ids = make_prompts(tokenizer, batch, args.prompt_length, args.real_text)
             input_ids = torch.tensor(prompt_ids, dtype=torch.long, device="cuda:0")
             print(
                 f"\n=== batch={batch}; prompt={args.prompt_length}; "
@@ -559,7 +476,8 @@ def main():
                 print(f"{label}:", flush=True)
                 try:
                     result = benchmark_one(
-                        model, tokenizer, input_ids, args, name, use_graph, override
+                        model, tokenizer, input_ids, args, name, use_graph, override,
+                        cache=cache_kind(label)
                     )
                 except Exception as error:  # report and continue with the next implementation
                     print(f"  FAILED: {type(error).__name__}: {error}", flush=True)
@@ -594,8 +512,11 @@ def main():
                     "implementation": label,
                     "status": "ok",
                     "cuda_graph": use_graph,
+                    "kv_cache": cache_kind(label),
+                    "attn_backend": args.attn_backend,
                     "experts_impl": result["experts_impl"],
                     "prompt_length": args.prompt_length,
+                    "prompts": "real" if args.real_text else "filler",
                     "new_tokens": args.new_tokens,
                     "repeats": args.repeats,
                     "ttft_ms": f"{result['ttft_ms']:.3f}",

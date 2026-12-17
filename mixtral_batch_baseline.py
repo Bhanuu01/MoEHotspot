@@ -8,6 +8,7 @@ end-to-end `generate()` timings.
 
 import argparse
 import csv
+import json
 import os
 import statistics
 import time
@@ -58,6 +59,29 @@ def exact_prompt_ids(tokenizer, prompt, target_length):
         if len(token_ids) >= target_length:
             return token_ids[:target_length]
         expanded += PROMPT_FILLER
+
+
+def real_text_prompts(tokenizer, path, batch_size, target_length):
+    """Prompts of real, non-repeating text: disjoint windows of GSM8K questions and answers.
+
+    ``exact_prompt_ids`` pads with one repeated sentence, and from 512 tokens on the model
+    only copies it. ``path`` is the GSM8K test.jsonl saved by tools/make_gsm8k_prompts.py.
+    """
+    with open(path) as handle:
+        rows = [json.loads(line) for line in handle]
+    text = "\n\n".join(f"Question: {row['question']}\nAnswer: {row['answer']}" for row in rows)
+    ids = tokenizer(text, add_special_tokens=False)["input_ids"]
+    window = target_length - 1  # room for BOS
+    if window < 1 or batch_size * window > len(ids):
+        raise ValueError(f"{path} has {len(ids)} tokens; {batch_size} prompts of {target_length} need more")
+    return [[tokenizer.bos_token_id] + ids[i * window:(i + 1) * window] for i in range(batch_size)]
+
+
+def make_prompts(tokenizer, batch_size, target_length, real_text=""):
+    """Token ids of every prompt: real text if a file is given, else the original filler prompts."""
+    if real_text:
+        return real_text_prompts(tokenizer, real_text, batch_size, target_length)
+    return [exact_prompt_ids(tokenizer, prompt, target_length) for prompt in batch_prompts(batch_size)]
 
 
 def parse_args():
