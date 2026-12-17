@@ -3900,7 +3900,7 @@ What changes for the kernels:
 Prepared:
 - `moehotspot_stress.py`: the §119 stress test for any model, through `moehotspot.experts.experts_forward`, the function `patch()` installs. Calls outside the kernels' range are counted separately.
 - `moe_kv_exact_check.py --ours package`, and `moehotspot` as an implementation in `mixtral_cuda_graph_decode_benchmark.py`.
-- `tools/download_qwen3.sh` (pinned revision 0d7cf239) and `jobs/queue8/`: 80 tune and gate (a failed stress test stops the queue), 81 speed (filler and real text, batch 1-128), 82 `generate()` with SonicMoE, and the vLLM engine. Not downloaded, not submitted.
+- `tools/download_qwen3.sh` (pinned revision 0d7cf239) and `jobs/queue8/`: 80 tune and gate (a failed stress test stops the queue), 81 speed (filler and real text, batch 1-128), 82 `generate()` with SonicMoE, and the vLLM engine. Weights downloaded to `/scratch/$USER/models/Qwen3-30B-A3B-Instruct-2507` (57 GiB, all shards present). `queue8` submitted as job 26990179, to start after job 26981673 ends; until then the changed graph benchmark waits in `staged_qwen/` on the cluster, and `80` puts it in place.
 
 The experiment log moved from `MoEHotspot_Torch_Setup.md` to `docs/experiment_log.md`.
 

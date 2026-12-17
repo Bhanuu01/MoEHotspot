@@ -8,6 +8,8 @@ cd /scratch/$USER/moehotspot
 M=/scratch/$USER/models/Qwen3-30B-A3B-Instruct-2507
 P=logs/qwen_${SLURM_JOB_ID}
 mkdir -p $P
+# Files a Mixtral job was still using when this queue was prepared wait in staged_qwen/.
+if [ -d staged_qwen ]; then cp -pv staged_qwen/*.py . && rm -r staged_qwen; fi
 source venv/bin/activate
 # Mixtral's tuned settings (logs/fused_best.env) are not loaded: Qwen gets its own.
 export TRITON_DEFAULT_FP_FUSION=1 TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
