@@ -1,0 +1,299 @@
+{
+ "model": "/scratch/sa9876/models/Qwen3-30B-A3B-Instruct-2507",
+ "env": {
+  "gpu": "NVIDIA H200",
+  "torch": "2.15.0+cu134",
+  "triton": "3.9.0",
+  "transformers": "5.22.2"
+ },
+ "results": [
+  {
+   "what": "one pass",
+   "mode": "stock",
+   "length": 256,
+   "ms": 52.37754504196346
+  },
+  {
+   "what": "one pass",
+   "mode": "minimal",
+   "length": 256,
+   "ms": 53.84655995294452
+  },
+  {
+   "what": "one pass",
+   "mode": "grouped",
+   "length": 256,
+   "ms": 54.28409995511174
+  },
+  {
+   "what": "one pass",
+   "mode": "kernels",
+   "length": 256,
+   "ms": 55.00947800464928
+  },
+  {
+   "what": "one pass",
+   "mode": "stock",
+   "length": 256,
+   "ms": 53.34553204011172
+  },
+  {
+   "what": "one pass",
+   "mode": "stock",
+   "length": 1024,
+   "ms": 56.43973499536514
+  },
+  {
+   "what": "one pass",
+   "mode": "minimal",
+   "length": 1024,
+   "ms": 56.09010602347553
+  },
+  {
+   "what": "one pass",
+   "mode": "grouped",
+   "length": 1024,
+   "ms": 56.634669890627265
+  },
+  {
+   "what": "one pass",
+   "mode": "kernels",
+   "length": 1024,
+   "ms": 57.584965019486845
+  },
+  {
+   "what": "one pass",
+   "mode": "stock",
+   "length": 1024,
+   "ms": 56.52251897845417
+  },
+  {
+   "what": "one pass",
+   "mode": "stock",
+   "length": 4096,
+   "ms": 126.02345494087785
+  },
+  {
+   "what": "one pass",
+   "mode": "minimal",
+   "length": 4096,
+   "ms": 141.82726701255888
+  },
+  {
+   "what": "one pass",
+   "mode": "grouped",
+   "length": 4096,
+   "ms": 142.37187197431922
+  },
+  {
+   "what": "one pass",
+   "mode": "kernels",
+   "length": 4096,
+   "ms": 127.24770698696375
+  },
+  {
+   "what": "one pass",
+   "mode": "stock",
+   "length": 4096,
+   "ms": 125.99456310272217
+  },
+  {
+   "what": "one pass",
+   "mode": "stock",
+   "length": 8192,
+   "ms": 247.60444299317896
+  },
+  {
+   "what": "one pass",
+   "mode": "minimal",
+   "length": 8192,
+   "ms": 327.4442240362987
+  },
+  {
+   "what": "one pass",
+   "mode": "grouped",
+   "length": 8192,
+   "ms": 327.83074490725994
+  },
+  {
+   "what": "one pass",
+   "mode": "kernels",
+   "length": 8192,
+   "ms": 277.03862299676985
+  },
+  {
+   "what": "one pass",
+   "mode": "stock",
+   "length": 8192,
+   "ms": 247.195880045183
+  },
+  {
+   "what": "decode",
+   "mode": "stock",
+   "moehotspot_experts": false,
+   "batch": 1,
+   "ms_per_token": 10.485627634879497
+  },
+  {
+   "what": "decode",
+   "mode": "stock",
+   "moehotspot_experts": true,
+   "batch": 1,
+   "ms_per_token": 8.566071316304187
+  },
+  {
+   "what": "decode",
+   "mode": "minimal",
+   "moehotspot_experts": false,
+   "batch": 1,
+   "ms_per_token": 11.255797429291148
+  },
+  {
+   "what": "decode",
+   "mode": "minimal",
+   "moehotspot_experts": true,
+   "batch": 1,
+   "ms_per_token": 9.036338221030457
+  },
+  {
+   "what": "decode",
+   "mode": "grouped",
+   "moehotspot_experts": false,
+   "batch": 1,
+   "ms_per_token": 11.711835571091681
+  },
+  {
+   "what": "decode",
+   "mode": "grouped",
+   "moehotspot_experts": true,
+   "batch": 1,
+   "ms_per_token": 9.482896539367854
+  },
+  {
+   "what": "decode",
+   "mode": "kernels",
+   "moehotspot_experts": false,
+   "batch": 1,
+   "ms_per_token": 11.446304855838655
+  },
+  {
+   "what": "decode",
+   "mode": "kernels",
+   "moehotspot_experts": true,
+   "batch": 1,
+   "ms_per_token": 9.195810429648391
+  },
+  {
+   "what": "decode",
+   "mode": "stock",
+   "moehotspot_experts": false,
+   "batch": 16,
+   "ms_per_token": 22.382031222583635
+  },
+  {
+   "what": "decode",
+   "mode": "stock",
+   "moehotspot_experts": true,
+   "batch": 16,
+   "ms_per_token": 17.962186334891214
+  },
+  {
+   "what": "decode",
+   "mode": "minimal",
+   "moehotspot_experts": false,
+   "batch": 16,
+   "ms_per_token": 22.90262266557427
+  },
+  {
+   "what": "decode",
+   "mode": "minimal",
+   "moehotspot_experts": true,
+   "batch": 16,
+   "ms_per_token": 18.4283124445568
+  },
+  {
+   "what": "decode",
+   "mode": "grouped",
+   "moehotspot_experts": false,
+   "batch": 16,
+   "ms_per_token": 23.37520438179906
+  },
+  {
+   "what": "decode",
+   "mode": "grouped",
+   "moehotspot_experts": true,
+   "batch": 16,
+   "ms_per_token": 18.903213222363284
+  },
+  {
+   "what": "decode",
+   "mode": "kernels",
+   "moehotspot_experts": false,
+   "batch": 16,
+   "ms_per_token": 19.943619778911984
+  },
+  {
+   "what": "decode",
+   "mode": "kernels",
+   "moehotspot_experts": true,
+   "batch": 16,
+   "ms_per_token": 15.435697778778534
+  },
+  {
+   "what": "decode",
+   "mode": "stock",
+   "moehotspot_experts": false,
+   "batch": 64,
+   "ms_per_token": 38.43664872970078
+  },
+  {
+   "what": "decode",
+   "mode": "stock",
+   "moehotspot_experts": true,
+   "batch": 64,
+   "ms_per_token": 38.45358168196287
+  },
+  {
+   "what": "decode",
+   "mode": "minimal",
+   "moehotspot_experts": false,
+   "batch": 64,
+   "ms_per_token": 41.076528667915795
+  },
+  {
+   "what": "decode",
+   "mode": "minimal",
+   "moehotspot_experts": true,
+   "batch": 64,
+   "ms_per_token": 41.07513869669111
+  },
+  {
+   "what": "decode",
+   "mode": "grouped",
+   "moehotspot_experts": false,
+   "batch": 64,
+   "ms_per_token": 41.51225450914353
+  },
+  {
+   "what": "decode",
+   "mode": "grouped",
+   "moehotspot_experts": true,
+   "batch": 64,
+   "ms_per_token": 41.55795434896376
+  },
+  {
+   "what": "decode",
+   "mode": "kernels",
+   "moehotspot_experts": false,
+   "batch": 64,
+   "ms_per_token": 28.00554003278237
+  },
+  {
+   "what": "decode",
+   "mode": "kernels",
+   "moehotspot_experts": true,
+   "batch": 64,
+   "ms_per_token": 27.99629417455031
+  }
+ ]
+}

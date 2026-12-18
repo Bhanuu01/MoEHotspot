@@ -29,7 +29,7 @@ moehotspot.unpatch(model)
 
 ms per output token after the first. Real text (GSM8K), prompt 128, 64 new tokens, greedy, median of 3 processes.
 "Fastest stock" is the better of the two ways stock `generate()` can run its experts. All numbers, including
-every setting where we are slower, are in [results/NUMBERS.md](results/NUMBERS.md) (sections 15-17).
+every setting where we are slower, are in [results/NUMBERS.md](results/NUMBERS.md) (sections 15-21).
 
 **Mixtral-8x7B** (8 experts, 2 per token)
 
@@ -69,8 +69,8 @@ Our kernels read expert weights at 84-85% of peak memory bandwidth, stock at 42-
 **The vLLM engine is faster end to end at every point we measured** on Mixtral (our normal static cache takes
 1.10-2.88x its time per token on real text; the folded cache is not compared on the same loop). On Qwen (prompt
 128, filler text, batch 1-128, 3 processes each) our folded cache takes 1.78-2.21x its time per token and our
-normal static cache 1.95-3.85x. vLLM is a serving engine with its own attention and scheduler, and it does not reproduce stock's
-bits. Use MoEHotspot when you need Transformers itself.
+normal static cache 1.95-3.85x. vLLM is a serving engine with its own attention and scheduler, and it does not
+reproduce stock's bits. Use MoEHotspot when you need Transformers itself.
 
 Per expert layer, vLLM's *Triton* kernel takes 2-8% longer than ours at batch 1-32 and up to 5% less at 48-64.
 vLLM's default kernel on an H200 (CuteDSL) and SonicMoE were run only without their tuned settings, so we make
@@ -79,8 +79,9 @@ no claim about either.
 ## The same bits in one pass and in decoding
 
 Scoring a finished sequence in one forward pass does not give the log-probs that decoding it token by token gave.
-In reinforcement learning that is the gap between sampler and trainer. On Mixtral (64 GSM8K sequences, attention
-pinned) stock's two paths never agree bit for bit; they differ by 0.025 in log-prob on average and 2.9 at worst.
+In reinforcement learning that is the gap between sampler and trainer. On 64 GSM8K sequences with attention
+pinned, stock's decoding never agrees bit for bit with its own one pass, on either model. The log-prob of the most
+likely token differs by 0.025 on average and 2.9 at worst on Mixtral, 0.007 and 0.67 on Qwen.
 
 ```python
 moehotspot.patch_invariant(model)                # can be combined with moehotspot.patch(model)
@@ -88,29 +89,37 @@ moehotspot.patch_invariant(model)                # can be combined with moehotsp
 
 Sequences whose logits and router logits are all bit-equal to the same model's own one-pass forward:
 
-| computed as | stock | `patch_invariant` |
-|---|---|---|
-| decoding, one sequence at a time | 0/64 | 64/64 |
-| decoding in batches of 16, shuffled, or with a static cache | 0/64 | 64/64 |
-| one pass in padded batches of 16 | 0/64 | 64/64 |
-| prompt in two chunks | 0/64 | 64/64 |
-| decoding in batches with our expert kernels | 0/64 | 64/64 |
+| computed as | Mixtral, stock | Mixtral, `patch_invariant` | Qwen, stock | Qwen, `patch_invariant` |
+|---|---|---|---|---|
+| decoding, one sequence at a time | 0/64 | 64/64 | 0/64 | 64/64 |
+| decoding in batches of 16, shuffled, or with a static cache | 0/64 | 64/64 | 0/64 | 64/64 |
+| one pass in padded batches of 16 | 0/64 | 64/64 | 5/64 | 64/64 |
+| prompt in two chunks | 0/64 | 64/64 | 0/64 | 64/64 |
+| decoding in batches with our expert kernels | 0/64 | 64/64 | 0/64 | 64/64 |
 
-Batches of 64 give the same result, and so do 8 sequences of about 2,050 tokens in batches of 4. The cost against stock, median of 3 processes: one pass 1.01-1.02x at
-256-4,096 tokens and 1.06x at 8,192; decoding from a CUDA graph 1.11x at batch 1, 0.98x at 16 and 0.89x at 64, or
-0.82x, 0.65x and 0.63x together with our expert kernels. The error against FP64 is the same as stock's.
+Batches of 64 give the same result, and so do 8 sequences of about 2,050 tokens in batches of 4.
+
+Time against stock (below 1 is faster; 3 processes on Mixtral, 2 on Qwen):
+
+| | Mixtral | Qwen |
+|---|---|---|
+| one pass, 256 / 1,024 / 4,096 / 8,192 tokens | 1.02x / 1.01x / 1.02x / 1.06x | 1.04x / 1.02x / 1.01x / 1.12x |
+| decoding from a CUDA graph, batch 1 / 16 / 64 | 1.11x / 0.98x / 0.89x | 1.09x / 0.89x / 0.73x |
+| the same with our expert kernels | 0.82x / 0.65x / 0.63x | 0.88x / 0.69x / 0.73x |
+
+The error against FP64 is the same as stock's.
 
 Two operations cause the difference on both models: the attention projections, where the matrix library picks its
 algorithm from the shape, and RMSNorm, where PyTorch splits the sum over a row differently for different numbers of
-rows. With the decode arithmetic in both, one sequence at a time, the one pass equals decoding on 64 of 64 sequences;
-with it in attention, router and experts instead, nothing changes
-(all 38 combinations: [Mixtral](results/consistency_mixtral/components.md),
-[Qwen](results/consistency_qwen/components.md)). On Qwen only the output projection matters, not q, k and v.
-`patch_invariant(model, "minimal")` changes only these; it is enough for one sequence at a time, not for
-padded batches (4/64 on Mixtral). Limits: the forward only (gradients are stock's, and training speed is not measured); the
-results are equal to each other, not to stock's; on Qwen3 `patch_invariant` is
-tested on small models so far. Batch-invariant forwards
-exist in other projects ([docs/references.md](docs/references.md)).
+rows. With the decode arithmetic in both, one sequence at a time, the one pass equals decoding on 64 of 64
+sequences; with it in attention, router and experts instead, nothing changes (all 38 combinations:
+[Mixtral](results/consistency_mixtral/components.md), [Qwen](results/consistency_qwen/components.md)). On Qwen only
+the output projection matters, not q, k and v. `patch_invariant(model, "minimal")` changes only these; it is enough
+for one sequence at a time, not for padded batches (4/64 on Mixtral, 5/64 on Qwen).
+
+Limits: only the forward is changed; gradients are stock's, and training speed is not measured. The results are
+equal to each other, not to stock's. Batch-invariant forwards exist in other projects
+([docs/references.md](docs/references.md)).
 
 ## What is bit-exact
 

@@ -4104,6 +4104,18 @@ Both on commit 0f15e4f, H200 nodes gh121 and gh129, submitted 12:30 ET. Job 2703
 - Output projection alone: 0.55x [0.46, 0.64]. Norms alone: 0.97x [0.90, 1.05]. Forced expert choices: 0.50x [0.45, 0.55]. One BF16 step in one embedding element: 0.81x [0.69, 0.92].
 - Why so many more changed expert choices on Qwen: its router logits are BF16, and the last chosen and the first rejected expert have exactly the same logit in 11.83% of token-layer pairs when decoding (Mixtral 0.25%). 59.7% of Qwen's changed choices have such a tie in one of the passes (Mixtral 12.0%). Check of the count: recomputing the choices from the saved router logits with another tie-break gives 15.80% (Mixtral 1.83%); every pair where the two counts disagree (28,678 and 487) has a tie. The reported number uses the model's own choices, compared as sets.
 
+**Qwen, each part on identical inputs** (8 sequences, every layer; `probe.json`). Only two operations change with the number of rows: the output projection (1.3% of rows bit-equal between one pass and decoding) and the norms (99.98%, lowest layer 99.8%). q, k, v, pinned attention, router, experts and lm_head: all rows equal. Our kernels and `grouped_mm` with one group are equal at all 15 row counts tested; stock's output projection is not at 96, 128 and 192 rows. Computing the projections in FP32 and rounding does not give stock's bits.
+
+**Qwen, the invariant forward** (`results/consistency_qwen/consistency.md`; 115-217 tokens, the last 64 scored).
+
+- `kernels`: 64 of 64 in all eight comparisons at batch 16 and at batch 64, and 8 of 8 at 2,048-2,055 tokens in batches of 4. `minimal` and `grouped`: 64 of 64 one at a time, 4-5 of 64 in batches. Control on stock: 0 of 64 in every comparison but the repeat (64) and the padded one pass (5).
+- Distance: stock's one pass to stock's decoding 0.0072 mean, 0.67 largest; stock's one pass to the `kernels` one pass 0.0079 and 0.84. As on Mixtral: consistent with itself, about as far from stock as stock is from itself.
+- Error against FP64: the same numbers as stock's for every operation but attention, where ours is 0.06% lower on average. Tiles: all 11 matmul tile sizes give the same bits; for attention only 64 and 128 query rows with 64-token blocks do, which confirms the fixed 64 x 64.
+- Cost, 2 complete processes (largest spread 1.4%; decoding 0.2%): one pass 1.04x, 1.02x, 1.01x, 1.12x at 256, 1,024, 4,096, 8,192 tokens; decoding 1.09x, 0.89x, 0.73x at batch 1, 16, 64, and 0.88x, 0.69x, 0.73x with our expert kernels (at batch 64 a call has 512 routes, above their limit, so stock's experts run). `minimal` costs 1.32x at 8,192 tokens, so `kernels` is the better choice there too.
+- The third speed process was cut off after 38 of 44 measurements (`speed_r3_partial.json`, not used in the tables). Over those 38 the three processes agree within 0.4% in decoding and 5.3% in one pass (the 256-token case).
+
+**Why the cluster cancelled the Qwen job** (15:02, after 2:21:25): its own record (`gpu_use_27091196.csv`, every 10 s) shows 24-28% mean use from 13:37 to 14:47, when the equality suites decode token by token. It ended during the timing runs, at 80% over the last 10 minutes but 35% over the last hour. The same job was not cancelled for the 10 minutes at 28% at its start. So the limit seems to apply to a long average, not to the moment. The script already runs two suites at a time now (c0b2e18).
+
 ## 138. Step 4 prepared: GRPO on OLMoE (2026-12-18)
 
 Design, arms and the rule for judging the result are in `docs/results_checklist.md`, written before any run.

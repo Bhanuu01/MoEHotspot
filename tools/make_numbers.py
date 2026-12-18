@@ -186,7 +186,11 @@ for title, f in (("## 11. Bandwidth and energy per GB of expert weights (section
                  ("## 14. Sampler vs trainer mismatch at research scale (section 127)", "results/rlstudy_26539536/rlstudy.md"),
                  ("## 15. KV caches, real text and ordinary `generate()`, Mixtral (section 130)", "results/mixtral_26981673/tables.md"),
                  ("## 16. The vLLM engine on the same real text (section 132)", "results/vllm_27023081/tables.md"),
-                 ("## 17. Second model: Qwen3-30B-A3B (section 133)", "results/qwen_27024312/tables.md")):
+                 ("## 17. Second model: Qwen3-30B-A3B (section 133)", "results/qwen_27024312/tables.md"),
+                 ("## 18. One pass against decoding, which parts differ: Mixtral (section 137)", "results/consistency_mixtral/components.md"),
+                 ("## 19. One pass against decoding, which parts differ: Qwen3 (section 137)", "results/consistency_qwen/components.md"),
+                 ("## 20. The invariant forward: Mixtral (sections 135, 137)", "results/consistency_mixtral/consistency.md"),
+                 ("## 21. The invariant forward: Qwen3 (section 137)", "results/consistency_qwen/consistency.md")):
     if os.path.exists(f):
         w("\n" + title + "\n")
         w(open(f).read().replace("### ", "#### ").strip())
