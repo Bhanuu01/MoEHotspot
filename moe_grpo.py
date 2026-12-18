@@ -384,24 +384,28 @@ FREE = {"steps", "out", "checkpoint_every", "stop_after"}
 
 
 def train(model, task, test, args, eos):
-    """The whole run; continues from latest.pt if there is one."""
+    """The whole run; continues from latest.pt if there is one, and does nothing if the run is complete."""
     os.makedirs(os.path.join(args.out, "steps"), exist_ok=True)
     config = {k: v for k, v in vars(args).items() if k not in FREE}
     path = os.path.join(args.out, "config.json")
     if os.path.exists(path):
         assert json.load(open(path)) == json.loads(json.dumps(config)), f"{args.out} holds a run with other settings"
     json.dump(config, open(path, "w"), indent=1)
+    latest, log, finished = (os.path.join(args.out, name) for name in ("latest.pt", "log.jsonl", "finished"))
+    if os.path.exists(finished):
+        print(f"{args.out} is complete", flush=True)
+        return model
     prepare(model, args.arm)
     routes, optimiser, start = Routes(model), MasterAdamW(model, args.lr), 0
-    latest, log = os.path.join(args.out, "latest.pt"), os.path.join(args.out, "log.jsonl")
     if os.path.exists(latest):
         state = torch.load(latest, map_location=model.device, weights_only=True)
         start = state["step"]
         optimiser.load(state["optimiser"])
         del state
-        kept = [line for line in open(log) if json.loads(line)["step"] < start]  # steps after the checkpoint run again
-        open(log, "w").writelines(kept)
         print(f"continuing at step {start}", flush=True)
+    if os.path.exists(log):  # steps after the checkpoint, or all if there is none, run again
+        kept = [line for line in open(log) if json.loads(line)["step"] < start]
+        open(log, "w").writelines(kept)
 
     def write(line):
         with open(log, "a") as f:
@@ -421,6 +425,9 @@ def train(model, task, test, args, eos):
             return model  # for tests: an interrupted run
     if args.eval_every:
         write({"step": args.steps, **evaluate(model, routes, test, args, eos)})
+    open(finished, "w").close()
+    if os.path.exists(latest):  # the FP32 weights and moments, 83 GB for OLMoE
+        os.remove(latest)
     return model
 
 

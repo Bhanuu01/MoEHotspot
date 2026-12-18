@@ -53,8 +53,9 @@ enough? A null result is a result and gets reported. The design below was writte
 | Method | GRPO, one update per batch, 16 questions x 8 samples, temperature 1, AdamW in FP32 on BF16 working weights, the same questions and sampling noise in every arm (`moe_grpo.py`) |
 | Arms | `stock`; `corrected` (importance weight p_trainer / p_sampler, capped at 2); `invariant` (our forward in both); `replay` (stock, the trainer uses the sampler's expert choices) |
 | Attention | Pinned to one SDPA backend in the stock arms, so that each run repeats itself |
-| Seeds | 3 per arm |
-| Primary result | Greedy accuracy on the same held-out test questions after the last step: difference of each arm to `stock`, paired by seed and question, bootstrap over both together, interval at 1 - 0.05/3 for three comparisons (`tools/grpo_report.py`, written and tested on planted data before the first run). Every seed is printed too, since three seeds are few for a bootstrap. The full run uses all 1,319 test questions |
+| Seeds | 5 per arm (3 in the first plan; raised after the pilot and before any full run, because rounding alone flips 11% of the greedy answers). The four arms of a seed run on one GPU, in another order for every seed. No seeds are added after looking at results |
+| Length | 200 steps, evaluation every 20, learning rate 1e-6 |
+| Primary result | Greedy accuracy on the same held-out test questions after the last step: difference of each arm to `stock`, paired by seed and question, bootstrap over both together, interval at 1 - 0.05/3 for three comparisons (`tools/grpo_report.py`, written and tested on planted data before the first run). Every seed is printed too, since five seeds are few for a bootstrap. The full run uses all 1,319 test questions |
 | Secondary | Reward per step, log-prob gap and changed expert choices per step, gradient norm, time for sampling and training |
 | Gate | `invariant` must have exactly equal log-probs at every step, or the run stops (exit 4) |
 | Not shown by this design | Larger models, other learning rates, several updates per batch, separate sampler and trainer software |
@@ -62,9 +63,9 @@ enough? A null result is a result and gets reported. The design below was writte
 | Needed | State |
 |---|---|
 | OLMoE's shapes in all tests (also with clamped q, k, v) | [x] on the CPU; found and fixed an autograd error with clamped q, k, v |
-| Tests of the training code | [x] 35 of 35 on the CPU; on the GPU with `queue13/10` |
+| Tests of the training code | [x] 53 of 53 on the GPU, job 27110034 |
 | Analysis | [x] written, 6 tests |
 | Stress test and equality suites on the real OLMoE | [x] 21,184 cases, 0 differ; `kernels` 64/64 in every comparison, job 27105659 |
-| Pilot: 1 seed, 20 steps, `invariant` and `stock`, for time and memory | [ ] `queue14/10` (first try out of memory, log 139) |
+| Pilot: 1 seed, 20 steps, `invariant` and `stock`, for time and memory | [x] job 27110034, `results/grpo_pilot_27110034/`, log 140 |
 | Steps 2 and 3 on OLMoE, the third model | [x] all checks, 3 speed processes, job 27105659 |
-| Full run: 4 arms x 3 seeds; number of steps set from the pilot | [ ] |
+| Full run: 4 arms x 5 seeds x 200 steps | [ ] `jobs/run_grpo.sbatch`, one job per seed |

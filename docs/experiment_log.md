@@ -4144,3 +4144,22 @@ Commit 053d211, H200 node gh133, started 15:07 ET.
 - Training does not decode one sequence at a time. With a padded batch of 128 the pilot's stock arm had 0.0155-0.0159 and 3.9% of choices changed. So on OLMoE most of the mismatch seems to come from batching, not from one pass against decoding: in batches of 16 only 4 of 64 sequences equal stock's one pass, and `minimal` does not help there either.
 
 **OLMoE, the invariant forward.** `kernels` 64 of 64 at batch 16 and 64, 8 of 8 at about 2,050 tokens; `minimal` and `grouped` 64 of 64 one at a time and 4 of 64 in batches. Error against FP64: mean equal to stock's within 0.03% for every operation; the largest attention error of a row is 0.86% against 0.77%. Cost, 3 processes: one pass 1.03x, 1.03x, 0.94x at 256, 1,024, 4,096 tokens; decoding 1.06x, 0.97x, 0.98x at batch 1, 16, 64, and 0.84x, 0.71x, 0.98x with our expert kernels.
+
+## 140. Job 27110034: the GRPO pilot (2026-12-18)
+
+Commit 8446279, H200 node gh123, 12:33 in all. First 53 of 53 tests of `moe_grpo.py` on the GPU, then 20 steps of two arms, seed 0, 16 questions x 8 samples, 8 sequences per backward pass. Logs: `results/grpo_pilot_27110034/`. One seed and 20 steps measure cost, not which arm learns better.
+
+| | `invariant` | `stock` |
+|---|---|---|
+| tokens whose log-prob is bit-equal in sampler and trainer | 292,430 of 292,430 | 15.25% of 300,013 |
+| log-prob gap, mean / largest | 0 / 0 | 0.0149 / 12.0 |
+| expert choices changed | 0 | 4.3% |
+| sampling / training / update, s per step | 2.57 / 3.05 / 0.21 | 3.30 / 1.86 / 0.21 |
+| peak memory, GiB | 128.3 | 129.6 |
+| greedy accuracy on 512 test questions at step 0 / 10 / 20 | 45.1 / 47.3 / 50.8% | 47.7 / 46.5 / 50.0% |
+
+- A step costs 5.8 s with the invariant forward and 5.4 s with stock's. Its sampling is faster; its training pass is slower, because the backward pass computes stock's operations once more.
+- **Noise of the evaluation:** at step 0 both arms have the same weights, and still 57 of 512 greedy answers differ in being right, 2.5 points in total (standard error 1.5). That is rounding alone. With 1,319 questions one seed's difference has a standard error of about 0.9 points before any difference between seeds. Hence five seeds.
+- GPU use over the whole run was 35% and 49%: the steps run at about 85%, but writing the 83 GB checkpoint took 2:12 and loading the model about 1:00. The full run writes one checkpoint and deletes it at the end.
+- Found while reading the code: a run stopped before its first checkpoint would have logged its first steps twice when started again. Fixed and tested; a finished run is now left alone.
+- Estimate for the full run: about 30 minutes per run of 200 steps (21 of training, 5 of evaluation on 1,319 questions, 4 of loading and checkpoint), so 2 hours per seed and 10 GPU hours for 4 arms x 5 seeds, at about 70% GPU use.

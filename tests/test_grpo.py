@@ -289,7 +289,12 @@ def test_an_interrupted_run_continues_bit_for_bit(device, tmp_path):
     resumed = grpo.train(tiny(device), Toy(), Toy(), options(tmp_path / "b", "stock", steps=4, checkpoint_every=2), EOS)
     assert all(torch.equal(a, b) for a, b in zip(whole.parameters(), resumed.parameters()))
     keep = lambda out: [{k: v for k, v in line.items() if not k.endswith("_s") and k != "peak_gib"} for line in lines(out)]
-    assert keep(tmp_path / "a") == keep(tmp_path / "b")
+    assert keep(tmp_path / "a") == keep(tmp_path / "b") and not (tmp_path / "b" / "latest.pt").exists()
+    # stopped before any checkpoint: everything runs again, nothing is logged twice; a complete run is left alone
+    grpo.train(tiny(device), Toy(), Toy(), options(tmp_path / "c", "stock", steps=4, stop_after=1), EOS)
+    for _ in range(2):
+        grpo.train(tiny(device), Toy(), Toy(), options(tmp_path / "c", "stock", steps=4), EOS)
+        assert keep(tmp_path / "a") == keep(tmp_path / "c")
     with pytest.raises(AssertionError, match="other settings"):
         grpo.train(tiny(device), Toy(), Toy(), options(tmp_path / "b", "stock", lr=2e-3), EOS)
 

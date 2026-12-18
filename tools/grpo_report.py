@@ -2,7 +2,7 @@
 
 Primary result: greedy test accuracy after the last step, each arm minus `stock`, paired by seed and by question.
 The interval resamples seeds and questions together; with k arms compared, each interval is at 1 - 0.05/k.
-Three seeds are few for a bootstrap, so every seed's difference is printed as well.
+A handful of seeds is few for a bootstrap, so every seed's difference is printed as well.
 
 Usage: python3 tools/grpo_report.py <folder with <arm>_s<seed>/>   -> <folder>/grpo.md, grpo.json, grpo.png
 """
