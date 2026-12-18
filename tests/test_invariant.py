@@ -309,3 +309,11 @@ def test_grouped_linear_is_linear_with_its_gradients(device):
     assert got.shape == expected.shape and torch.allclose(got, expected, atol=0.1)
     a, b = (torch.autograd.grad(y.float().square().sum(), (x, w)) for y in (got, expected))
     assert all(torch.allclose(p, q, rtol=0.05, atol=2.0) for p, q in zip(a, b))
+
+
+def test_long_sequences_have_the_length_asked_for():
+    import moe_invariant_check as check
+    prompts = [list(range(100))] * 8
+    assert [len(s) for s in check.long_sequences(prompts, 3, 300)] == [298, 299, 300]
+    with pytest.raises(ValueError, match="too few"):
+        check.long_sequences(prompts, 8, 300)  # the old code returned shorter sequences here

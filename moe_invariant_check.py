@@ -161,6 +161,15 @@ def compare(reference, results):
             "kl_mean": float(kl.mean())}
 
 
+def long_sequences(prompts, n, length):
+    """n windows of the concatenated prompts, of length - 2, length - 1, ... tokens (across a tile boundary)."""
+    pool = torch.cat([torch.as_tensor(p) for p in prompts])
+    windows = [pool[i * 97:i * 97 + length + i - 2] for i in range(n)]
+    if any(len(w) != length + i - 2 for i, w in enumerate(windows)):
+        raise ValueError(f"{len(pool)} prompt tokens are too few for {n} sequences of about {length}")
+    return [w.cuda() if torch.cuda.is_available() else w for w in windows]
+
+
 def cmd_exact(args):
     model = load(args)
     saved = torch.load(args.gen, weights_only=False) if args.gen else None
@@ -171,9 +180,8 @@ def cmd_exact(args):
         else:  # greedy continuations, only to have real text to score
             tokens = [moehotspot.generate(model, p[None].cuda(), args.steps, use_graph=False)[0].cpu() for p in prompts]
         sequences = [torch.cat([p, t[:args.steps]]).cuda() for p, t in zip(prompts, tokens)]
-        if args.length:  # long contexts: earlier questions and answers in front, cut to lengths around the tile size
-            pool = torch.cat(sequences)
-            sequences = [pool[i * 97:i * 97 + args.length + i - 2] for i in range(args.n)]
+        if args.length:
+            sequences = long_sequences(torch.load(args.prompts, weights_only=False)["prompt_ids"], args.n, args.length)
         recorder = Recorder(model)
         # How far the invariant forward is from stock, next to how far stock's own two paths are apart.
         report, reference, distance = {}, None, {}

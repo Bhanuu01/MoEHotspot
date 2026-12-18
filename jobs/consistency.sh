@@ -4,6 +4,7 @@
 #   exact_*             the invariant modes in changing company; "control" is stock and must differ
 #   accuracy, tune      error against FP64; tile sizes
 #   speed_r1..3         one pass and decode, every mode, three processes
+# OUT=<folder> adds the missing steps to an earlier run.
 # The steps are independent: each runs even if another fails, and one whose result exists is skipped.
 set -uo pipefail
 cd "${WORK:-/scratch/$USER/moehotspot}"
@@ -15,7 +16,7 @@ case $1 in
   qwen) MODEL=Qwen3-30B-A3B-Instruct-2507; PROMPTS=logs/gsm8k_prompts_qwen.pt; GEN="" ;;
   *) echo "usage: $0 mixtral|qwen"; exit 2 ;;
 esac
-P=logs/consistency_$1_$(basename "$PWD" | sed 's/.*_//')
+P=${OUT:-logs/consistency_$1_$(basename "$PWD" | sed 's/.*_//')}
 mkdir -p $P
 COMMON="--model /scratch/$USER/models/$MODEL --prompts $PROMPTS"
 nvidia-smi --query-gpu=name,driver_version --format=csv,noheader
