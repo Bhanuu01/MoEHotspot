@@ -84,6 +84,44 @@ def test_invariant_trainer_has_the_samplers_bits(config, device):
         assert torch.equal(logp[valid], batch["logp"][rows, :logp.shape[1]][valid]) and flips == 0
 
 
+@pytest.mark.parametrize("arm", ["stock", "invariant"])
+@MODELS
+def test_sampler_equals_plain_decoding(config, arm, device):
+    """Against a loop that gives the model a new mask at every step, on a static cache of the same size."""
+    from transformers import StaticCache
+    model = grpo.prepare(tiny(device, config), arm)
+    routes, steps = grpo.Routes(model), 8
+    batch = sampled(model, routes, steps)
+    ids, mask, width = batch["ids"], batch["mask"], batch["ids"].shape[1]
+    cache = StaticCache(config=model.config, max_cache_len=width + steps)
+    for t in range(batch["tokens"].shape[1]):
+        with torch.no_grad(), routes.record() as chosen:
+            logits = model(input_ids=ids[:, -1 if t else 0:], attention_mask=mask, past_key_values=cache, use_cache=True,
+                           position_ids=(mask.cumsum(1) - 1).clamp_min(0)[:, -1 if t else 0:]).logits[:, -1]
+        live, token = batch["valid"][:, t], batch["tokens"][:, t]
+        assert torch.equal(grpo.token_logps(logits, token)[live], batch["logp"][:, t][live])
+        place = slice(0, width) if t == 0 else slice(width + t - 1, width + t)
+        for mine, theirs in zip(batch["routes"], chosen):
+            assert torch.equal(mine[:, place].flatten(0, 1), theirs[0])
+        ids, mask = torch.cat([ids, token[:, None]], 1), torch.cat([mask, mask.new_ones(len(mask), 1)], 1)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA graphs need a GPU")
+@pytest.mark.parametrize("arm", ["stock", "invariant"])
+@pytest.mark.parametrize("greedy", [False, True])
+@MODELS
+def test_sampler_is_the_same_from_a_cuda_graph(config, arm, greedy):
+    model = grpo.prepare(tiny("cuda", config), arm)
+    routes, prompts = grpo.Routes(model), [Toy().prompt(i) for i in (0, 3, 1, 4)]
+    noise = lambda: None if greedy else torch.Generator(device="cuda").manual_seed(3)
+    for _ in range(2):  # a second call must not see the first one's graph or cache
+        plain, graph = (grpo.sample(model, routes, prompts, 40, EOS, noise(), use_graph=g) for g in (False, True))
+        assert plain["tokens"].shape[1] > 8
+        for name in ("tokens", "logp", "valid", "ended"):
+            assert torch.equal(plain[name], graph[name]), name
+        assert all(torch.equal(a, b) for a, b in zip(plain["routes"], graph["routes"]))
+
+
 def test_sampler_stops_at_eos_and_greedy_is_greedy(device):
     model = grpo.prepare(tiny(device), "stock")
     with torch.no_grad():

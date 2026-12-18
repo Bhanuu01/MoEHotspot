@@ -4124,3 +4124,12 @@ Design, arms and the rule for judging the result are in `docs/results_checklist.
 - Data: GSM8K `train.jsonl` (7,473 questions, git blob 7d97154b...) and `test.jsonl` (1,319); no question is in both.
 - OLMoE shapes (no grouped key/value heads, norms over all heads of q and k, expert weights that do not sum to one) are now in the tests of the kernels, the package, the invariant forward and the breakdown. One failure: with clamped q, k and v (some OLMoE checkpoints, not this one) training raised an autograd error, because the kernels returned a view and the model changes it in place. The output is now allocated in its final shape; the arithmetic is unchanged.
 - `moe_grpo.py` and `tests/test_grpo.py`: sampler and trainer log-probs bit-equal in the invariant arm with padding, different lengths and cut micro-batches; the gradient against a plain FP32 computation; the optimiser against PyTorch's AdamW with clipping; replayed routes; a planted shape-dependent kernel stops the run; an interrupted run continues bit for bit.
+
+## 139. Job 27105659: OLMoE gate passed, first pilot out of memory (2026-12-18)
+
+Commit 053d211, H200 node gh133, started 15:07 ET.
+
+- Gate on the real OLMoE: 139 of 139 GPU tests; stress test 21,184 cases (14,144 in the kernels' range), 1,181,024,256 output elements, 0 differ; invariant forward (`kernels`) 64 of 64 sequences bit-equal in all eight comparisons (119-222 tokens), logits and router logits. Nothing was tuned for OLMoE.
+- Both pilot arms (1 seed) stopped with CUDA out of memory in a backward pass, after two complete steps in `invariant`: peak 134.5 GiB (`invariant`) and 137.7 GiB (`stock`) of 139.8 in the steps before. Weights, FP32 master weights, gradients and two moments take 116 GiB; 16 sequences per backward pass were too many. Now 8.
+- What the complete steps show already (not a result, 2 steps): `stock` mean log-prob gap 0.0155 and 0.0159, largest 1.09 and 4.12, 22% and 17% of tokens bit-equal, 3.9% of expert choices changed; `invariant` exactly 0 in 28,734 tokens. OLMoE answers 45.1% of 512 test questions before training.
+- GPU use while sampling was about 50%, because each decode step waited for the CPU; the cluster cancels such jobs. The sampler now replays its decode step from a CUDA graph. A test compares it with the same loop without a graph, and another with plain decoding, bit for bit: tokens, log-probs, expert choices.

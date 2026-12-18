@@ -108,15 +108,20 @@ def token_logps(logits, tokens):
     return F.log_softmax(logits.float(), -1).gather(-1, tokens[..., None])[..., 0]
 
 
+WARMUP, CHECK_EVERY = 2, 16  # steps before the CUDA graph is captured; steps between checks for the end
+
+
 @torch.no_grad()
-def sample(model, routes, prompts, steps, eos, generator=None):
+def sample(model, routes, prompts, steps, eos, generator=None, use_graph=None):
     """Decode token by token from left-padded prompts: temperature 1, or greedy without a generator.
 
-    Returns CPU-independent tensors on the model's device: ids and mask [B, P], tokens, logp and valid
-    [B, T] (valid: up to and including the first EOS) and routes, one [B, P + T - 1, k] per layer.
+    On a GPU the decode step is replayed from a CUDA graph (``use_graph``), so the GPU does not wait for
+    the CPU; the arithmetic is the same. Returns tensors on the model's device: ids and mask [B, P], tokens, logp and
+    valid [B, T] (valid: up to and including the first EOS) and routes, one [B, P + T - 1, k] per layer.
     """
     from transformers import StaticCache
     device, batch = model.device, len(prompts)
+    use_graph = device.type == "cuda" if use_graph is None else use_graph
     width = max(len(p) for p in prompts)
     ids = torch.zeros(batch, width, dtype=torch.long)
     mask = torch.zeros(batch, width, dtype=torch.long)
@@ -125,31 +130,80 @@ def sample(model, routes, prompts, steps, eos, generator=None):
     ids, mask = ids.to(device), mask.to(device)
     eos = torch.tensor(sorted(eos), device=device)
     cache = StaticCache(config=model.config, max_cache_len=width + steps)
+    # Everything a decode step reads or writes keeps its place in memory, as a CUDA graph needs.
+    tokens = torch.zeros(batch, steps, dtype=torch.long, device=device)
+    logps = torch.zeros(batch, steps, device=device)
+    valid = torch.zeros(batch, steps, dtype=torch.bool, device=device)
     done = torch.zeros(batch, dtype=torch.bool, device=device)
-    seen, tokens, logps, valid = mask, [], [], []
-    feed, positions = ids, (mask.cumsum(1) - 1).clamp_min(0)
+    feed, positions = torch.zeros(batch, 1, dtype=torch.long, device=device), mask.sum(1, keepdim=True)
+    column, place = (torch.tensor([i], device=device) for i in (0, width))
+    seen = torch.zeros(batch, 1, 1, width + steps, dtype=torch.bool, device=device)
+    seen[:, 0, 0, :width] = mask.bool()
+
     with routes.record() as chosen:
-        for t in range(steps):
-            logits = model(input_ids=feed, attention_mask=seen, position_ids=positions, past_key_values=cache,
-                           use_cache=True, logits_to_keep=1).logits[:, -1]
-            score = F.log_softmax(logits.float(), -1)
-            if generator is not None:
-                noise = torch.rand(score.shape, generator=generator, device=device).clamp_(1e-20, 1 - 1e-7)
-                score = score - torch.log(-torch.log(noise))
-            token = torch.where(done, 0, score.argmax(-1))
-            tokens.append(token)
-            logps.append(token_logps(logits, token))
-            valid.append(~done)
-            done = done | torch.isin(token, eos)
-            if t == steps - 1 or bool(done.all()):
-                break
-            feed = token[:, None]
-            seen = torch.cat([seen, seen.new_ones(batch, 1)], 1)
-            positions = seen.sum(1, keepdim=True) - 1
+        logits = model(input_ids=ids, attention_mask=mask, position_ids=(mask.cumsum(1) - 1).clamp_min(0),
+                       past_key_values=cache, use_cache=True, logits_to_keep=1).logits[:, -1]
     k = chosen[0][0].shape[-1]
-    return {"ids": ids, "mask": mask, "tokens": torch.stack(tokens, 1), "logp": torch.stack(logps, 1),
-            "valid": torch.stack(valid, 1), "ended": done,
-            "routes": [torch.cat([c.view(batch, -1, k) for c in layer], 1) for layer in chosen]}
+    used = [torch.zeros(batch, width + steps, k, dtype=torch.long, device=device) for _ in chosen]
+    for mine, theirs in zip(used, chosen):
+        mine[:, :width] = theirs[0].view(batch, width, k)
+    noise = None if generator is None else torch.empty(logits.shape, device=device)
+
+    def take(logits):
+        """Choose the token of this column and write it down."""
+        score = F.log_softmax(logits.float(), -1)
+        if noise is not None:
+            score = score - torch.log(-torch.log(noise.clamp(1e-20, 1 - 1e-7)))
+        token = torch.where(done, 0, score.argmax(-1))
+        for all_steps, now in ((tokens, token), (logps, token_logps(logits, token)), (valid, ~done)):
+            all_steps.index_copy_(1, column, now[:, None])
+        done.logical_or_(torch.isin(token, eos))
+        feed.copy_(token[:, None])
+        column.add_(1)
+
+    def decode():
+        seen.index_fill_(3, place, True)
+        with routes.record() as chosen:
+            # A new view of the mask each time: the invariant attention keeps what it derives from a mask on it.
+            logits = model(input_ids=feed, attention_mask=seen.view(seen.shape), position_ids=positions,
+                           past_key_values=cache, use_cache=True, logits_to_keep=1).logits[:, -1]
+        for mine, theirs in zip(used, chosen):
+            mine.index_copy_(1, place, theirs[0].view(batch, 1, k))
+        positions.add_(1)
+        place.add_(1)
+        take(logits)
+
+    def draw():
+        if noise is not None:
+            noise.uniform_(generator=generator)
+
+    draw()
+    take(logits)
+    graph, side = None, torch.cuda.Stream() if use_graph else None
+    for t in range(1, steps):
+        if t % CHECK_EVERY == 0 and bool(done.all()):
+            break
+        draw()
+        if not use_graph:
+            decode()
+        elif t <= WARMUP:
+            side.wait_stream(torch.cuda.current_stream())
+            with torch.cuda.stream(side):
+                decode()
+            torch.cuda.current_stream().wait_stream(side)
+        else:
+            if graph is None:  # capturing runs nothing
+                graph = torch.cuda.CUDAGraph()
+                with torch.cuda.graph(graph):
+                    decode()
+            graph.replay()
+    count = int(valid.sum(1).max())
+    if graph is not None:  # the trainer needs the graph's and the cache's memory
+        torch.cuda.synchronize()
+        del graph, cache
+        torch.cuda.empty_cache()
+    return {"ids": ids, "mask": mask, "tokens": tokens[:, :count], "logp": logps[:, :count], "valid": valid[:, :count],
+            "ended": done, "routes": [layer[:, :width + count - 1] for layer in used]}
 
 
 def score(model, routes, batch, rows, replay=False):
@@ -382,7 +436,7 @@ def arguments(argv=None):
     p.add_argument("--questions", type=int, default=16, help="questions per step")
     p.add_argument("--group", type=int, default=8, help="samples per question")
     p.add_argument("--new-tokens", type=int, default=256)
-    p.add_argument("--micro-batch", type=int, default=16, help="sequences per backward pass")
+    p.add_argument("--micro-batch", type=int, default=8, help="sequences per backward pass")
     p.add_argument("--lr", type=float, default=1e-6)
     p.add_argument("--cap", type=float, default=2.0, help="largest weight of the corrected arm")
     p.add_argument("--eval-every", type=int, default=20)
