@@ -144,18 +144,25 @@ def suites(model, recorder, sequences, steps, batch, first_chunk=37):
 
 
 def compare(reference, results):
-    logits = [torch.equal(a[0], b[0]) for a, b in zip(reference, results)]
-    router = [torch.equal(a[1], b[1]) for a, b in zip(reference, results)]
-    positions = [(a[0] == b[0]).all(-1).double().mean().item() for a, b in zip(reference, results)]
-    worst = max(float((F.log_softmax(a[0], -1) - F.log_softmax(b[0], -1)).abs().max()) for a, b in zip(reference, results))
-    return {"sequences": len(results), "logits_equal": sum(logits), "router_equal": sum(router),
-            "positions_equal": statistics.mean(positions), "max_logprob_difference": worst}
+    """Bitwise equality per sequence; and how far apart the two are: the log-prob of the reference's
+    most likely token, and KL(reference || result) over the vocabulary."""
+    pairs = list(zip(reference, results))
+    gaps, kl = [], []
+    for (a, _), (b, _) in pairs:
+        la, lb = F.log_softmax(a, -1), F.log_softmax(b, -1)
+        top = la.argmax(-1, keepdim=True)
+        gaps.append((la - lb).gather(-1, top).abs())
+        kl.append((la.double().exp() * (la.double() - lb.double())).sum(-1))
+    gaps, kl = torch.cat(gaps), torch.cat(kl)
+    return {"sequences": len(pairs), "logits_equal": sum(torch.equal(a[0], b[0]) for a, b in pairs),
+            "router_equal": sum(torch.equal(a[1], b[1]) for a, b in pairs),
+            "positions_equal": statistics.mean((a[0] == b[0]).all(-1).double().mean().item() for a, b in pairs),
+            "top1_logprob_gap_mean": float(gaps.mean()), "top1_logprob_gap_max": float(gaps.max()),
+            "kl_mean": float(kl.mean())}
 
 
 def cmd_exact(args):
     model = load(args)
-    if not args.control:
-        invariant.patch_invariant(model)
     saved = torch.load(args.gen, weights_only=False) if args.gen else None
     prompts = [torch.tensor(p) for p in torch.load(args.prompts, weights_only=False)["prompt_ids"]][:args.n]
     with pinned_attention():
@@ -168,21 +175,31 @@ def cmd_exact(args):
             pool = torch.cat(sequences)
             sequences = [pool[i * 97:i * 97 + args.length + i - 2] for i in range(args.n)]
         recorder = Recorder(model)
-        report, reference = {}, None
+        # How far the invariant forward is from stock, next to how far stock's own two paths are apart.
+        report, reference, distance = {}, None, {}
+        stock = [run(model, recorder, [s], args.steps, [len(s) - 1])[0] for s in sequences]
+        if not args.control:
+            from transformers import DynamicCache
+            decoded = [run(model, recorder, [s], args.steps, decode_chunks(len(s), args.steps),
+                           DynamicCache(config=model.config))[0] for s in sequences]
+            distance["stock one pass to stock decoding"] = compare(stock, decoded)
+            invariant.patch_invariant(model, args.mode)
         for name, results in suites(model, recorder, sequences, args.steps, args.batch):
             if reference is None:
                 reference = results
+                distance["stock one pass to this one pass"] = compare(stock, results)
+                print(json.dumps(distance), flush=True)
                 continue
             report[name] = compare(reference, results)
             print(name, json.dumps(report[name]), flush=True)
     exact = all(r["logits_equal"] == r["router_equal"] == r["sequences"] for r in report.values())
-    json.dump({"model": args.model, "control": args.control, "env": environment(), "steps": args.steps,
-               "batch": args.batch, "lengths": [len(s) for s in sequences], "exact": exact, "suites": report},
+    json.dump({"model": args.model, "mode": "stock" if args.control else args.mode, "control": args.control, "env": environment(), "steps": args.steps,
+               "batch": args.batch, "lengths": [len(s) for s in sequences], "exact": exact, "suites": report, "distance": distance},
               open(args.out, "w"), indent=1)
     if args.control:
         print("CONTROL (stock):", "differences found, as it must" if not exact else "NO DIFFERENCE: the suite detects nothing")
         raise SystemExit(int(exact))
-    print("INVARIANT: every bit equal in every suite:", exact)
+    print(f"INVARIANT ({args.mode}): every bit equal in every suite:", exact)
     raise SystemExit(0 if exact else 3)
 
 
@@ -200,6 +217,7 @@ def capture(model, ids, layers):
         for leaf in ("q_proj", "k_proj", "v_proj", "o_proj"):
             handles.append(getattr(block.self_attn, leaf).register_forward_pre_hook(keep((leaf, i))))
         handles.append(block.mlp.gate.register_forward_pre_hook(keep(("router", i))))
+        handles.append(block.input_layernorm.register_forward_pre_hook(keep(("norm", i))))
     handles.append(model.lm_head.register_forward_pre_hook(keep(("lm_head", len(model.model.layers)))))
     stock = ALL_ATTENTION_FUNCTIONS["sdpa"]
 
@@ -256,11 +274,18 @@ def cmd_accuracy(args):
             q, k, v, scale, stock = saved
             first, end = invariant.key_ranges(None, q.shape[2], k.shape[2], 1, q.device)
             ours, reference = invariant.attention(q, k, v, first, end, scale), exact_attention(q, k, v, scale)
+        elif name == "norm":
+            x, w = saved
+            eps = model.config.rms_norm_eps
+            stock, ours = invariant._stock_rms_norm(x, w, eps), invariant.rms_norm(x, w, eps)
+            reference = w.double() * x.double() / (x.double().pow(2).mean(-1, keepdim=True) + eps).sqrt()
         else:
             x, w = saved
             stock, ours, reference = F.linear(x, w), invariant.linear(x, w), x.double() @ w.double().T
         rows.append({"operation": name, "layer": layer, "rows": args.length, "stock": row_errors(stock, reference),
                      "ours": row_errors(ours, reference)})
+        if name not in ("attention", "norm"):
+            rows[-1]["grouped_mm"] = row_errors(invariant.grouped_linear(x, w), reference)
         print(json.dumps(rows[-1]), flush=True)
     json.dump({"model": args.model, "env": environment(), "rows": rows}, open(args.out, "w"), indent=1)
 
@@ -299,6 +324,14 @@ def cmd_tune(args):
                                         "same_bits": bool(torch.equal(call(), base)), "ms": milliseconds(call)})
             continue
         x, w = inputs
+        if name == "norm":
+            eps = model.config.rms_norm_eps
+            for rows in (1, 16, 64, args.length):
+                for label, call in (("stock", lambda: invariant._stock_rms_norm(x[:rows], w, eps)),
+                                    ("ours", lambda: invariant.rms_norm(x[:rows], w, eps))):
+                    results.append({"operation": name, "rows": rows, "tiles": label, "ms": milliseconds(call),
+                                    "same_bits": bool(torch.equal(call(), invariant.rms_norm(x[:rows], w, eps)))})
+            continue
         for rows in (1, 16, 64, args.length):
             if rows > len(x):
                 continue
@@ -306,6 +339,9 @@ def cmd_tune(args):
             base = invariant.linear(part, w, default)
             results.append({"operation": name, "rows": rows, "tiles": "stock", "ms": milliseconds(lambda: F.linear(part, w)),
                             "same_bits": bool(torch.equal(F.linear(part, w), base))})
+            results.append({"operation": name, "rows": rows, "tiles": "grouped_mm",
+                            "ms": milliseconds(lambda: invariant.grouped_linear(part, w)),
+                            "same_bits": bool(torch.equal(invariant.grouped_linear(part, w), base))})
             for block in ((16, 64, 64), (16, 128, 64), (16, 128, 128), (32, 128, 64), (64, 64, 64), (64, 128, 32),
                           (64, 128, 64), (64, 128, 128), (64, 256, 64), (128, 128, 64), (128, 128, 128)):
                 call = lambda: invariant.linear(part, w, block)
@@ -318,16 +354,15 @@ def cmd_tune(args):
 
 
 # ---------------------------------------------------------------- speed
-MODES = {"stock": (False, False), "invariant": (True, False), "invariant + moehotspot experts": (True, True)}
+MODES = ("stock", *invariant.MODES)
 
 
-def switch(model, mode):
-    """Invariant attention/dense/router, and the moehotspot expert kernels (decode-sized calls only)."""
-    on, experts = MODES[mode]
+def switch(model, mode, experts=False):
+    """Stock or one of the invariant modes; optionally the moehotspot expert kernels (decode-sized calls)."""
     moehotspot.unpatch(model)
     invariant.unpatch_invariant(model)
-    if on:
-        invariant.patch_invariant(model)
+    if mode != "stock":
+        invariant.patch_invariant(model, mode)
     if experts:
         moehotspot.patch(model)
 
@@ -338,20 +373,21 @@ def cmd_speed(args):
     eos = eos_ids(model)
     for length in args.lengths:
         ids = real_text(args, length)
-        for mode in ("stock", "invariant"):
+        for mode in (*MODES, "stock"):  # stock first and last: drift would show as a difference
             switch(model, mode)
             ms = milliseconds(lambda: model(ids, use_cache=False, logits_to_keep=128))
             results.append({"what": "one pass", "mode": mode, "length": length, "ms": ms})
             print(results[-1], flush=True)
     for batch in args.batches:
         ids = real_text(args, 128 * batch).view(batch, 128)
-        for mode in MODES:
-            switch(model, mode)
+        for mode, experts in ((m, e) for m in MODES for e in (False, True)):
+            switch(model, mode, experts)
             runner = GreedyStaticRunner(model, ids, args.steps, eos)
             runner.capture()
             times = [runner.run()[1] / (args.steps - 1) * 1000 for _ in range(4)][1:]
             runner.release()
-            results.append({"what": "decode", "mode": mode, "batch": batch, "ms_per_token": statistics.median(times)})
+            results.append({"what": "decode", "mode": mode, "moehotspot_experts": experts, "batch": batch,
+                             "ms_per_token": statistics.median(times)})
             print(results[-1], flush=True)
             torch.cuda.empty_cache()
     json.dump({"model": args.model, "env": environment(), "results": results}, open(args.out, "w"), indent=1)
@@ -371,6 +407,7 @@ def main():
             p.add_argument("--n", type=int, default=64)
             p.add_argument("--batch", type=int, default=16)
             p.add_argument("--length", type=int, help="score long contexts of about this many tokens instead")
+            p.add_argument("--mode", choices=list(invariant.MODES), default="kernels")
             p.add_argument("--control", action="store_true", help="run on stock: differences must be found")
         if name in ("accuracy", "tune"):
             p.add_argument("--length", type=int, default=1024)

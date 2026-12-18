@@ -16,7 +16,7 @@ import moe_mismatch_components as mismatch
 
 P, S = 9, 6
 PLANTS = {"attn": None, "qkv": "self_attn.q_proj", "o": "self_attn.o_proj", "head": "lm_head",
-          "router": "mlp.gate", "experts": "mlp.experts"}
+          "router": "mlp.gate", "experts": "mlp.experts", "norm": "post_attention_layernorm"}
 
 
 @pytest.fixture(params=[mixtral_config, qwen_config], ids=["mixtral", "qwen"])
@@ -92,7 +92,10 @@ def test_every_component_switched_is_decoding_bit_for_bit(config, sequence, devi
     assert not result["flips"].any() and not result["kl"].any() and result["top1"].all()
     assert result["flips"].shape == (model.config.num_hidden_layers, S - 1)
     layers = model.config.num_hidden_layers
-    assert ctl.calls == {"attn": layers, "qkv": 3 * layers, "o": layers, "head": 1, "router": layers, "experts": layers}
+    norms = sum(type(m).__name__.endswith("RMSNorm") for m in model.modules())
+    assert norms == (2 if config is mixtral_config else 4) * layers + 1
+    assert ctl.calls == {"attn": layers, "qkv": 3 * layers, "o": layers, "head": 1, "router": layers,
+                         "experts": layers, "norm": norms}
 
 
 def test_decode_reference_is_the_stock_kv_cache_loop(model, sequence):
@@ -129,8 +132,8 @@ def test_close_restores_the_model(model):
 
 def test_configurations_are_the_full_factorial_plus_single_projections():
     configs = mismatch.configurations()
-    assert len(configs) == 16 + 6 and configs["none"] == () and len(set(configs.values())) == 22
-    assert set(configs["attn+dense+router+experts"]) == set(mismatch.COMPONENTS)
+    assert len(configs) == 32 + 6 and configs["none"] == () and len(set(configs.values())) == 38
+    assert set(configs[mismatch.EVERYTHING]) == set(mismatch.COMPONENTS)
 
 
 def test_replay_forces_the_given_experts_and_only_those(model, sequence):

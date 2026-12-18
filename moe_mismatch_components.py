@@ -10,9 +10,11 @@ as decoding calls it, while the data flow stays one pass.
     qkv, o   the attention projections; head = lm_head
     router   the gate (linear, softmax, top-k)
     experts  the expert layer
+    norm     every RMSNorm
 
 Closure check: with every component switched, the forward must equal T2 bit for bit (router logits
-and output logits). Then nothing outside the list (norms, rotary embedding, residual adds) matters.
+and output logits). Then nothing outside the list (rotary embedding, residual adds) matters. The norms
+are in the list because the check failed without them.
 
 Effects of single components saturate and do not add up (any change grows through the layers), so
 four reference arms go with the breakdown:
@@ -26,7 +28,8 @@ four reference arms go with the breakdown:
 Subcommands
   components  T2 once and the one-pass forward under each set of switched components, per sequence.
               Saves per-token log-probs, KL(T2 || config) over the full vocabulary, top-1 agreement,
-              and routing flips per layer.
+              routing flips and the relative error of the hidden state per layer, and the router
+              logits of T1 and T2, so that new statistics need no new run.
   probe       On T1's own inputs, compares each component's rows computed together with the same rows
               computed as decoding does: the share that is bit-equal and the relative error, per layer.
               Also tries other implementations of each operation, and a sweep over the row count.
@@ -40,13 +43,15 @@ from typing import NamedTuple
 import torch
 import torch.nn.functional as F
 
-COMPONENTS = ("attn", "qkv", "o", "head", "router", "experts")
+COMPONENTS = ("attn", "qkv", "o", "head", "router", "experts", "norm")
 ARMS = ("repeat-T1", "repeat-T2", "T2-ulp", "T1-replay")
-FACTORS = {"attn": ("attn",), "dense": ("qkv", "o", "head"), "router": ("router",), "experts": ("experts",)}
+FACTORS = {"attn": ("attn",), "dense": ("qkv", "o", "head"), "router": ("router",), "experts": ("experts",),
+           "norm": ("norm",)}
+EVERYTHING = "+".join(FACTORS)
 
 
 def configurations():
-    """Full factorial over the four factors, plus the dense projections one at a time (on alone, off alone)."""
+    """Full factorial over the five factors, plus the dense projections one at a time (on alone, off alone)."""
     out = {}
     names = list(FACTORS)
     for n in range(len(names) + 1):
@@ -69,6 +74,7 @@ class Forward(NamedTuple):
     logits: torch.Tensor   # [S, V] in FP32: the distribution each completion token was drawn from
     router: torch.Tensor   # [layers, S-1, E]: router logits of the completion's input rows
     experts: torch.Tensor  # [layers, S-1, k]: their chosen experts, sorted
+    hidden: torch.Tensor   # [layers, S, d]: output of every decoder layer at the rows behind `logits`
     routes: list           # per layer [P+S-1, k] (decode) or [P+S, k] (one pass), in stock's order
 
 
@@ -84,7 +90,11 @@ class Controller:
         self.router = None  # list of (router logits, chosen experts) per call when recording
         self.replay = None  # per layer, expert choices to force on the first rows of a one-pass forward
         self.observe = None  # probe callback: (component, name, whole, split)
+        self.hidden = None  # output of every decoder layer, per call, when recording
         self._undo = []
+        for layer in model.model.layers:
+            handle = layer.register_forward_hook(self._keep_hidden)
+            self._undo.append(handle.remove)
         assert model.config._attn_implementation == "sdpa", model.config._attn_implementation
         for name, module in model.named_modules():
             leaf = name.rsplit(".", 1)[-1]
@@ -95,6 +105,8 @@ class Controller:
                 self._wrap(module, "router", name, dim=0, record=True)
             elif leaf == "experts":
                 self._wrap(module, "experts", name, dim=0)
+            elif type(module).__name__.endswith("RMSNorm"):
+                self._wrap(module, "norm", name, dim=1)
         stock = ALL_ATTENTION_FUNCTIONS["sdpa"]
 
         def attention(module, query, key, value, attention_mask, **kwargs):
@@ -110,6 +122,10 @@ class Controller:
         # function hides a registered one.
         ALL_ATTENTION_FUNCTIONS["sdpa"] = attention
         self._undo.append(lambda: ALL_ATTENTION_FUNCTIONS.__setitem__("sdpa", stock))
+
+    def _keep_hidden(self, module, args, out):
+        if self.hidden is not None:
+            self.hidden.append((out[0] if isinstance(out, tuple) else out)[0].detach())
 
     def _run(self, component, name, whole, split, rows):
         if self.spans is None or rows != self.spans[-1][1]:
@@ -132,8 +148,7 @@ class Controller:
                 if isinstance(parts[0], tuple):
                     return tuple(torch.cat(p, dim) for p in zip(*parts))
                 return torch.cat(parts, dim)
-            rows = args[0].reshape(-1, args[0].shape[-1]).shape[0]
-            out = self._run(component, name, lambda: stock(*args), split, rows)
+            out = self._run(component, name, lambda: stock(*args), split, args[0].shape[dim])
             if record and self.replay is not None:
                 out = force_routes(module, out, self.replay.pop(0))
             if record and self.router is not None:
@@ -161,7 +176,7 @@ def force_routes(module, out, routes):
 def decode(ctl, prompt, tokens):
     """T2: prefill the prompt, then one token at a time."""
     model, layers = ctl.model, ctl.model.config.num_hidden_layers
-    ctl.spans, ctl.router = None, []
+    ctl.spans, ctl.router, ctl.hidden = None, [], []
     out = model(input_ids=prompt[None], use_cache=True)
     logits = [out.logits[:, -1].float()]
     prefill = list(ctl.router)
@@ -170,22 +185,26 @@ def decode(ctl, prompt, tokens):
         logits.append(out.logits[:, -1].float())
     steps = ctl.router[len(prefill):]
     assert len(prefill) == layers and len(steps) == layers * (len(tokens) - 1), (len(prefill), len(steps))
-    ctl.router = None
+    hidden = torch.stack([torch.cat([h[-1:] for h in ctl.hidden[layer::layers]]) for layer in range(layers)])
+    ctl.router = ctl.hidden = None
     raw, ids = (torch.cat([s[i] for s in steps]).view(len(tokens) - 1, layers, -1).transpose(0, 1) for i in (0, 1))
-    return Forward(torch.cat(logits), raw, ids.sort(-1).values, [torch.cat([p[1], d]) for p, d in zip(prefill, ids)])
+    return Forward(torch.cat(logits), raw, ids.sort(-1).values, hidden,
+                   [torch.cat([p[1], d]) for p, d in zip(prefill, ids)])
 
 
 @torch.inference_mode()
 def one_pass(ctl, prompt, tokens, on=(), replay=None):
     """The one-pass forward with the components in `on` switched to decode arithmetic."""
     P, S = len(prompt), len(tokens)
+    ctl.hidden = []
     ctl.spans, ctl.on, ctl.router, ctl.replay = decode_spans(P, P + S), frozenset(on), [], replay and list(replay)
     logits = ctl.model(input_ids=torch.cat([prompt, tokens])[None], use_cache=False).logits[0]
     raw = torch.stack([r[0][P:P + S - 1] for r in ctl.router])
     routes = [r[1] for r in ctl.router]
     ids = torch.stack([r[P:P + S - 1] for r in routes]).sort(-1).values
-    ctl.spans, ctl.on, ctl.router, ctl.replay = None, frozenset(), None, None
-    return Forward(logits[P - 1:P + S - 1].float(), raw, ids, routes)
+    hidden = torch.stack([h[P - 1:P + S - 1] for h in ctl.hidden])
+    ctl.spans, ctl.on, ctl.router, ctl.replay, ctl.hidden = None, frozenset(), None, None, None
+    return Forward(logits[P - 1:P + S - 1].float(), raw, ids, hidden, routes)
 
 
 def one_ulp(model, prompt, seed):
@@ -227,6 +246,8 @@ def compare(reference, other, tokens):
         "logp": lb.gather(-1, pick)[:, 0].cpu(),
         "kl": (la.double().exp() * (la.double() - lb.double())).sum(-1).cpu(),
         "top1": (a.argmax(-1) == b.argmax(-1)).cpu(),
+        "layer_error": ((other.hidden.float() - reference.hidden.float()).norm(dim=-1)
+                        / reference.hidden.float().norm(dim=-1)).cpu(),
         "flips": (reference.experts != other.experts).any(-1).cpu(),
         "logits_equal": bool(torch.equal(a, b)),
         "router_equal": bool(torch.equal(reference.router, other.router)),
@@ -277,6 +298,7 @@ def cmd_components(args):
     arms = [a for a in args.arms.split(",") if a]
     assert set(arms) <= set(ARMS), arms
     results = {name: [] for name in [*configs, *arms]}
+    router_logits = {"T1": [], "T2": []}
     t2_logp, seconds = [], {name: [] for name in ["T2", *configs]}
     start = time.time()
     with setting.ctx():
@@ -293,24 +315,28 @@ def cmd_components(args):
                 torch.cuda.synchronize()
                 seconds[name].append(time.perf_counter() - t0)
                 results[name].append(compare(reference, other, t))
+                if name == "none":
+                    router_logits["T1"].append(other.router.cpu())
+            router_logits["T2"].append(reference.router.cpu())
             for name in arms:
                 other, against = run_arm(ctl, name, p, t, reference, seed=i)
                 results[name].append(compare(against or reference, other, t))
-            closed = results.get("attn+dense+router+experts")
+            closed = results.get(EVERYTHING)
             print(f"{i + 1}/{len(prompts)} {time.time() - start:.0f}s"
                   + (f" closure logits {closed[-1]['logits_equal']} router {closed[-1]['router_equal']}" if closed else ""),
                   flush=True)
     t2_logp = torch.stack(t2_logp)
     out = {"model": args.model, "setting": args.setting, "env": environment(model), "configs": configs,
            "tokens": tokens, "prompt_lengths": [len(p) for p in prompts], "eos": sorted(eos_ids(model)),
-           "sampler_logp": sampler, "t2_logp": t2_logp, "calls": ctl.calls,
+           "sampler_logp": sampler, "t2_logp": t2_logp, "router_logits": {k: torch.stack(v) for k, v in router_logits.items() if v},
+           "calls": ctl.calls,
            "results": {k: stack(v) for k, v in results.items()}, "seconds": seconds}
     ctl.close()
     torch.save(out, args.out)
     print("T2 log-probs equal the sampler's bit for bit:", bool(torch.equal(t2_logp, sampler)))
     print("switched calls per component:", ctl.calls)
-    if "attn+dense+router+experts" in results:
-        done = results["attn+dense+router+experts"]
+    if EVERYTHING in results:
+        done = results[EVERYTHING]
         ok = all(r["logits_equal"] and r["router_equal"] for r in done)
         print(f"CLOSURE: every component switched equals T2 bit for bit: {ok}")
         raise SystemExit(0 if ok else 3)
@@ -324,23 +350,16 @@ def row_difference(whole, split):
     return float((a == b).all(-1).double().mean()), float((delta / b.double().pow(2).sum()).sqrt())
 
 
-def grouped_linear(x, weight):
-    """x @ weight.T through torch's grouped matmul with one group (weight: [out, in])."""
-    rows = x.reshape(-1, x.shape[-1]).contiguous()
-    offs = torch.tensor([rows.shape[0]], dtype=torch.int32, device=x.device)
-    return torch._grouped_mm(rows, weight.unsqueeze(0).transpose(-2, -1), offs=offs).view(*x.shape[:-1], -1)
-
-
-DENSE = {"linear": F.linear, "grouped_mm": grouped_linear,
-         "linear-fp32": lambda x, w: F.linear(x.float(), w.float()).to(x.dtype)}
-
-
 @torch.inference_mode()
 def cmd_probe(args):
     import contextlib
 
     import moe_rl_study as study
+    from moehotspot.invariant import _stock_rms_norm, grouped_linear, linear, rms_norm
     from torch.nn.attention import SDPBackend, sdpa_kernel
+    dense = {"linear": F.linear, "grouped_mm": grouped_linear, "moehotspot": linear,
+             "linear-fp32": lambda x, w: F.linear(x.float(), w.float()).to(x.dtype)}
+    norms = {"stock": _stock_rms_norm, "moehotspot": rms_norm}
     setting = study.Setting(args.setting)
     model = setting.load(args.model)
     prompts, tokens, _ = load_sequences(args, setting, model)
@@ -369,8 +388,9 @@ def cmd_probe(args):
         handles = []
         for layer in layers:
             block = model.model.layers[layer]
-            for leaf in ("q_proj", "o_proj"):
-                module = getattr(block.self_attn, leaf)
+            for leaf, module in (("q_proj", block.self_attn.q_proj), ("k_proj", block.self_attn.k_proj),
+                                 ("v_proj", block.self_attn.v_proj), ("o_proj", block.self_attn.o_proj),
+                                 ("norm", block.input_layernorm)):
                 handles.append(module.register_forward_pre_hook(
                     lambda m, a, key=(leaf, layer): captured.__setitem__(key, (a[0].clone(), m.weight))))
             handles.append(block.mlp.gate.register_forward_pre_hook(
@@ -419,7 +439,10 @@ def cmd_probe(args):
             continue
         x, weight = saved
         x = x.reshape(-1, x.shape[-1])
-        for name, kernel in DENSE.items():
+        eps = model.config.rms_norm_eps
+        candidates = dense if key[0] != "norm" else {
+            name: lambda x, w, norm=norm: norm(x, w, eps) for name, norm in norms.items()}
+        for name, kernel in candidates.items():
             try:
                 single = torch.cat([kernel(x[r:r + 1], weight) for r in range(total)])
                 equal, error = row_difference(kernel(x, weight)[P:], single[P:])

@@ -1,11 +1,9 @@
 """The invariant forward: a token's result must not depend on what is computed with it."""
+import importlib.util
 import inspect
-import re
 
 import pytest
 import torch
-import triton
-import triton.language as tl
 from helpers import mixtral_config, qwen_config, same_bits
 from transformers import AutoModelForCausalLM, DynamicCache, StaticCache
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
@@ -31,6 +29,18 @@ def test_linear_is_the_correctly_rounded_product(rows, out, inner, device):
     w = torch.randint(-3, 4, (out, inner), generator=g).to(device, torch.bfloat16)
     expected = (x.double() @ w.double().T).float().bfloat16()
     assert same_bits(invariant.linear(x, w), expected)
+
+
+@pytest.mark.parametrize("dim", [16, 72, 128, 700])
+def test_rms_norm_is_the_formula_and_each_row_stands_alone(dim, device):
+    g = torch.Generator().manual_seed(dim)
+    x = torch.randn(2, 5, dim, generator=g).to(device, torch.bfloat16) * 3
+    weight = torch.rand(dim, generator=g).to(device, torch.bfloat16) + 0.5
+    got = invariant.rms_norm(x, weight, 1e-5)
+    wide = x.double()
+    expected = weight.double() * wide / (wide.pow(2).mean(-1, keepdim=True) + 1e-5).sqrt()
+    assert torch.allclose(got.double(), expected, rtol=2 ** -7, atol=1e-30)  # two roundings to BF16
+    assert same_bits(got, torch.stack([invariant.rms_norm(row, weight, 1e-5) for row in x.flatten(0, 1)]).view_as(got))
 
 
 def qkv(batch, heads, groups, length, dim, device, seed=0):
@@ -127,26 +137,43 @@ MUTATIONS = {
 }
 
 
+def kernel_from_source(source, folder):
+    """The attention kernel compiled from changed source. Triton on a GPU only takes kernels from a file."""
+    path = folder / "changed_kernel.py"
+    path.write_text("import triton\nimport triton.language as tl\n\n\n" + source)
+    spec = importlib.util.spec_from_file_location("changed_kernel", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.attention_kernel
+
+
+def check_attention(q, k, v, first, end, device):
+    check_invariance(q, k, v, first, end, device)
+    expected = reference_attention(q, k, v, first, end, 0.25)
+    assert torch.allclose(invariant.attention(q, k, v, first, end, 0.25, **SMALL).double(), expected, atol=0.02)
+
+
+def test_the_unchanged_kernel_passes_when_loaded_like_the_broken_ones(attention_case, device, monkeypatch, tmp_path):
+    source = inspect.getsource(invariant.attention_kernel.fn)
+    monkeypatch.setattr(invariant, "attention_kernel", kernel_from_source(source, tmp_path))
+    check_attention(*attention_case, device)
+
+
 @pytest.mark.parametrize("name", MUTATIONS)
-def test_broken_attention_kernels_are_caught(name, attention_case, device, monkeypatch):
+def test_broken_attention_kernels_are_caught(name, attention_case, device, monkeypatch, tmp_path):
     old, new = MUTATIONS[name]
     source = inspect.getsource(invariant.attention_kernel.fn)
     assert source.count(old) == 1
-    scope = {"triton": triton, "tl": tl}
-    exec(re.sub(r"^@triton.jit\n", "", source.replace(old, new)), scope)
-    monkeypatch.setattr(invariant, "attention_kernel", triton.jit(scope["attention_kernel"]))
-    q, k, v, first, end = attention_case
+    monkeypatch.setattr(invariant, "attention_kernel", kernel_from_source(source.replace(old, new), tmp_path))
     with pytest.raises(AssertionError):
-        check_invariance(q, k, v, first, end, device)
-        expected = reference_attention(q, k, v, first, end, 0.25)
-        assert torch.allclose(invariant.attention(q, k, v, first, end, 0.25, **SMALL).double(), expected, atol=0.02)
+        check_attention(*attention_case, device)
 
 
 # ---------------------------------------------------------------- whole models
-def tiny(config, device, **changes):
+def tiny(config, device, mode="kernels", **changes):
     torch.manual_seed(0)
     model = AutoModelForCausalLM.from_config(config(**changes)).to(device, torch.bfloat16).eval()
-    return invariant.patch_invariant(model)
+    return invariant.patch_invariant(model, mode)
 
 
 def tokens(device, batch=3):
@@ -191,9 +218,10 @@ def test_left_padded_batch_equals_each_sequence_alone(config, device):
     assert same_bits(batched, torch.stack(alone))
 
 
+@pytest.mark.parametrize("mode", invariant.MODES)
 @MODELS
-def test_stays_close_to_stock(config, device):
-    model, ids = tiny(config, device), tokens(device)
+def test_stays_close_to_stock(config, mode, device):
+    model, ids = tiny(config, device, mode), tokens(device)
     with torch.no_grad():
         ours = model(ids).logits
         stock = invariant.unpatch_invariant(model)(ids).logits
@@ -222,9 +250,12 @@ def test_training_has_the_same_forward_and_stock_gradients(config, device):
 
 def test_unpatch_restores_stock(device):
     model = tiny(mixtral_config, device)
-    assert model.config._attn_implementation == invariant.NAME
+    invariant.patch_invariant(model, "minimal")  # switching modes starts from stock again
+    replaced = {n.rsplit(".", 1)[-1] for n, m in model.named_modules() if "forward" in m.__dict__}
+    assert replaced == {*invariant.PROJECTIONS, "input_layernorm", "post_attention_layernorm", "norm"}
+    assert model.config._attn_implementation == invariant.attention_name("minimal")
     invariant.unpatch_invariant(model)
-    assert model.config._attn_implementation == "sdpa" and invariant.NAME in ALL_ATTENTION_FUNCTIONS
+    assert model.config._attn_implementation == "sdpa" and ALL_ATTENTION_FUNCTIONS["sdpa"] is not None
     assert not any("forward" in m.__dict__ for m in model.modules())
 
 
@@ -258,3 +289,23 @@ def test_the_gpu_check_passes_the_invariant_forward_and_catches_a_shape_dependen
     monkeypatch.setattr(invariant, "linear", lambda x, w: exact(x, w) * (1 + x.shape[-2] / 8))
     broken = suites()
     assert broken["decoding, alone"]["logits_equal"] == 0 and broken["one pass, alone, again"]["logits_equal"] == 3
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="grouped_mm and SDPA have other kernels on a CPU")
+@pytest.mark.parametrize("mode", ["minimal", "grouped"])
+@MODELS
+def test_stock_operations_alone_equal_decoding_on_a_gpu(config, mode, device):
+    model, ids = tiny(config, device, mode), tokens(device)[:1]
+    with torch.no_grad():
+        one_pass = model(ids).logits[:, P - 1:]
+    assert same_bits(one_pass, decode(model, ids, DynamicCache(config=model.config)))
+
+
+def test_grouped_linear_is_linear_with_its_gradients(device):
+    x = torch.randn(3, 5, 64, device=device, dtype=torch.bfloat16, requires_grad=True)
+    w = torch.randn(48, 64, device=device, dtype=torch.bfloat16, requires_grad=True)
+    got = invariant.grouped_linear(x, w)
+    expected = torch.nn.functional.linear(x, w)
+    assert got.shape == expected.shape and torch.allclose(got, expected, atol=0.1)
+    a, b = (torch.autograd.grad(y.float().square().sum(), (x, w)) for y in (got, expected))
+    assert all(torch.allclose(p, q, rtol=0.05, atol=2.0) for p, q in zip(a, b))

@@ -4,18 +4,21 @@ A sampler decodes token by token; a trainer scores the same tokens in one pass. 
 round differently in the two cases because cuBLAS and the attention backends pick their algorithm
 from the tensor shape, so log-probabilities and expert choices differ (log section 127).
 
-``patch_invariant(model)`` replaces the shape-dependent operations:
+``patch_invariant(model, mode)`` replaces shape-dependent operations. From least to most:
 
-* attention: each query row reads its keys in blocks of fixed size counted from the sequence's
-  first real token, so the reductions are the same in decoding, in one pass, with left padding
-  and with a static cache. Grouped key/value heads are indexed, never copied.
-* dense projections, lm_head and the router's projection: a matmul with fixed tiles.
-* experts: ``experts_implementation`` is left as it is. Stock ``grouped_mm`` and the kernels of
-  ``moehotspot.patch`` use fixed tiles already.
+* ``"minimal"``: the two causes found on Mixtral (log section 134). The four attention projections,
+  where cuBLAS picks its algorithm from the shape, use PyTorch's own ``grouped_mm`` as one group.
+  RMSNorm, where PyTorch splits the sum over a row differently for different numbers of rows, uses
+  a kernel with one program per row. Attention is pinned to one SDPA backend.
+* ``"grouped"``: the router's projection and lm_head with ``grouped_mm`` too.
+* ``"kernels"``: our own kernels. Attention reads each row's keys in blocks of fixed size counted
+  from the sequence's first real token, so the reductions are the same in decoding, in one pass,
+  with left padding and with a static cache; grouped key/value heads are indexed, never copied.
+  All dense layers and the router use a matmul with fixed tiles, and the norms are as above.
 
-Norms, rotary embeddings, activations and sums work on each token alone. Every row of a kernel
-here goes through the same instructions whatever the other rows are, which is why equality is
-expected; ``moe_invariant_check.py`` tests it on the real model.
+Experts: ``experts_implementation`` is left as it is. Stock ``grouped_mm`` and the kernels of
+``moehotspot.patch`` use fixed tiles already. Rotary embeddings, activations and residual sums work
+on each element alone. None of this is a proof; ``moe_invariant_check.py`` tests the real model.
 
 With gradients enabled the forward values are the same and the backward pass is stock's.
 """
@@ -23,13 +26,13 @@ import torch
 import torch.nn.functional as F
 import triton
 import triton.language as tl
+from torch.nn.attention import SDPBackend, sdpa_kernel
 from torch.overrides import TorchFunctionMode
 from transformers.integrations.sdpa_attention import sdpa_attention_forward
 from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS, sdpa_mask
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 
-NAME = "moehotspot-invariant"
-DENSE_LEAVES = ("q_proj", "k_proj", "v_proj", "o_proj", "lm_head")
+PROJECTIONS = ("q_proj", "k_proj", "v_proj", "o_proj")
 
 
 # ---------------------------------------------------------------- kernels
@@ -94,6 +97,17 @@ def attention_kernel(Q, Key, Value, Out, First, End, SCALE,
              mask=in_rows[:, None] & (ds[None, :] < D))
 
 
+@triton.jit
+def rms_norm_kernel(X, Weight, Out, EPS, D: tl.constexpr, BLOCK_D: tl.constexpr):
+    """One row: Weight * (X / sqrt(mean(X^2) + EPS)), rounded to Out's type before and after Weight."""
+    row = tl.program_id(0)
+    ds = tl.arange(0, BLOCK_D)
+    x = tl.load(X + row * D + ds, mask=ds < D, other=0).to(tl.float32)
+    scale = 1.0 / tl.sqrt(tl.sum(x * x, axis=0) / D + EPS)
+    y = (x * scale).to(Out.dtype.element_ty).to(tl.float32) * tl.load(Weight + ds, mask=ds < D, other=0).to(tl.float32)
+    tl.store(Out + row * D + ds, y.to(Out.dtype.element_ty), mask=ds < D)
+
+
 def _power_of_two(n, low):
     return max(low, 1 << (n - 1).bit_length())
 
@@ -112,6 +126,17 @@ def linear(x, weight, block=(64, 128, 64)):
         grid = (triton.cdiv(rows.shape[0], block[0]), triton.cdiv(weight.shape[0], block[1]))
         linear_kernel[grid](rows, weight, out, rows.shape[0], weight.shape[0], rows.shape[1], *block)
     return out.view(*x.shape[:-1], weight.shape[0])
+
+
+def rms_norm(x, weight, eps):
+    """RMSNorm over the last dimension; a row's sum never depends on the number of rows."""
+    rows = x.reshape(-1, x.shape[-1]).contiguous()
+    out = torch.empty_like(rows)
+    _check_offsets(rows)
+    if rows.shape[0]:
+        rms_norm_kernel[(rows.shape[0],)](rows, weight, out, eps, rows.shape[1], _power_of_two(rows.shape[1], 16),
+                                          num_warps=4 if rows.shape[1] > 512 else 1)
+    return out.view(x.shape)
 
 
 def attention(query, key, value, first, end, scale, block_q=64, block_kv=64):
@@ -180,58 +205,102 @@ def invariant_attention(module, query, key, value, attention_mask, scaling=None,
                 query, key, value), None
 
 
-def invariant_linear(x, weight):
+def pinned_attention(module, query, key, value, attention_mask, **kwargs):
+    """Stock SDPA with one backend: the default choice does not even repeat itself (log section 127)."""
+    if not query.is_cuda:
+        return sdpa_attention_forward(module, query, key, value, attention_mask, **kwargs)
+    with sdpa_kernel([SDPBackend.EFFICIENT_ATTENTION]):
+        return sdpa_attention_forward(module, query, key, value, attention_mask, **kwargs)
+
+
+def kernel_linear(x, weight):
     return _run(linear, F.linear, x, weight)
 
 
-class _RouterProjection(TorchFunctionMode):
+def grouped_linear(x, weight):
+    """F.linear(x, weight) through PyTorch's grouped matmul, as one group. Differentiable as it is."""
+    rows = x.reshape(-1, x.shape[-1]).contiguous()
+    offsets = torch.full((1,), rows.shape[0], dtype=torch.int32, device=x.device)
+    return torch._grouped_mm(rows, weight.unsqueeze(0).transpose(-2, -1), offs=offsets).view(*x.shape[:-1], -1)
+
+
+def _stock_rms_norm(x, weight, eps):
+    """The formula of Transformers' RMSNorm modules."""
+    wide = x.float()
+    return weight * (wide * torch.rsqrt(wide.pow(2).mean(-1, keepdim=True) + eps)).to(x.dtype)
+
+
+def invariant_rms_norm(x, weight, eps):
+    return _run(lambda a, w: rms_norm(a, w, eps), lambda a, w: _stock_rms_norm(a, w, eps), x, weight)
+
+
+# mode: (attention, matmul, modules that use the matmul); every mode replaces the norms
+MODES = {"minimal": (pinned_attention, grouped_linear, PROJECTIONS),
+         "grouped": (pinned_attention, grouped_linear, (*PROJECTIONS, "lm_head", "gate")),
+         "kernels": (invariant_attention, kernel_linear, (*PROJECTIONS, "lm_head", "gate"))}
+
+
+def attention_name(mode):
+    return f"moehotspot-invariant-{mode}"
+
+
+class _ReplacedLinear(TorchFunctionMode):
     """Runs a router's own forward with its projection replaced."""
+
+    def __init__(self, matmul):
+        super().__init__()
+        self.matmul = matmul
 
     def __torch_function__(self, function, types, args=(), kwargs=None):
         if function is F.linear and len(args) == 2 and not kwargs:
-            return invariant_linear(*args)
+            return self.matmul(*args)
         return function(*args, **(kwargs or {}))
 
 
-def _router_forward(forward):
+def _router_forward(forward, matmul):
     def run(*args, **kwargs):
-        with _RouterProjection():
+        with _ReplacedLinear(matmul):
             return forward(*args, **kwargs)
     return run
 
 
-def _modules(model):
+def _modules(model, leaves):
+    """(kind, module) of everything to replace; the kind is the module's own name, or "norm"."""
     for name, module in model.named_modules():
         leaf = name.rsplit(".", 1)[-1]
-        if leaf in DENSE_LEAVES and isinstance(module, torch.nn.Linear):
-            yield "dense", module
-        elif leaf == "gate" and hasattr(module, "top_k"):
-            yield "router", module
+        if type(module).__name__.endswith("RMSNorm"):
+            yield "norm", module
+        if leaf in leaves and (isinstance(module, torch.nn.Linear) or leaf == "gate" and hasattr(module, "top_k")):
+            yield leaf, module
 
 
-def patch_invariant(model):
+def patch_invariant(model, mode="kernels"):
     """Make every token's forward independent of the batch and of how many tokens run together."""
+    attention_function, matmul, leaves = MODES[mode]
     text = model.config
     if getattr(text, "sliding_window", None) and getattr(text, "use_sliding_window", True):
         raise ValueError("sliding-window attention is not supported")
-    modules = list(_modules(model))
-    if {kind for kind, _ in modules} != {"dense", "router"}:
-        raise ValueError(f"{type(model).__name__} has no supported projections and routers")
+    modules = list(_modules(model, leaves))
+    if {kind for kind, _ in modules} != {*leaves, "norm"}:
+        raise ValueError(f"{type(model).__name__} has no supported projections, norms and routers")
     for _, module in modules:
         if module.weight.dtype != torch.bfloat16 or not module.weight.is_contiguous():
             raise ValueError(f"need contiguous bfloat16 weights, not {module.weight.dtype}")
         if getattr(module, "bias", None) is not None:
             raise ValueError("projection biases are not supported")
-    ALL_ATTENTION_FUNCTIONS.register(NAME, invariant_attention)
-    ALL_MASK_ATTENTION_FUNCTIONS.register(NAME, sdpa_mask)
-    if model.config._attn_implementation != NAME:
-        model._moehotspot_attention = model.config._attn_implementation
-        model.set_attn_implementation(NAME)
-        for kind, module in modules:
-            if kind == "dense":
-                module.forward = lambda x, module=module: invariant_linear(x, module.weight)
-            else:
-                module.forward = _router_forward(module.forward)
+    unpatch_invariant(model)
+    name = attention_name(mode)
+    ALL_ATTENTION_FUNCTIONS.register(name, attention_function)
+    ALL_MASK_ATTENTION_FUNCTIONS.register(name, sdpa_mask)
+    model._moehotspot_attention = model.config._attn_implementation
+    model.set_attn_implementation(name)
+    for kind, module in modules:
+        if kind == "gate":
+            module.forward = _router_forward(module.forward, matmul)
+        elif kind == "norm":
+            module.forward = lambda x, module=module: invariant_rms_norm(x, module.weight, module.variance_epsilon)
+        else:
+            module.forward = lambda x, module=module: matmul(x, module.weight)
     return model
 
 
@@ -239,6 +308,6 @@ def unpatch_invariant(model):
     previous = model.__dict__.pop("_moehotspot_attention", None)
     if previous is not None:
         model.set_attn_implementation(previous)
-        for _, module in _modules(model):
+        for _, module in _modules(model, (*PROJECTIONS, "lm_head", "gate")):
             module.__dict__.pop("forward", None)
     return model
