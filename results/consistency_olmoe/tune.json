@@ -1,0 +1,2453 @@
+{
+ "model": "/scratch/sa9876/models/OLMoE-1B-7B-0924-Instruct",
+ "env": {
+  "gpu": "NVIDIA H200",
+  "torch": "2.15.0+cu134",
+  "triton": "3.9.0",
+  "transformers": "5.22.2"
+ },
+ "length": 1024,
+ "results": [
+  {
+   "operation": "norm",
+   "rows": 1,
+   "tiles": "stock",
+   "ms": 0.05606398917734623,
+   "same_bits": true
+  },
+  {
+   "operation": "norm",
+   "rows": 1,
+   "tiles": "ours",
+   "ms": 0.03461295273154974,
+   "same_bits": true
+  },
+  {
+   "operation": "norm",
+   "rows": 16,
+   "tiles": "stock",
+   "ms": 0.05778903141617775,
+   "same_bits": true
+  },
+  {
+   "operation": "norm",
+   "rows": 16,
+   "tiles": "ours",
+   "ms": 0.02886506263166666,
+   "same_bits": true
+  },
+  {
+   "operation": "norm",
+   "rows": 64,
+   "tiles": "stock",
+   "ms": 0.05690299440175295,
+   "same_bits": true
+  },
+  {
+   "operation": "norm",
+   "rows": 64,
+   "tiles": "ours",
+   "ms": 0.028965063393115997,
+   "same_bits": true
+  },
+  {
+   "operation": "norm",
+   "rows": 1024,
+   "tiles": "stock",
+   "ms": 0.059798010624945164,
+   "same_bits": true
+  },
+  {
+   "operation": "norm",
+   "rows": 1024,
+   "tiles": "ours",
+   "ms": 0.028641079552471638,
+   "same_bits": true
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1,
+   "tiles": "stock",
+   "ms": 0.02206594217568636,
+   "same_bits": true
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1,
+   "tiles": "grouped_mm",
+   "ms": 0.03669504076242447,
+   "same_bits": true
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1,
+   "tiles": [
+    16,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03718305379152298
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1,
+   "tiles": [
+    16,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.0430339714512229
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1,
+   "tiles": [
+    16,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.039240927435457706
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1,
+   "tiles": [
+    32,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04163093399256468
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1,
+   "tiles": [
+    64,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03721506800502539
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1,
+   "tiles": [
+    64,
+    128,
+    32
+   ],
+   "same_bits": true,
+   "ms": 0.043397070840001106
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1,
+   "tiles": [
+    64,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.038711936213076115
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1,
+   "tiles": [
+    64,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.039872946217656136
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1,
+   "tiles": [
+    64,
+    256,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.042751082219183445
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1,
+   "tiles": [
+    128,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04471000283956528
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1,
+   "tiles": [
+    128,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.04505505785346031
+  },
+  {
+   "operation": "q_proj",
+   "rows": 16,
+   "tiles": "stock",
+   "ms": 0.022271997295320034,
+   "same_bits": true
+  },
+  {
+   "operation": "q_proj",
+   "rows": 16,
+   "tiles": "grouped_mm",
+   "ms": 0.03759399987757206,
+   "same_bits": true
+  },
+  {
+   "operation": "q_proj",
+   "rows": 16,
+   "tiles": [
+    16,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.036828103475272655
+  },
+  {
+   "operation": "q_proj",
+   "rows": 16,
+   "tiles": [
+    16,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.042875995859503746
+  },
+  {
+   "operation": "q_proj",
+   "rows": 16,
+   "tiles": [
+    16,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.039834994822740555
+  },
+  {
+   "operation": "q_proj",
+   "rows": 16,
+   "tiles": [
+    32,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.041418010368943214
+  },
+  {
+   "operation": "q_proj",
+   "rows": 16,
+   "tiles": [
+    64,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.038019963540136814
+  },
+  {
+   "operation": "q_proj",
+   "rows": 16,
+   "tiles": [
+    64,
+    128,
+    32
+   ],
+   "same_bits": true,
+   "ms": 0.04264002200216055
+  },
+  {
+   "operation": "q_proj",
+   "rows": 16,
+   "tiles": [
+    64,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03809493500739336
+  },
+  {
+   "operation": "q_proj",
+   "rows": 16,
+   "tiles": [
+    64,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.038934056647121906
+  },
+  {
+   "operation": "q_proj",
+   "rows": 16,
+   "tiles": [
+    64,
+    256,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04294200334697962
+  },
+  {
+   "operation": "q_proj",
+   "rows": 16,
+   "tiles": [
+    128,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04548800643533468
+  },
+  {
+   "operation": "q_proj",
+   "rows": 16,
+   "tiles": [
+    128,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.04748208448290825
+  },
+  {
+   "operation": "q_proj",
+   "rows": 64,
+   "tiles": "stock",
+   "ms": 0.02275104634463787,
+   "same_bits": true
+  },
+  {
+   "operation": "q_proj",
+   "rows": 64,
+   "tiles": "grouped_mm",
+   "ms": 0.03740796819329262,
+   "same_bits": true
+  },
+  {
+   "operation": "q_proj",
+   "rows": 64,
+   "tiles": [
+    16,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.037605990655720234
+  },
+  {
+   "operation": "q_proj",
+   "rows": 64,
+   "tiles": [
+    16,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.041207997128367424
+  },
+  {
+   "operation": "q_proj",
+   "rows": 64,
+   "tiles": [
+    16,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.03849097993224859
+  },
+  {
+   "operation": "q_proj",
+   "rows": 64,
+   "tiles": [
+    32,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04027492832392454
+  },
+  {
+   "operation": "q_proj",
+   "rows": 64,
+   "tiles": [
+    64,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.0367059838026762
+  },
+  {
+   "operation": "q_proj",
+   "rows": 64,
+   "tiles": [
+    64,
+    128,
+    32
+   ],
+   "same_bits": true,
+   "ms": 0.041628023609519005
+  },
+  {
+   "operation": "q_proj",
+   "rows": 64,
+   "tiles": [
+    64,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03617897164076567
+  },
+  {
+   "operation": "q_proj",
+   "rows": 64,
+   "tiles": [
+    64,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.03640702925622463
+  },
+  {
+   "operation": "q_proj",
+   "rows": 64,
+   "tiles": [
+    64,
+    256,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.039659091271460056
+  },
+  {
+   "operation": "q_proj",
+   "rows": 64,
+   "tiles": [
+    128,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.0417809933423996
+  },
+  {
+   "operation": "q_proj",
+   "rows": 64,
+   "tiles": [
+    128,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.04496704787015915
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1024,
+   "tiles": "stock",
+   "ms": 0.030537019483745098,
+   "same_bits": true
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1024,
+   "tiles": "grouped_mm",
+   "ms": 0.05291495472192764,
+   "same_bits": true
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1024,
+   "tiles": [
+    16,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.08821103256195784
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1024,
+   "tiles": [
+    16,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.07942900992929935
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1024,
+   "tiles": [
+    16,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.08130702190101147
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1024,
+   "tiles": [
+    32,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.05977193359285593
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1024,
+   "tiles": [
+    64,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04696601536124945
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1024,
+   "tiles": [
+    64,
+    128,
+    32
+   ],
+   "same_bits": true,
+   "ms": 0.05072599742561579
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1024,
+   "tiles": [
+    64,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04304293543100357
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1024,
+   "tiles": [
+    64,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.04524399992078543
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1024,
+   "tiles": [
+    64,
+    256,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.0410410575568676
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1024,
+   "tiles": [
+    128,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.041098915971815586
+  },
+  {
+   "operation": "q_proj",
+   "rows": 1024,
+   "tiles": [
+    128,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.04339800216257572
+  },
+  {
+   "operation": "attention",
+   "rows": 1,
+   "tiles": [
+    16,
+    32
+   ],
+   "same_bits": false,
+   "ms": 0.05624699406325817
+  },
+  {
+   "operation": "attention",
+   "rows": 1,
+   "tiles": [
+    16,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04788197111338377
+  },
+  {
+   "operation": "attention",
+   "rows": 1,
+   "tiles": [
+    16,
+    128
+   ],
+   "same_bits": false,
+   "ms": 0.04708697088062763
+  },
+  {
+   "operation": "attention",
+   "rows": 1,
+   "tiles": [
+    32,
+    32
+   ],
+   "same_bits": false,
+   "ms": 0.06773101631551981
+  },
+  {
+   "operation": "attention",
+   "rows": 1,
+   "tiles": [
+    32,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.05876703653484583
+  },
+  {
+   "operation": "attention",
+   "rows": 1,
+   "tiles": [
+    32,
+    128
+   ],
+   "same_bits": false,
+   "ms": 0.05114101804792881
+  },
+  {
+   "operation": "attention",
+   "rows": 1,
+   "tiles": [
+    64,
+    32
+   ],
+   "same_bits": false,
+   "ms": 0.06200105417519808
+  },
+  {
+   "operation": "attention",
+   "rows": 1,
+   "tiles": [
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.06015505641698837
+  },
+  {
+   "operation": "attention",
+   "rows": 1,
+   "tiles": [
+    64,
+    128
+   ],
+   "same_bits": false,
+   "ms": 0.0640420475974679
+  },
+  {
+   "operation": "attention",
+   "rows": 1,
+   "tiles": [
+    128,
+    32
+   ],
+   "same_bits": false,
+   "ms": 0.09234796743839979
+  },
+  {
+   "operation": "attention",
+   "rows": 1,
+   "tiles": [
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.09520107414573431
+  },
+  {
+   "operation": "attention",
+   "rows": 1,
+   "tiles": [
+    128,
+    128
+   ],
+   "same_bits": false,
+   "ms": 0.11511798948049545
+  },
+  {
+   "operation": "attention",
+   "rows": 64,
+   "tiles": [
+    16,
+    32
+   ],
+   "same_bits": false,
+   "ms": 0.05591497756540775
+  },
+  {
+   "operation": "attention",
+   "rows": 64,
+   "tiles": [
+    16,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.048246001824736595
+  },
+  {
+   "operation": "attention",
+   "rows": 64,
+   "tiles": [
+    16,
+    128
+   ],
+   "same_bits": false,
+   "ms": 0.04637602251023054
+  },
+  {
+   "operation": "attention",
+   "rows": 64,
+   "tiles": [
+    32,
+    32
+   ],
+   "same_bits": false,
+   "ms": 0.0608920818194747
+  },
+  {
+   "operation": "attention",
+   "rows": 64,
+   "tiles": [
+    32,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.05823490209877491
+  },
+  {
+   "operation": "attention",
+   "rows": 64,
+   "tiles": [
+    32,
+    128
+   ],
+   "same_bits": false,
+   "ms": 0.05224510096013546
+  },
+  {
+   "operation": "attention",
+   "rows": 64,
+   "tiles": [
+    64,
+    32
+   ],
+   "same_bits": false,
+   "ms": 0.061672995798289776
+  },
+  {
+   "operation": "attention",
+   "rows": 64,
+   "tiles": [
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.06066891364753246
+  },
+  {
+   "operation": "attention",
+   "rows": 64,
+   "tiles": [
+    64,
+    128
+   ],
+   "same_bits": false,
+   "ms": 0.06356299854815006
+  },
+  {
+   "operation": "attention",
+   "rows": 64,
+   "tiles": [
+    128,
+    32
+   ],
+   "same_bits": false,
+   "ms": 0.09194097947329283
+  },
+  {
+   "operation": "attention",
+   "rows": 64,
+   "tiles": [
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.09505997877568007
+  },
+  {
+   "operation": "attention",
+   "rows": 64,
+   "tiles": [
+    128,
+    128
+   ],
+   "same_bits": false,
+   "ms": 0.11700100731104612
+  },
+  {
+   "operation": "attention",
+   "rows": 1024,
+   "tiles": [
+    16,
+    32
+   ],
+   "same_bits": false,
+   "ms": 0.09397591929882765
+  },
+  {
+   "operation": "attention",
+   "rows": 1024,
+   "tiles": [
+    16,
+    64
+   ],
+   "same_bits": false,
+   "ms": 0.08034193888306618
+  },
+  {
+   "operation": "attention",
+   "rows": 1024,
+   "tiles": [
+    16,
+    128
+   ],
+   "same_bits": false,
+   "ms": 0.1008370891213417
+  },
+  {
+   "operation": "attention",
+   "rows": 1024,
+   "tiles": [
+    32,
+    32
+   ],
+   "same_bits": false,
+   "ms": 0.08701207116246223
+  },
+  {
+   "operation": "attention",
+   "rows": 1024,
+   "tiles": [
+    32,
+    64
+   ],
+   "same_bits": false,
+   "ms": 0.08058396633714437
+  },
+  {
+   "operation": "attention",
+   "rows": 1024,
+   "tiles": [
+    32,
+    128
+   ],
+   "same_bits": false,
+   "ms": 0.08724501822143793
+  },
+  {
+   "operation": "attention",
+   "rows": 1024,
+   "tiles": [
+    64,
+    32
+   ],
+   "same_bits": false,
+   "ms": 0.0693189213052392
+  },
+  {
+   "operation": "attention",
+   "rows": 1024,
+   "tiles": [
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.06425101310014725
+  },
+  {
+   "operation": "attention",
+   "rows": 1024,
+   "tiles": [
+    64,
+    128
+   ],
+   "same_bits": false,
+   "ms": 0.08920999243855476
+  },
+  {
+   "operation": "attention",
+   "rows": 1024,
+   "tiles": [
+    128,
+    32
+   ],
+   "same_bits": false,
+   "ms": 0.09350292384624481
+  },
+  {
+   "operation": "attention",
+   "rows": 1024,
+   "tiles": [
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.09560200851410627
+  },
+  {
+   "operation": "attention",
+   "rows": 1024,
+   "tiles": [
+    128,
+    128
+   ],
+   "same_bits": false,
+   "ms": 0.11901301331818104
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1,
+   "tiles": "stock",
+   "ms": 0.022144988179206848,
+   "same_bits": true
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1,
+   "tiles": "grouped_mm",
+   "ms": 0.03692996688187122,
+   "same_bits": true
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1,
+   "tiles": [
+    16,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03634602762758732
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1,
+   "tiles": [
+    16,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.040884013287723064
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1,
+   "tiles": [
+    16,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.037763966247439384
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1,
+   "tiles": [
+    32,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03966200165450573
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1,
+   "tiles": [
+    64,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03650703001767397
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1,
+   "tiles": [
+    64,
+    128,
+    32
+   ],
+   "same_bits": true,
+   "ms": 0.042184023186564445
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1,
+   "tiles": [
+    64,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.036915065720677376
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1,
+   "tiles": [
+    64,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.037803081795573235
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1,
+   "tiles": [
+    64,
+    256,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04142802208662033
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1,
+   "tiles": [
+    128,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.043237931095063686
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1,
+   "tiles": [
+    128,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.04463596269488335
+  },
+  {
+   "operation": "o_proj",
+   "rows": 16,
+   "tiles": "stock",
+   "ms": 0.02204393967986107,
+   "same_bits": true
+  },
+  {
+   "operation": "o_proj",
+   "rows": 16,
+   "tiles": "grouped_mm",
+   "ms": 0.03661902155727148,
+   "same_bits": true
+  },
+  {
+   "operation": "o_proj",
+   "rows": 16,
+   "tiles": [
+    16,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.035939039662480354
+  },
+  {
+   "operation": "o_proj",
+   "rows": 16,
+   "tiles": [
+    16,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04184001591056585
+  },
+  {
+   "operation": "o_proj",
+   "rows": 16,
+   "tiles": [
+    16,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.03762706182897091
+  },
+  {
+   "operation": "o_proj",
+   "rows": 16,
+   "tiles": [
+    32,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03936199937015772
+  },
+  {
+   "operation": "o_proj",
+   "rows": 16,
+   "tiles": [
+    64,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.0351910712197423
+  },
+  {
+   "operation": "o_proj",
+   "rows": 16,
+   "tiles": [
+    64,
+    128,
+    32
+   ],
+   "same_bits": true,
+   "ms": 0.04016002640128136
+  },
+  {
+   "operation": "o_proj",
+   "rows": 16,
+   "tiles": [
+    64,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.0372669892385602
+  },
+  {
+   "operation": "o_proj",
+   "rows": 16,
+   "tiles": [
+    64,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.03763299901038408
+  },
+  {
+   "operation": "o_proj",
+   "rows": 16,
+   "tiles": [
+    64,
+    256,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04078797064721584
+  },
+  {
+   "operation": "o_proj",
+   "rows": 16,
+   "tiles": [
+    128,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04283303860574961
+  },
+  {
+   "operation": "o_proj",
+   "rows": 16,
+   "tiles": [
+    128,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.04458392504602671
+  },
+  {
+   "operation": "o_proj",
+   "rows": 64,
+   "tiles": "stock",
+   "ms": 0.02259307075291872,
+   "same_bits": true
+  },
+  {
+   "operation": "o_proj",
+   "rows": 64,
+   "tiles": "grouped_mm",
+   "ms": 0.037485966458916664,
+   "same_bits": true
+  },
+  {
+   "operation": "o_proj",
+   "rows": 64,
+   "tiles": [
+    16,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.0362698920071125
+  },
+  {
+   "operation": "o_proj",
+   "rows": 64,
+   "tiles": [
+    16,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.041599967516958714
+  },
+  {
+   "operation": "o_proj",
+   "rows": 64,
+   "tiles": [
+    16,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.03880599979311228
+  },
+  {
+   "operation": "o_proj",
+   "rows": 64,
+   "tiles": [
+    32,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04002591595053673
+  },
+  {
+   "operation": "o_proj",
+   "rows": 64,
+   "tiles": [
+    64,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03694288898259401
+  },
+  {
+   "operation": "o_proj",
+   "rows": 64,
+   "tiles": [
+    64,
+    128,
+    32
+   ],
+   "same_bits": true,
+   "ms": 0.04154699854552746
+  },
+  {
+   "operation": "o_proj",
+   "rows": 64,
+   "tiles": [
+    64,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.036202953197062016
+  },
+  {
+   "operation": "o_proj",
+   "rows": 64,
+   "tiles": [
+    64,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.03612600266933441
+  },
+  {
+   "operation": "o_proj",
+   "rows": 64,
+   "tiles": [
+    64,
+    256,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.039192033000290394
+  },
+  {
+   "operation": "o_proj",
+   "rows": 64,
+   "tiles": [
+    128,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04254002124071121
+  },
+  {
+   "operation": "o_proj",
+   "rows": 64,
+   "tiles": [
+    128,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.04445400554686785
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1024,
+   "tiles": "stock",
+   "ms": 0.030300929211080074,
+   "same_bits": true
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1024,
+   "tiles": "grouped_mm",
+   "ms": 0.05232903640717268,
+   "same_bits": true
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1024,
+   "tiles": [
+    16,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.08799589704722166
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1024,
+   "tiles": [
+    16,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.08044694550335407
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1024,
+   "tiles": [
+    16,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.08190306834876537
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1024,
+   "tiles": [
+    32,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.06111105903983116
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1024,
+   "tiles": [
+    64,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.046629924327135086
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1024,
+   "tiles": [
+    64,
+    128,
+    32
+   ],
+   "same_bits": true,
+   "ms": 0.05043996497988701
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1024,
+   "tiles": [
+    64,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.043934909626841545
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1024,
+   "tiles": [
+    64,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.04531408194452524
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1024,
+   "tiles": [
+    64,
+    256,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04133500624448061
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1024,
+   "tiles": [
+    128,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04126993007957935
+  },
+  {
+   "operation": "o_proj",
+   "rows": 1024,
+   "tiles": [
+    128,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.04445493686944246
+  },
+  {
+   "operation": "router",
+   "rows": 1,
+   "tiles": "stock",
+   "ms": 0.02171797677874565,
+   "same_bits": true
+  },
+  {
+   "operation": "router",
+   "rows": 1,
+   "tiles": "grouped_mm",
+   "ms": 0.036375015042722225,
+   "same_bits": true
+  },
+  {
+   "operation": "router",
+   "rows": 1,
+   "tiles": [
+    16,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.035980017855763435
+  },
+  {
+   "operation": "router",
+   "rows": 1,
+   "tiles": [
+    16,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04155503120273352
+  },
+  {
+   "operation": "router",
+   "rows": 1,
+   "tiles": [
+    16,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.039650010876357555
+  },
+  {
+   "operation": "router",
+   "rows": 1,
+   "tiles": [
+    32,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.040011946111917496
+  },
+  {
+   "operation": "router",
+   "rows": 1,
+   "tiles": [
+    64,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03639806527644396
+  },
+  {
+   "operation": "router",
+   "rows": 1,
+   "tiles": [
+    64,
+    128,
+    32
+   ],
+   "same_bits": true,
+   "ms": 0.040237908251583576
+  },
+  {
+   "operation": "router",
+   "rows": 1,
+   "tiles": [
+    64,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03604998346418142
+  },
+  {
+   "operation": "router",
+   "rows": 1,
+   "tiles": [
+    64,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.03822799772024155
+  },
+  {
+   "operation": "router",
+   "rows": 1,
+   "tiles": [
+    64,
+    256,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04243908915668726
+  },
+  {
+   "operation": "router",
+   "rows": 1,
+   "tiles": [
+    128,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04262395668774843
+  },
+  {
+   "operation": "router",
+   "rows": 1,
+   "tiles": [
+    128,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.0445130281150341
+  },
+  {
+   "operation": "router",
+   "rows": 16,
+   "tiles": "stock",
+   "ms": 0.021601910702884197,
+   "same_bits": true
+  },
+  {
+   "operation": "router",
+   "rows": 16,
+   "tiles": "grouped_mm",
+   "ms": 0.03555405419319868,
+   "same_bits": true
+  },
+  {
+   "operation": "router",
+   "rows": 16,
+   "tiles": [
+    16,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.035168020986020565
+  },
+  {
+   "operation": "router",
+   "rows": 16,
+   "tiles": [
+    16,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.040672020986676216
+  },
+  {
+   "operation": "router",
+   "rows": 16,
+   "tiles": [
+    16,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.03963196650147438
+  },
+  {
+   "operation": "router",
+   "rows": 16,
+   "tiles": [
+    32,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04018307663500309
+  },
+  {
+   "operation": "router",
+   "rows": 16,
+   "tiles": [
+    64,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03567792009562254
+  },
+  {
+   "operation": "router",
+   "rows": 16,
+   "tiles": [
+    64,
+    128,
+    32
+   ],
+   "same_bits": true,
+   "ms": 0.04044291563332081
+  },
+  {
+   "operation": "router",
+   "rows": 16,
+   "tiles": [
+    64,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03754696808755398
+  },
+  {
+   "operation": "router",
+   "rows": 16,
+   "tiles": [
+    64,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.03923394251614809
+  },
+  {
+   "operation": "router",
+   "rows": 16,
+   "tiles": [
+    64,
+    256,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04403002094477415
+  },
+  {
+   "operation": "router",
+   "rows": 16,
+   "tiles": [
+    128,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04272896330803633
+  },
+  {
+   "operation": "router",
+   "rows": 16,
+   "tiles": [
+    128,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.04583294503390789
+  },
+  {
+   "operation": "router",
+   "rows": 64,
+   "tiles": "stock",
+   "ms": 0.022163032554090023,
+   "same_bits": true
+  },
+  {
+   "operation": "router",
+   "rows": 64,
+   "tiles": "grouped_mm",
+   "ms": 0.03565207589417696,
+   "same_bits": true
+  },
+  {
+   "operation": "router",
+   "rows": 64,
+   "tiles": [
+    16,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.035223085433244705
+  },
+  {
+   "operation": "router",
+   "rows": 64,
+   "tiles": [
+    16,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03945804201066494
+  },
+  {
+   "operation": "router",
+   "rows": 64,
+   "tiles": [
+    16,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.03797898534685373
+  },
+  {
+   "operation": "router",
+   "rows": 64,
+   "tiles": [
+    32,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.038436963222920895
+  },
+  {
+   "operation": "router",
+   "rows": 64,
+   "tiles": [
+    64,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.033866032026708126
+  },
+  {
+   "operation": "router",
+   "rows": 64,
+   "tiles": [
+    64,
+    128,
+    32
+   ],
+   "same_bits": true,
+   "ms": 0.038555008359253407
+  },
+  {
+   "operation": "router",
+   "rows": 64,
+   "tiles": [
+    64,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03616302274167538
+  },
+  {
+   "operation": "router",
+   "rows": 64,
+   "tiles": [
+    64,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.035920063965022564
+  },
+  {
+   "operation": "router",
+   "rows": 64,
+   "tiles": [
+    64,
+    256,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.040773069486021996
+  },
+  {
+   "operation": "router",
+   "rows": 64,
+   "tiles": [
+    128,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.040387967601418495
+  },
+  {
+   "operation": "router",
+   "rows": 64,
+   "tiles": [
+    128,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.042588915675878525
+  },
+  {
+   "operation": "router",
+   "rows": 1024,
+   "tiles": "stock",
+   "ms": 0.022061052732169628,
+   "same_bits": true
+  },
+  {
+   "operation": "router",
+   "rows": 1024,
+   "tiles": "grouped_mm",
+   "ms": 0.03575393930077553,
+   "same_bits": true
+  },
+  {
+   "operation": "router",
+   "rows": 1024,
+   "tiles": [
+    16,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03431795630604029
+  },
+  {
+   "operation": "router",
+   "rows": 1024,
+   "tiles": [
+    16,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04044699016958475
+  },
+  {
+   "operation": "router",
+   "rows": 1024,
+   "tiles": [
+    16,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.03803102299571037
+  },
+  {
+   "operation": "router",
+   "rows": 1024,
+   "tiles": [
+    32,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03905594348907471
+  },
+  {
+   "operation": "router",
+   "rows": 1024,
+   "tiles": [
+    64,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03404589369893074
+  },
+  {
+   "operation": "router",
+   "rows": 1024,
+   "tiles": [
+    64,
+    128,
+    32
+   ],
+   "same_bits": true,
+   "ms": 0.039341975934803486
+  },
+  {
+   "operation": "router",
+   "rows": 1024,
+   "tiles": [
+    64,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.03703904803842306
+  },
+  {
+   "operation": "router",
+   "rows": 1024,
+   "tiles": [
+    64,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.036158948205411434
+  },
+  {
+   "operation": "router",
+   "rows": 1024,
+   "tiles": [
+    64,
+    256,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.042275991290807724
+  },
+  {
+   "operation": "router",
+   "rows": 1024,
+   "tiles": [
+    128,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.04345993511378765
+  },
+  {
+   "operation": "router",
+   "rows": 1024,
+   "tiles": [
+    128,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.04340591840445995
+  },
+  {
+   "operation": "lm_head",
+   "rows": 1,
+   "tiles": "stock",
+   "ms": 0.07160298991948366,
+   "same_bits": true
+  },
+  {
+   "operation": "lm_head",
+   "rows": 1,
+   "tiles": "grouped_mm",
+   "ms": 0.12725195847451687,
+   "same_bits": true
+  },
+  {
+   "operation": "lm_head",
+   "rows": 1,
+   "tiles": [
+    16,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.07912400178611279
+  },
+  {
+   "operation": "lm_head",
+   "rows": 1,
+   "tiles": [
+    16,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.08125207386910915
+  },
+  {
+   "operation": "lm_head",
+   "rows": 1,
+   "tiles": [
+    16,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.07903098594397306
+  },
+  {
+   "operation": "lm_head",
+   "rows": 1,
+   "tiles": [
+    32,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.07970200385898352
+  },
+  {
+   "operation": "lm_head",
+   "rows": 1,
+   "tiles": [
+    64,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.08425908163189888
+  },
+  {
+   "operation": "lm_head",
+   "rows": 1,
+   "tiles": [
+    64,
+    128,
+    32
+   ],
+   "same_bits": true,
+   "ms": 0.08756504394114017
+  },
+  {
+   "operation": "lm_head",
+   "rows": 1,
+   "tiles": [
+    64,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.0793220242485404
+  },
+  {
+   "operation": "lm_head",
+   "rows": 1,
+   "tiles": [
+    64,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.08077290840446949
+  },
+  {
+   "operation": "lm_head",
+   "rows": 1,
+   "tiles": [
+    64,
+    256,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.08552393410354853
+  },
+  {
+   "operation": "lm_head",
+   "rows": 1,
+   "tiles": [
+    128,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.09219406638294458
+  },
+  {
+   "operation": "lm_head",
+   "rows": 1,
+   "tiles": [
+    128,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.08736597374081612
+  },
+  {
+   "operation": "lm_head",
+   "rows": 16,
+   "tiles": "stock",
+   "ms": 0.07259100675582886,
+   "same_bits": true
+  },
+  {
+   "operation": "lm_head",
+   "rows": 16,
+   "tiles": "grouped_mm",
+   "ms": 0.11585198808461428,
+   "same_bits": true
+  },
+  {
+   "operation": "lm_head",
+   "rows": 16,
+   "tiles": [
+    16,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.0821560388430953
+  },
+  {
+   "operation": "lm_head",
+   "rows": 16,
+   "tiles": [
+    16,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.08139095734804869
+  },
+  {
+   "operation": "lm_head",
+   "rows": 16,
+   "tiles": [
+    16,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.08120702113956213
+  },
+  {
+   "operation": "lm_head",
+   "rows": 16,
+   "tiles": [
+    32,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.08293497376143932
+  },
+  {
+   "operation": "lm_head",
+   "rows": 16,
+   "tiles": [
+    64,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.08532893843948841
+  },
+  {
+   "operation": "lm_head",
+   "rows": 16,
+   "tiles": [
+    64,
+    128,
+    32
+   ],
+   "same_bits": true,
+   "ms": 0.08980708662420511
+  },
+  {
+   "operation": "lm_head",
+   "rows": 16,
+   "tiles": [
+    64,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.08028792217373848
+  },
+  {
+   "operation": "lm_head",
+   "rows": 16,
+   "tiles": [
+    64,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.0826029572635889
+  },
+  {
+   "operation": "lm_head",
+   "rows": 16,
+   "tiles": [
+    64,
+    256,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.08868100121617317
+  },
+  {
+   "operation": "lm_head",
+   "rows": 16,
+   "tiles": [
+    128,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.0935910502448678
+  },
+  {
+   "operation": "lm_head",
+   "rows": 16,
+   "tiles": [
+    128,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.08887797594070435
+  },
+  {
+   "operation": "lm_head",
+   "rows": 64,
+   "tiles": "stock",
+   "ms": 0.07263501174747944,
+   "same_bits": true
+  },
+  {
+   "operation": "lm_head",
+   "rows": 64,
+   "tiles": "grouped_mm",
+   "ms": 0.09633589070290327,
+   "same_bits": true
+  },
+  {
+   "operation": "lm_head",
+   "rows": 64,
+   "tiles": [
+    16,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.12618605978786945
+  },
+  {
+   "operation": "lm_head",
+   "rows": 64,
+   "tiles": [
+    16,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.11169502977281809
+  },
+  {
+   "operation": "lm_head",
+   "rows": 64,
+   "tiles": [
+    16,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.12081698514521122
+  },
+  {
+   "operation": "lm_head",
+   "rows": 64,
+   "tiles": [
+    32,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.09789597243070602
+  },
+  {
+   "operation": "lm_head",
+   "rows": 64,
+   "tiles": [
+    64,
+    64,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.08564605377614498
+  },
+  {
+   "operation": "lm_head",
+   "rows": 64,
+   "tiles": [
+    64,
+    128,
+    32
+   ],
+   "same_bits": true,
+   "ms": 0.09140698239207268
+  },
+  {
+   "operation": "lm_head",
+   "rows": 64,
+   "tiles": [
+    64,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.08275103755295277
+  },
+  {
+   "operation": "lm_head",
+   "rows": 64,
+   "tiles": [
+    64,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.08305301889777184
+  },
+  {
+   "operation": "lm_head",
+   "rows": 64,
+   "tiles": [
+    64,
+    256,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.0876809936016798
+  },
+  {
+   "operation": "lm_head",
+   "rows": 64,
+   "tiles": [
+    128,
+    128,
+    64
+   ],
+   "same_bits": true,
+   "ms": 0.09243807289749384
+  },
+  {
+   "operation": "lm_head",
+   "rows": 64,
+   "tiles": [
+    128,
+    128,
+    128
+   ],
+   "same_bits": true,
+   "ms": 0.08948496542870998
+  }
+ ]
+}

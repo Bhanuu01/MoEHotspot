@@ -64,7 +64,7 @@ enough? A null result is a result and gets reported. The design below was writte
 | OLMoE's shapes in all tests (also with clamped q, k, v) | [x] on the CPU; found and fixed an autograd error with clamped q, k, v |
 | Tests of the training code | [x] 35 of 35 on the CPU; on the GPU with `queue13/10` |
 | Analysis | [x] written, 6 tests |
-| Stress test and equality suites on the real OLMoE | [ ] `queue13/10`, job 27105659 |
-| Pilot: 1 seed, 20 steps, `invariant` and `stock`, for time and memory | [ ] `queue13/20` |
-| Steps 2 and 3 on OLMoE, the third model | [ ] `queue13/30` |
+| Stress test and equality suites on the real OLMoE | [x] 21,184 cases, 0 differ; `kernels` 64/64 in every comparison, job 27105659 |
+| Pilot: 1 seed, 20 steps, `invariant` and `stock`, for time and memory | [ ] `queue14/10` (first try out of memory, log 139) |
+| Steps 2 and 3 on OLMoE, the third model | [x] all checks, 3 speed processes, job 27105659 |
 | Full run: 4 arms x 3 seeds; number of steps set from the pilot | [ ] |

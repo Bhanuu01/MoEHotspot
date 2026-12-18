@@ -1179,4 +1179,117 @@ Relative error of a row against FP64, mean / largest, over three layers.
 | router | 1.6543e-03 / 2.0191e-03 | 1.6543e-03 / 2.0191e-03 | 1.6543e-03 / 2.0191e-03 |
 | lm_head | 1.6606e-03 / 1.6710e-03 | 1.6606e-03 / 1.6710e-03 | 1.6606e-03 / 1.6710e-03 |
 
+## 22. One pass against decoding, which parts differ: OLMoE (section 139)
+
+#### OLMoE-1B-7B-0924-Instruct: which part of the one-pass forward differs from decoding?
+
+64 GSM8K sequences, 6995 tokens up to the first EOS, NVIDIA H200, attention backend pinned. T2 equals the sampler's own log-probs bit for bit: True. Intervals: 95% bootstrap over prompts. Effects saturate, so they do not add up.
+
+| switched to decode arithmetic | mean abs log-prob difference | relative to one pass | tokens bit-equal % | KL(decode, this) | top-1 differs % | routing flips % | p99 | max | ratio outside 0.5-2 % | prompts all bits equal |
+|---|---|---|---|---|---|---|---|---|---|---|
+| one pass (nothing switched) | 3.68e-03 [2.59e-03, 4.89e-03] | 1.00 [1.00, 1.00] | 57.9 [49.2, 66.6] | 2.39e-04 [1.48e-04, 3.45e-04] | 0.10 [0.04, 0.18] | 0.85 [0.58, 1.15] | 0.094 | 0.95 | 0.01 | 12/64 |
+| attention | 3.68e-03 [2.59e-03, 4.89e-03] | 1.00 [1.00, 1.00] | 57.9 [49.2, 66.6] | 2.39e-04 [1.48e-04, 3.45e-04] | 0.10 [0.04, 0.18] | 0.85 [0.58, 1.15] | 0.094 | 0.95 | 0.01 | 12/64 |
+| dense layers | 3.68e-03 [2.59e-03, 4.89e-03] | 1.00 [1.00, 1.00] | 57.9 [49.2, 66.6] | 2.39e-04 [1.48e-04, 3.45e-04] | 0.10 [0.04, 0.18] | 0.85 [0.58, 1.15] | 0.094 | 0.95 | 0.01 | 12/64 |
+| router | 3.68e-03 [2.59e-03, 4.89e-03] | 1.00 [1.00, 1.00] | 57.9 [49.2, 66.6] | 2.39e-04 [1.48e-04, 3.45e-04] | 0.10 [0.04, 0.18] | 0.85 [0.58, 1.15] | 0.094 | 0.95 | 0.01 | 12/64 |
+| experts | 3.68e-03 [2.59e-03, 4.89e-03] | 1.00 [1.00, 1.00] | 57.9 [49.2, 66.6] | 2.39e-04 [1.48e-04, 3.45e-04] | 0.10 [0.04, 0.18] | 0.85 [0.58, 1.15] | 0.094 | 0.95 | 0.01 | 12/64 |
+| norms | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 100.0 [100.0, 100.0] | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.000 | 0.00 | 0.00 | 64/64 |
+| all but attention | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 100.0 [100.0, 100.0] | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.000 | 0.00 | 0.00 | 64/64 |
+| all but dense layers | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 100.0 [100.0, 100.0] | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.000 | 0.00 | 0.00 | 64/64 |
+| all but router | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 100.0 [100.0, 100.0] | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.000 | 0.00 | 0.00 | 64/64 |
+| all but experts | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 100.0 [100.0, 100.0] | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.000 | 0.00 | 0.00 | 64/64 |
+| all but norms | 3.68e-03 [2.59e-03, 4.89e-03] | 1.00 [1.00, 1.00] | 57.9 [49.2, 66.6] | 2.39e-04 [1.48e-04, 3.45e-04] | 0.10 [0.04, 0.18] | 0.85 [0.58, 1.15] | 0.094 | 0.95 | 0.01 | 12/64 |
+| everything | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 100.0 [100.0, 100.0] | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.000 | 0.00 | 0.00 | 64/64 |
+
+Pairs, and the dense projections one at a time:
+
+| switched to decode arithmetic | mean abs log-prob difference | relative to one pass | tokens bit-equal % | KL(decode, this) | top-1 differs % | routing flips % | p99 | max | ratio outside 0.5-2 % | prompts all bits equal |
+|---|---|---|---|---|---|---|---|---|---|---|
+| attention + dense layers | 3.68e-03 [2.59e-03, 4.89e-03] | 1.00 [1.00, 1.00] | 57.9 [49.2, 66.6] | 2.39e-04 [1.48e-04, 3.45e-04] | 0.10 [0.04, 0.18] | 0.85 [0.58, 1.15] | 0.094 | 0.95 | 0.01 | 12/64 |
+| attention + router | 3.68e-03 [2.59e-03, 4.89e-03] | 1.00 [1.00, 1.00] | 57.9 [49.2, 66.6] | 2.39e-04 [1.48e-04, 3.45e-04] | 0.10 [0.04, 0.18] | 0.85 [0.58, 1.15] | 0.094 | 0.95 | 0.01 | 12/64 |
+| attention + experts | 3.68e-03 [2.59e-03, 4.89e-03] | 1.00 [1.00, 1.00] | 57.9 [49.2, 66.6] | 2.39e-04 [1.48e-04, 3.45e-04] | 0.10 [0.04, 0.18] | 0.85 [0.58, 1.15] | 0.094 | 0.95 | 0.01 | 12/64 |
+| attention + norms | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 100.0 [100.0, 100.0] | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.000 | 0.00 | 0.00 | 64/64 |
+| dense layers + router | 3.68e-03 [2.59e-03, 4.89e-03] | 1.00 [1.00, 1.00] | 57.9 [49.2, 66.6] | 2.39e-04 [1.48e-04, 3.45e-04] | 0.10 [0.04, 0.18] | 0.85 [0.58, 1.15] | 0.094 | 0.95 | 0.01 | 12/64 |
+| dense layers + experts | 3.68e-03 [2.59e-03, 4.89e-03] | 1.00 [1.00, 1.00] | 57.9 [49.2, 66.6] | 2.39e-04 [1.48e-04, 3.45e-04] | 0.10 [0.04, 0.18] | 0.85 [0.58, 1.15] | 0.094 | 0.95 | 0.01 | 12/64 |
+| dense layers + norms | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 100.0 [100.0, 100.0] | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.000 | 0.00 | 0.00 | 64/64 |
+| router + experts | 3.68e-03 [2.59e-03, 4.89e-03] | 1.00 [1.00, 1.00] | 57.9 [49.2, 66.6] | 2.39e-04 [1.48e-04, 3.45e-04] | 0.10 [0.04, 0.18] | 0.85 [0.58, 1.15] | 0.094 | 0.95 | 0.01 | 12/64 |
+| router + norms | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 100.0 [100.0, 100.0] | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.000 | 0.00 | 0.00 | 64/64 |
+| experts + norms | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 100.0 [100.0, 100.0] | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.000 | 0.00 | 0.00 | 64/64 |
+| q, k, v projections alone | 3.68e-03 [2.59e-03, 4.89e-03] | 1.00 [1.00, 1.00] | 57.9 [49.2, 66.6] | 2.39e-04 [1.48e-04, 3.45e-04] | 0.10 [0.04, 0.18] | 0.85 [0.58, 1.15] | 0.094 | 0.95 | 0.01 | 12/64 |
+| all but q, k, v projections | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 100.0 [100.0, 100.0] | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.000 | 0.00 | 0.00 | 64/64 |
+| output projection alone | 3.68e-03 [2.59e-03, 4.89e-03] | 1.00 [1.00, 1.00] | 57.9 [49.2, 66.6] | 2.39e-04 [1.48e-04, 3.45e-04] | 0.10 [0.04, 0.18] | 0.85 [0.58, 1.15] | 0.094 | 0.95 | 0.01 | 12/64 |
+| all but output projection | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 100.0 [100.0, 100.0] | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.000 | 0.00 | 0.00 | 64/64 |
+| lm_head alone | 3.68e-03 [2.59e-03, 4.89e-03] | 1.00 [1.00, 1.00] | 57.9 [49.2, 66.6] | 2.39e-04 [1.48e-04, 3.45e-04] | 0.10 [0.04, 0.18] | 0.85 [0.58, 1.15] | 0.094 | 0.95 | 0.01 | 12/64 |
+| all but lm_head | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 100.0 [100.0, 100.0] | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.000 | 0.00 | 0.00 | 64/64 |
+
+Reference arms:
+
+| switched to decode arithmetic | mean abs log-prob difference | relative to one pass | tokens bit-equal % | KL(decode, this) | top-1 differs % | routing flips % | p99 | max | ratio outside 0.5-2 % | prompts all bits equal |
+|---|---|---|---|---|---|---|---|---|---|---|
+| one pass twice | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 100.0 [100.0, 100.0] | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.000 | 0.00 | 0.00 | 64/64 |
+| decoding twice | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 100.0 [100.0, 100.0] | 0.00e+00 [0.00e+00, 0.00e+00] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.000 | 0.00 | 0.00 | 64/64 |
+| decoding, one embedding element moved one BF16 step | 1.64e-02 [1.42e-02, 1.86e-02] | 4.45 [3.38, 6.24] | 11.2 [4.8, 18.7] | 1.33e-03 [1.11e-03, 1.55e-03] | 0.71 [0.52, 0.92] | 4.43 [3.99, 4.83] | 0.225 | 2.40 | 0.03 | 5/64 |
+| one pass with decoding's expert choices forced | 2.22e-03 [1.65e-03, 2.83e-03] | 0.60 [0.53, 0.70] | 58.6 [50.0, 67.1] | 8.33e-05 [5.99e-05, 1.09e-04] | 0.09 [0.03, 0.16] | 0.00 [0.00, 0.00] | 0.068 | 0.19 | 0.00 | 12/64 |
+
+## 23. The invariant forward: OLMoE (section 139)
+
+##### OLMoE-1B-7B-0924-Instruct
+
+Sequences bit-equal to the same mode's one-pass forward (logits and all router logits).
+
+| computed as | stock (control) | minimal | grouped | kernels | kernels, batch 64 | kernels, about 2,050 tokens |
+| --- | --- | --- | --- | --- | --- | --- |
+| one pass, alone, again | 64/64 | 64/64 | 64/64 | 64/64 | 64/64 | 8/8 |
+| decoding, alone | 26/64 | 64/64 | 64/64 | 64/64 | 64/64 | 8/8 |
+| decoding, batched | 4/64 | 4/64 | 4/64 | 64/64 | 64/64 | 8/8 |
+| decoding, batched, shuffled | 4/64 | 4/64 | 4/64 | 64/64 | 64/64 | 8/8 |
+| decoding, batched, static cache | 4/64 | 4/64 | 4/64 | 64/64 | 64/64 | 8/8 |
+| one pass, batched | 4/64 | 4/64 | 4/64 | 64/64 | 64/64 | 8/8 |
+| prefill in two chunks | 64/64 | 64/64 | 64/64 | 64/64 | 64/64 | 8/8 |
+| decoding, batched, moehotspot experts | 4/64 | 4/64 | 4/64 | 64/64 | 64/64 | 8/8 |
+
+Distance between forwards: log-prob of the reference's most likely token, and KL.
+
+| run | pair | mean gap | largest gap | mean KL |
+| --- | --- | --- | --- | --- |
+| stock (control) | stock one pass to this one pass | 0 | 0 | 0 |
+| minimal | stock one pass to stock decoding | 0.00236 | 0.807 | 0.000242 |
+| minimal | stock one pass to this one pass | 0.0136 | 0.514 | 0.00175 |
+| grouped | stock one pass to stock decoding | 0.00236 | 0.807 | 0.000242 |
+| grouped | stock one pass to this one pass | 0.0136 | 0.514 | 0.00175 |
+| kernels | stock one pass to stock decoding | 0.00185 | 0.217 | 0.000181 |
+| kernels | stock one pass to this one pass | 0.0139 | 0.839 | 0.00188 |
+| kernels, batch 64 | stock one pass to stock decoding | 0.00236 | 0.807 | 0.000242 |
+| kernels, batch 64 | stock one pass to this one pass | 0.0147 | 0.869 | 0.00185 |
+| kernels, about 2,050 tokens | stock one pass to stock decoding | 0.0014 | 0.0718 | 4.42e-05 |
+| kernels, about 2,050 tokens | stock one pass to this one pass | 0.0382 | 0.686 | 0.00642 |
+
+One pass, ms (processes: 3; in brackets, time / stock's).
+
+| tokens | stock | minimal | grouped | kernels |
+| --- | --- | --- | --- | --- |
+| 256 | 16.37 | 16.44 (1.00x) | 16.33 (1.00x) | 16.79 (1.03x) |
+| 1024 | 17.51 | 17.71 (1.01x) | 17.71 (1.01x) | 18.02 (1.03x) |
+| 4096 | 40.21 | 40.37 (1.00x) | 40.52 (1.01x) | 37.89 (0.94x) |
+
+Decoding from a CUDA graph, prompt 128, ms per token (processes: 3).
+
+| batch | stock | minimal | grouped | kernels | stock + our experts | minimal + our experts | grouped + our experts | kernels + our experts |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 3.46 | 3.64 (1.05x) | 3.79 (1.10x) | 3.68 (1.06x) | 2.70 (0.78x) | 2.87 (0.83x) | 3.02 (0.87x) | 2.89 (0.84x) |
+| 16 | 6.99 | 6.81 (0.97x) | 6.99 (1.00x) | 6.78 (0.97x) | 5.15 (0.74x) | 4.99 (0.71x) | 5.15 (0.74x) | 4.99 (0.71x) |
+| 64 | 8.67 | 8.89 (1.03x) | 9.04 (1.04x) | 8.49 (0.98x) | 8.67 (1.00x) | 8.89 (1.03x) | 9.03 (1.04x) | 8.49 (0.98x) |
+
+Relative error of a row against FP64, mean / largest, over three layers.
+
+| operation | stock | grouped_mm | ours |
+| --- | --- | --- | --- |
+| norm | 2.3330e-03 / 4.3201e-03 | - | 2.3330e-03 / 4.3201e-03 |
+| q_proj | 1.6520e-03 / 2.1275e-03 | 1.6520e-03 / 2.1275e-03 | 1.6520e-03 / 2.1275e-03 |
+| k_proj | 1.6633e-03 / 2.0642e-03 | 1.6633e-03 / 2.0642e-03 | 1.6633e-03 / 2.0642e-03 |
+| v_proj | 1.6601e-03 / 2.0119e-03 | 1.6601e-03 / 2.0119e-03 | 1.6601e-03 / 2.0119e-03 |
+| attention | 1.7644e-03 / 7.6809e-03 | - | 1.7639e-03 / 8.5694e-03 |
+| o_proj | 1.6500e-03 / 2.5841e-03 | 1.6500e-03 / 2.5841e-03 | 1.6500e-03 / 2.5841e-03 |
+| router | 1.6459e-03 / 2.2539e-03 | 1.6459e-03 / 2.2539e-03 | 1.6459e-03 / 2.2539e-03 |
+| lm_head | 1.6538e-03 / 1.6981e-03 | 1.6538e-03 / 1.6981e-03 | 1.6538e-03 / 1.6981e-03 |
+
 Prior work on lossless BF16 weight compression (DFloat11, ZipNN, ZipServ) and the other references: `docs/references.md`.

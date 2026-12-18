@@ -36,9 +36,9 @@ def options(out, arm, **changes):
     return argparse.Namespace(**{**values, **changes})
 
 
-def sampled(model, routes, steps=8, seed=3):
+def sampled(model, routes, steps=8, seed=3, **how):
     noise = torch.Generator(device=model.device).manual_seed(seed)
-    return grpo.sample(model, routes, [Toy().prompt(i) for i in (0, 3, 1, 4)], steps, EOS, noise)
+    return grpo.sample(model, routes, [Toy().prompt(i) for i in (0, 3, 1, 4)], steps, EOS, noise, **how)
 
 
 # ---------------------------------------------------------------- task
@@ -183,7 +183,7 @@ def test_gradient_is_the_policy_gradient_whatever_the_micro_batch(device):
     """Against a plain FP32 computation, one sequence at a time without padding."""
     model = grpo.prepare(tiny(device, dtype=torch.float32), "stock")
     routes = grpo.Routes(model)
-    batch = sampled(model, routes)
+    batch = sampled(model, routes, use_graph=False)  # stock's FP32 experts copy from the CPU, which a graph cannot record
     advantage = torch.tensor([1.0, -0.5, 0.25, -1.5], device=device)
     total = int(batch["valid"].sum())
     expected = 0

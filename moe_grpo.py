@@ -157,7 +157,7 @@ def sample(model, routes, prompts, steps, eos, generator=None, use_graph=None):
         token = torch.where(done, 0, score.argmax(-1))
         for all_steps, now in ((tokens, token), (logps, token_logps(logits, token)), (valid, ~done)):
             all_steps.index_copy_(1, column, now[:, None])
-        done.logical_or_(torch.isin(token, eos))
+        done.logical_or_((token[:, None] == eos).any(1))  # isin may sort, which a graph cannot record
         feed.copy_(token[:, None])
         column.add_(1)
 
