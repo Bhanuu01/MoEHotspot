@@ -21,6 +21,9 @@ P=${OUT:-logs/consistency_$1_$(basename "$PWD" | sed 's/.*_//')}
 mkdir -p $P
 COMMON="--model /scratch/$USER/models/$MODEL --prompts $PROMPTS"
 nvidia-smi --query-gpu=name,driver_version --format=csv,noheader
+# The cluster cancels H200 jobs with low GPU use, so each run keeps its own record of it.
+nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used --format=csv,noheader -l 10 > $P/gpu_use_${SLURM_JOB_ID:-local}.csv &
+trap "kill $!" EXIT
 FAIL=0
 step() {  # step <output file> <command...>
   local out=$P/$1 name=${1%.*}; shift

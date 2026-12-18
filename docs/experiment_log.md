@@ -4074,6 +4074,7 @@ Lost: 30 of 64 sequences of the Mixtral breakdown, which saved only at the end. 
 Changes before any new job:
 - `moe_mismatch_components.py components --workers N`: N processes work on different sequences and share one copy of the weights. The module itself cannot be sent to another process, so each worker builds an empty model from the config and attaches the shared tensors.
 - Every finished sequence is saved at once in `<out>.parts`; a second run does only the missing ones, and refuses a folder made with other settings or other tokens.
-- Test: two workers, and a run with one sequence missing, give the one-process result bit for bit (Mixtral- and Qwen-shaped small models). Passed on a Mac CPU with a stand-in for one import; not yet on the cluster, whose login session stopped answering at about 04:20 ET. Sharing GPU memory between processes is untested until the next GPU job.
+- Test: two workers, and a run with one sequence missing, give the one-process result bit for bit (Mixtral- and Qwen-shaped small models). Passed on a Mac CPU with a stand-in for one import, and at 09:37 ET on the cluster's CPU with the real package (2 of 2, 102 s each; a first try with a 170 s limit timed out while importing and tested nothing). Sharing GPU memory between processes is untested until the next GPU job.
 - The per-configuration times are no longer saved: with several workers they would not be timings.
 - `jobs/consistency.sh` runs the breakdown first, with 6 workers.
+- `jobs/consistency.sh` writes GPU use and memory every 10 s to `gpu_use_<job>.csv`, so the next run shows whether low use was the cause.
