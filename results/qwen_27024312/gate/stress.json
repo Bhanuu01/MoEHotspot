@@ -1,0 +1,53 @@
+{
+ "model": "/scratch/sa9876/models/Qwen3-30B-A3B-Instruct-2507",
+ "cases": 27840,
+ "elements": 1556152320,
+ "mismatches": [],
+ "by_part": {
+  "C real calls (stock range)": {
+   "cases": 192,
+   "elements": 37748736,
+   "mismatches": 0
+  },
+  "C real calls": {
+   "cases": 576,
+   "elements": 12189696,
+   "mismatches": 0
+  },
+  "B grouped_mm": {
+   "cases": 6144,
+   "elements": 207618048,
+   "mismatches": 0
+  },
+  "B grouped_mm (stock range)": {
+   "cases": 6144,
+   "elements": 610271232,
+   "mismatches": 0
+  },
+  "A grouped_mm": {
+   "cases": 2880,
+   "elements": 97320960,
+   "mismatches": 0
+  },
+  "A grouped_mm (stock range)": {
+   "cases": 2880,
+   "elements": 286064640,
+   "mismatches": 0
+  },
+  "B batched_mm": {
+   "cases": 6144,
+   "elements": 207618048,
+   "mismatches": 0
+  },
+  "A batched_mm": {
+   "cases": 2880,
+   "elements": 97320960,
+   "mismatches": 0
+  }
+ },
+ "top_k": 8,
+ "gate_dtype": "torch.bfloat16",
+ "experts": 128,
+ "layers": 48,
+ "seconds": 410.8150374889374
+}

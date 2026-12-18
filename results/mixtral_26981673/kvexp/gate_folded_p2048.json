@@ -1,0 +1,39 @@
+{
+ "args": {
+  "model": "/scratch/sa9876/models/Mixtral-8x7B-Instruct-v0.1",
+  "batch_sizes": "8",
+  "prompt_length": 2048,
+  "new_tokens": 64,
+  "attn_backend": "efficient",
+  "configs": "stock,stock+fkv,ours+graph+fkv",
+  "json": "logs/kvexp_26981673/gate_folded_p2048.json"
+ },
+ "results": {
+  "8": {
+   "stock": {
+    "exact": true,
+    "logits_compared": 16384000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "stock+fkv": {
+    "exact": true,
+    "logits_compared": 16384000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "ours+graph+fkv": {
+    "exact": true,
+    "logits_compared": 16384000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   }
+  }
+ }
+}

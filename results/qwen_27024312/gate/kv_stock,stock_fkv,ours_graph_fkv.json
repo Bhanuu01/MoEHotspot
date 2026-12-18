@@ -1,0 +1,92 @@
+{
+ "args": {
+  "model": "/scratch/sa9876/models/Qwen3-30B-A3B-Instruct-2507",
+  "batch_sizes": "1,8,32",
+  "prompt_length": 128,
+  "new_tokens": 64,
+  "attn_backend": "efficient",
+  "configs": "stock,stock+fkv,ours+graph+fkv",
+  "ours": "package",
+  "json": "logs/qwen_27024312/kv_stock,stock_fkv,ours_graph_fkv.json"
+ },
+ "results": {
+  "1": {
+   "stock": {
+    "exact": true,
+    "logits_compared": 9723904,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "stock+fkv": {
+    "exact": true,
+    "logits_compared": 9723904,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "ours+graph+fkv": {
+    "exact": true,
+    "logits_compared": 9723904,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   }
+  },
+  "8": {
+   "stock": {
+    "exact": true,
+    "logits_compared": 77791232,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "stock+fkv": {
+    "exact": true,
+    "logits_compared": 77791232,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "ours+graph+fkv": {
+    "exact": true,
+    "logits_compared": 77791232,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   }
+  },
+  "32": {
+   "stock": {
+    "exact": true,
+    "logits_compared": 311164928,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "stock+fkv": {
+    "exact": true,
+    "logits_compared": 311164928,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "ours+graph+fkv": {
+    "exact": true,
+    "logits_compared": 311164928,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   }
+  }
+ }
+}

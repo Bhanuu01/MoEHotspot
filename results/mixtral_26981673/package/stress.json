@@ -1,0 +1,43 @@
+{
+ "cases": 72640,
+ "elements": 34415706112,
+ "mismatches": [],
+ "by_part": {
+  "C real calls": {
+   "cases": 640,
+   "elements": 189530112,
+   "mismatches": 0
+  },
+  "B grouped_mm": {
+   "cases": 24576,
+   "elements": 6492782592,
+   "mismatches": 0
+  },
+  "B grouped_mm rows>128": {
+   "cases": 24576,
+   "elements": 19377684480,
+   "mismatches": 0
+  },
+  "A grouped_mm": {
+   "cases": 7424,
+   "elements": 1961361408,
+   "mismatches": 0
+  },
+  "A grouped_mm rows>128": {
+   "cases": 7424,
+   "elements": 5853675520,
+   "mismatches": 0
+  },
+  "B batched_mm": {
+   "cases": 6144,
+   "elements": 415236096,
+   "mismatches": 0
+  },
+  "A batched_mm": {
+   "cases": 1856,
+   "elements": 125435904,
+   "mismatches": 0
+  }
+ },
+ "seconds": 226.44818472862244
+}

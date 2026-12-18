@@ -1,0 +1,4 @@
+batch,implementation,mean_first_diff,moe_backend,new_tokens,prompt_length,prompts,repeats,sequences_identical,status,total_s,total_samples_s,tpot_ms,ttft_ms,ttft_samples_ms,vllm
+1,vllm,41.0,auto,64,2048,saved,3,0/1,ok,0.58864,0.58878;0.58864;0.58849,7.7526,100.244,100.244;100.324;100.074,0.35.0
+8,vllm,52.1,auto,64,2048,saved,3,5/8,ok,2.08173,2.07827;3.19642;2.08173,21.5306,725.301,729.542;724.049;725.301,0.35.0
+32,vllm,55.9,auto,64,2048,saved,3,21/32,ok,4.46358,4.46614;4.46358;4.46317,25.6437,2850.588,2850.588;2841.507;2852.360,0.35.0

@@ -1,0 +1,169 @@
+{
+ "args": {
+  "model": "/scratch/sa9876/models/Mixtral-8x7B-Instruct-v0.1",
+  "batch_sizes": "1,4,16,64,96,128",
+  "prompt_length": 128,
+  "new_tokens": 64,
+  "attn_backend": "efficient",
+  "configs": "stock,stock+fkv,ours+graph+fkv",
+  "json": "logs/kvexp_26981673/gate_folded_p128.json"
+ },
+ "results": {
+  "1": {
+   "stock": {
+    "exact": true,
+    "logits_compared": 2048000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "stock+fkv": {
+    "exact": true,
+    "logits_compared": 2048000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "ours+graph+fkv": {
+    "exact": true,
+    "logits_compared": 2048000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   }
+  },
+  "4": {
+   "stock": {
+    "exact": true,
+    "logits_compared": 8192000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "stock+fkv": {
+    "exact": true,
+    "logits_compared": 8192000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "ours+graph+fkv": {
+    "exact": true,
+    "logits_compared": 8192000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   }
+  },
+  "16": {
+   "stock": {
+    "exact": true,
+    "logits_compared": 32768000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "stock+fkv": {
+    "exact": true,
+    "logits_compared": 32768000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "ours+graph+fkv": {
+    "exact": true,
+    "logits_compared": 32768000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   }
+  },
+  "64": {
+   "stock": {
+    "exact": true,
+    "logits_compared": 131072000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "stock+fkv": {
+    "exact": true,
+    "logits_compared": 131072000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "ours+graph+fkv": {
+    "exact": true,
+    "logits_compared": 131072000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   }
+  },
+  "96": {
+   "stock": {
+    "exact": true,
+    "logits_compared": 196608000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "stock+fkv": {
+    "exact": true,
+    "logits_compared": 196608000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "ours+graph+fkv": {
+    "exact": true,
+    "logits_compared": 196608000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   }
+  },
+  "128": {
+   "stock": {
+    "exact": true,
+    "logits_compared": 262144000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "stock+fkv": {
+    "exact": true,
+    "logits_compared": 262144000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   },
+   "ours+graph+fkv": {
+    "exact": true,
+    "logits_compared": 262144000,
+    "logits_differ": 0,
+    "first_step": null,
+    "max_abs": 0.0,
+    "tokens_differ": 0
+   }
+  }
+ }
+}
