@@ -96,13 +96,15 @@ Sequences whose logits and router logits are all bit-equal to the same model's o
 | prompt in two chunks | 0/64 | 64/64 |
 | decoding in batches with our expert kernels | 0/64 | 64/64 |
 
-Batches of 64 give the same result. The cost against stock, median of 3 processes: one pass 1.01-1.02x at
+Batches of 64 give the same result, and so do 8 sequences of about 2,050 tokens in batches of 4. The cost against stock, median of 3 processes: one pass 1.01-1.02x at
 256-4,096 tokens and 1.06x at 8,192; decoding from a CUDA graph 1.11x at batch 1, 0.98x at 16 and 0.89x at 64, or
 0.82x, 0.65x and 0.63x together with our expert kernels. The error against FP64 is the same as stock's.
 
 Two operations cause the difference on Mixtral: the attention projections, where the matrix library picks its
 algorithm from the shape, and RMSNorm, where PyTorch splits the sum over a row differently for different numbers of
-rows. `patch_invariant(model, "minimal")` changes only these; it is enough for one sequence at a time, not for
+rows. With the decode arithmetic in both, one sequence at a time, the one pass equals decoding on 64 of 64 sequences;
+with it in attention, router and experts instead, nothing changes
+([all 38 combinations](results/consistency_mixtral/components.md)). `patch_invariant(model, "minimal")` changes only these; it is enough for one sequence at a time, not for
 padded batches (4/64). Limits: the forward only (gradients are stock's, and training speed is not measured); the
 results are equal to each other, not to stock's; Qwen3 is tested on small models so far. Batch-invariant forwards
 exist in other projects ([docs/references.md](docs/references.md)).

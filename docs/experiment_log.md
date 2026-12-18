@@ -4084,3 +4084,14 @@ Changes before any new job:
 Both on commit 0f15e4f, H200 nodes gh121 and gh129, submitted 12:30 ET. Job 27032279 had been cancelled before it reached vLLM on Qwen, so processes 2 and 3 ran here.
 
 **vLLM on Qwen, 3 processes** (process 1 from job 27024312, another node): the processes agree within 1.1% at every batch size except 16, where process 3 measured 6.52 ms against 7.07 and 7.08. Table: `results/qwen_27024312/tables.md`. On the same filler prompts (prompt 128, batch 1-128) our static-cache loop takes 1.95-3.85x vLLM's time per token with the normal cache and 1.78-2.21x with the folded one. This replaces "about twice" from one process in section 133.
+
+**Mixtral, which parts make the one pass differ from decoding.** Job 27091195 completed in 58:29. Six processes shared one copy of the weights on the GPU (99 GiB at most), mean GPU use 95% during the consistency step. 64 GSM8K sequences, 8,020 tokens up to the first EOS, attention pinned, one sequence at a time. Files: `results/consistency_mixtral/components.{md,json,png}`; raw `components.pt` (68 MB, sha256 8c22f75a..., kept out of git).
+
+- Closure: with every part switched to decode arithmetic, logits and router logits equal decoding's bit for bit in 64 of 64 sequences. One pass repeated and decoding repeated are also 64 of 64, and T2 equals the sampler's log-probs bit for bit.
+- One pass against decoding: mean absolute log-prob difference 0.0278 [0.0238, 0.0321], largest 5.55; 1.84% of expert choices differ; the most likely token differs at 1.47% of positions. (Section 135's 0.0246 is another measure: the gap of the top-1 token's log-prob over all 128 positions.)
+- Attention, router, experts and lm_head alone change nothing: the results are those of the plain one pass.
+- Dense layers (q, k, v, o, lm_head) alone: 0.0115, 0.41x [0.33, 0.51]. Norms alone: 1.00x [0.97, 1.03]. **Both together: zero, 64 of 64.** Leaving out either one of q/k/v, o or norms leaves a difference; leaving out lm_head, router, experts or attention does not.
+- So the MoE parts do not create the difference on these inputs. They carry it on: forcing decoding's expert choices on the one pass leaves 0.40x [0.36, 0.45].
+- Sensitivity: one BF16 step in one embedding element, decoding otherwise unchanged, gives 0.63x [0.52, 0.75] of the one-pass difference (17 of 64 sequences unchanged).
+
+**Mixtral at 2,048-2,055 tokens** (the rerun of section 135): `kernels` 8 of 8 sequences bit-equal, logits and router logits, in all eight comparisons with batches of 4.

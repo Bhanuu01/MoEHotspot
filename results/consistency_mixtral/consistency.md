@@ -2,16 +2,16 @@
 
 Sequences bit-equal to the same mode's one-pass forward (logits and all router logits).
 
-| computed as | stock (control) | minimal | grouped | kernels | kernels, batch 64 | kernels, 276-955 tokens |
-| --- | --- | --- | --- | --- | --- | --- |
-| one pass, alone, again | 64/64 | 64/64 | 64/64 | 64/64 | 64/64 | 8/8 |
-| decoding, alone | 0/64 | 64/64 | 64/64 | 64/64 | 64/64 | 8/8 |
-| decoding, batched | 0/64 | 4/64 | 4/64 | 64/64 | 64/64 | 8/8 |
-| decoding, batched, shuffled | 0/64 | 4/64 | 4/64 | 64/64 | 64/64 | 8/8 |
-| decoding, batched, static cache | 0/64 | 4/64 | 4/64 | 64/64 | 64/64 | 8/8 |
-| one pass, batched | 0/64 | 0/64 | 4/64 | 64/64 | 64/64 | 8/8 |
-| prefill in two chunks | 0/64 | 64/64 | 64/64 | 64/64 | 64/64 | 8/8 |
-| decoding, batched, moehotspot experts | 0/64 | 4/64 | 4/64 | 64/64 | 64/64 | 8/8 |
+| computed as | stock (control) | minimal | grouped | kernels | kernels, batch 64 | kernels, 276-955 tokens | kernels, about 2,050 tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| one pass, alone, again | 64/64 | 64/64 | 64/64 | 64/64 | 64/64 | 8/8 | 8/8 |
+| decoding, alone | 0/64 | 64/64 | 64/64 | 64/64 | 64/64 | 8/8 | 8/8 |
+| decoding, batched | 0/64 | 4/64 | 4/64 | 64/64 | 64/64 | 8/8 | 8/8 |
+| decoding, batched, shuffled | 0/64 | 4/64 | 4/64 | 64/64 | 64/64 | 8/8 | 8/8 |
+| decoding, batched, static cache | 0/64 | 4/64 | 4/64 | 64/64 | 64/64 | 8/8 | 8/8 |
+| one pass, batched | 0/64 | 0/64 | 4/64 | 64/64 | 64/64 | 8/8 | 8/8 |
+| prefill in two chunks | 0/64 | 64/64 | 64/64 | 64/64 | 64/64 | 8/8 | 8/8 |
+| decoding, batched, moehotspot experts | 0/64 | 4/64 | 4/64 | 64/64 | 64/64 | 8/8 | 8/8 |
 
 Distance between forwards: log-prob of the reference's most likely token, and KL.
 
@@ -28,6 +28,8 @@ Distance between forwards: log-prob of the reference's most likely token, and KL
 | kernels, batch 64 | stock one pass to this one pass | 0.0225 | 2.51 | 0.00911 |
 | kernels, 276-955 tokens | stock one pass to stock decoding | 0.0106 | 0.147 | 0.000824 |
 | kernels, 276-955 tokens | stock one pass to this one pass | 0.0177 | 0.284 | 0.00199 |
+| kernels, about 2,050 tokens | stock one pass to stock decoding | 0.038 | 4.48 | 0.015 |
+| kernels, about 2,050 tokens | stock one pass to this one pass | 0.0276 | 0.725 | 0.00507 |
 
 One pass, ms (processes: 3; in brackets, time / stock's).
 

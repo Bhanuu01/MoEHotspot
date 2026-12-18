@@ -22,12 +22,12 @@ Both models, the same GSM8K questions, 64 sequences of 128 sampled tokens, atten
 
 | Needed | Mixtral-8x7B | Qwen3-30B-A3B |
 |---|---|---|
-| Closure: every part switched equals decoding bit for bit, all sequences | [ ] first version failed (RMSNorm was missing from the list); with it 30 of 30 sequences closed, then the job was cancelled and the data lost | [ ] |
-| Full factorial of the parts, and each dense projection alone | [ ] | [ ] |
+| Closure: every part switched equals decoding bit for bit, all sequences | [x] 64 of 64, job 27091195, commit 0f15e4f (first version failed: RMSNorm was missing from the list) | [ ] |
+| Full factorial of the parts, and each dense projection alone | [x] same file, `components.md` | [ ] |
 | Each part on identical inputs: share of bit-equal rows, relative error, every layer | [x] job 27032279, 988904d | [ ] without the norms only |
 | Other implementations of each part, and a sweep of the row count | [x] same file | [ ] |
-| Reference arms: one pass twice, decoding twice, one-ulp change, forced expert choices | [ ] | [ ] |
-| Saved per token: log-prob, KL, top-1, routing flips per layer, error per layer, router logits of both passes | [ ] | [ ] |
+| Reference arms: one pass twice, decoding twice, one-ulp change, forced expert choices | [x] same file | [ ] |
+| Saved per token: log-prob, KL, top-1, routing flips per layer, error per layer, router logits of both passes | [x] `components.pt` (68 MB, not in git) | [ ] |
 
 ## Step 3. A forward that is the same in one pass and in decoding
 
@@ -35,7 +35,7 @@ Both models, the same GSM8K questions, 64 sequences of 128 sampled tokens, atten
 |---|---|---|
 | Unit tests on the GPU | [x] 41 of 41, job 27032279 | same run, small Qwen-shaped models |
 | Equality suite for every mode: alone, batches of 16, shuffled, static cache, padded one pass, chunked prefill, our expert kernels | [x] `kernels` 64/64 everywhere, also at batch 64; `minimal`, `grouped` only unbatched | [ ] |
-| The same suite at about 2,050 tokens | [ ] done at 276-955 tokens (8/8) by mistake; rerun needed | [ ] |
+| The same suite at about 2,050 tokens | [x] 2,048-2,055 tokens, 8/8 in every comparison, job 27091195; also 276-955 tokens | [ ] |
 | The suite on stock must find differences (control) | [x] 0/64 in every comparison but the repeat | [ ] |
 | Error against FP64, stock / grouped_mm / ours | [x] | [ ] |
 | Tile sizes: same bits, and time | [x] | [ ] |
