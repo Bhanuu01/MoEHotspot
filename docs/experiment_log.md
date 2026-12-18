@@ -3904,3 +3904,23 @@ Prepared:
 
 The experiment log moved from `MoEHotspot_Torch_Setup.md` to `docs/experiment_log.md`.
 
+
+## 130. Job 26981673 done, Qwen gate failure, vLLM library fix (2026-12-17/18)
+
+Job 26981673 (`queue7`, gh121, 17:33-23:01 ET, all steps exit 0). Results are summarised here; the full tables go into NUMBERS.md once the vLLM rerun is in.
+- 90 package gate: 63 GPU tests passed, stress test 0/72,640 calls differ.
+- 94 KV caches: stock, expanded and ours all bit-exact at prompt 128 (batch 1-128) and 2048 (batch 8). The folded cache is bit-exact against stock with the SDPA backend pinned (`efficient`); in step 96 (default backend) folded and normal caches gave different tokens in some sequences, so the folded cache is exact only with the backend pinned.
+- 96 `generate()`: as shipped, decode time grows with batch (28.3 ms/token at batch 1, 466 at 32, 931 at 64, out of memory at 96 and 128; the batched_mm switch). With `moehotspot.patch()` only: 27.3-32.0 ms at every batch. `moehotspot.generate` (static cache, graph, capture time included): 10.7 ms at batch 1. SonicMoE: about 54 ms at every batch, but its autotuner's compile workers died (`ModuleNotFoundError: _sonic_moe_cuda_ac54cd5` in the forkserver) and 21-22 of 22 configs failed, so this is SonicMoE untuned; it is not a fair comparison.
+- 97 real text: our runs complete (batch 1: 3.33x per token over stock, tokens exact). All 9 vLLM runs failed.
+- 98 per-layer kernels on the same captured calls: our bit-exact fused kernel is faster than vLLM's Triton `fused_experts` at every batch (vLLM time / ours 1.01-1.20; batch 1: 170 vs 180 us, stock 349 us); vLLM is not bit-exact (relative L2 about 3e-3). The CuteDSL kernel failed at every point.
+
+Cause of the vLLM failures: FlashInfer's compiled ops (`moe_utils.so`) need `GLIBCXX_3.4.32`. Anaconda's `libstdc++.so.6.0.29`, which the venv's Python loads first, lacks it; the system `/usr/lib64/libstdc++.so.6.0.33` has it (checked with `ldd`). Fix: `export LD_PRELOAD=/usr/lib64/libstdc++.so.6` in every vLLM step (`tools/vllm_env.sh`, 97, 98 and Qwen 82).
+
+Qwen job 26990179 (gh121, 23:03-23:10 ET): the gate stopped the queue. Tuning and the stress test both failed in prompt building: `RuntimeError: Could not infer dtype of NoneType`. Qwen3's tokenizer has no BOS token (`bos_token_id` is None) and `real_text_prompts` always put one first. The KV check, which uses the filler prompts, ran: stock, expanded, ours and folded caches all bit-exact at batch 1-32. Fixes:
+- `real_text_prompts` puts BOS first only if the tokenizer has one. Checked on the cluster with the real tokenizers at every point the jobs use (17 points, filler and real text): Mixtral's prompts are identical to before, so earlier Mixtral results stay comparable; Qwen's are valid token ids of the right length.
+- `mixtral_generate_benchmark.py` no longer passes `pad_token_id=0` (a real token in Qwen's vocabulary): it uses the model's pad id, else its first EOS id.
+- Tests: `real_text_prompts` with and without BOS, and the pad id choice. CPU suite on the cluster: 83 passed, 3 skipped.
+
+The Qwen queue (`queue8`, 80 back in place) needs a new submission.
+
+`jobs/queue9/`, submitted as job 27023081 (owner's approval 2026-12-17, "Yes, fix and submit"): 90 gate (every compiled FlashInfer op must load in the job's environment, else the queue stops), 91 the vLLM half of 97 on the token ids job 26981673 saved, 92 step 98 again (capture redone, vLLM Triton and CuteDSL), 99 stop.

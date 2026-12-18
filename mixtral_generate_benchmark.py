@@ -53,6 +53,16 @@ def experts_for(model, name):
         model.set_experts_implementation(stock)
 
 
+def pad_token(model):
+    """The model's own pad id, else its (first) EOS id. Every row makes exactly the same number of
+    tokens (min_new_tokens == max_new_tokens), so no pad appears in the output either way."""
+    config = model.generation_config
+    if config.pad_token_id is not None:
+        return config.pad_token_id
+    eos = config.eos_token_id
+    return eos[0] if isinstance(eos, (list, tuple)) else eos
+
+
 def run(model, ids, new_tokens, name):
     """Returns (seconds, new tokens on the CPU)."""
     if ids.is_cuda:
@@ -61,7 +71,7 @@ def run(model, ids, new_tokens, name):
     if name.startswith("generate"):
         out = model.generate(ids, attention_mask=torch.ones_like(ids), max_new_tokens=new_tokens,
                              min_new_tokens=new_tokens, do_sample=False, use_cache=True,
-                             pad_token_id=0)[:, ids.shape[1]:]
+                             pad_token_id=pad_token(model))[:, ids.shape[1]:]
     else:
         out = moehotspot.generate(model, ids, new_tokens,
                                   kv_cache="folded" if name.endswith("+fkv") else "static")

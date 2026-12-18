@@ -71,10 +71,12 @@ def real_text_prompts(tokenizer, path, batch_size, target_length):
         rows = [json.loads(line) for line in handle]
     text = "\n\n".join(f"Question: {row['question']}\nAnswer: {row['answer']}" for row in rows)
     ids = tokenizer(text, add_special_tokens=False)["input_ids"]
-    window = target_length - 1  # room for BOS
+    # Each prompt starts with BOS if the model has one (Mixtral does, Qwen3 does not)
+    bos = [] if tokenizer.bos_token_id is None else [tokenizer.bos_token_id]
+    window = target_length - len(bos)
     if window < 1 or batch_size * window > len(ids):
         raise ValueError(f"{path} has {len(ids)} tokens; {batch_size} prompts of {target_length} need more")
-    return [[tokenizer.bos_token_id] + ids[i * window:(i + 1) * window] for i in range(batch_size)]
+    return [bos + ids[i * window:(i + 1) * window] for i in range(batch_size)]
 
 
 def make_prompts(tokenizer, batch_size, target_length, real_text=""):

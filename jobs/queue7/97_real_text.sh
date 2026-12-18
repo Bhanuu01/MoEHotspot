@@ -27,6 +27,9 @@ source logs/fused_best.env
       # /home is at its file quota: keep every vLLM and FlashInfer cache on /scratch (job 26412093)
       export VLLM_CACHE_ROOT=$XDG_CACHE_HOME/vllm TORCHINDUCTOR_CACHE_DIR=$XDG_CACHE_HOME/inductor
       export HOME=/scratch/$USER/moehotspot/home_vllm FLASHINFER_WORKSPACE_BASE=/scratch/$USER/moehotspot/home_vllm
+      # Anaconda's libstdc++ (6.0.29) lacks GLIBCXX_3.4.32, which FlashInfer's compiled ops need;
+      # the system one (6.0.33) has it (jobs 26981673 steps 97 and 98 failed on this)
+      export LD_PRELOAD=/usr/lib64/libstdc++.so.6
       mkdir -p "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$HOME"
       python mixtral_vllm_e2e.py --prompt-length $1 --batch-sizes $2 --tokens-dir $P/tokens_r$R \
         --output-csv $P/vllm_p$1_r$R.csv

@@ -3,6 +3,7 @@ import json
 
 import pytest
 import torch
+import transformers
 from helpers import mixtral_config
 from test_models import prompts, tiny
 
@@ -12,22 +13,35 @@ from mixtral_cuda_graph_decode_benchmark import cache_kind, parse_implementation
 
 
 class WordTokenizer:
-    bos_token_id = 1
+    def __init__(self, bos_token_id=1):
+        self.bos_token_id = bos_token_id
 
     def __call__(self, text, add_special_tokens):
         assert not add_special_tokens
         return {"input_ids": [2 + sum(map(ord, word)) for word in text.split()]}
 
 
-def test_real_text_prompts_are_disjoint_and_have_the_right_length(tmp_path):
+@pytest.mark.parametrize("bos", [1, None], ids=["with BOS (Mixtral)", "no BOS (Qwen3)"])
+def test_real_text_prompts_are_disjoint_and_have_the_right_length(tmp_path, bos):
     path = tmp_path / "test.jsonl"
     path.write_text("\n".join(json.dumps({"question": f"q{i} " * 5, "answer": f"a{i} b{i}"}) for i in range(40)))
-    ids = real_text_prompts(WordTokenizer(), path, 4, 50)
-    assert [len(row) for row in ids] == [50] * 4 and all(row[0] == 1 for row in ids)
+    tokenizer = WordTokenizer(bos)
+    ids = real_text_prompts(tokenizer, path, 4, 50)
+    assert [len(row) for row in ids] == [50] * 4
+    assert all(isinstance(t, int) for row in ids for t in row)  # job 26990179: None in the ids
+    head = 0 if bos is None else 1
+    assert all(row[:head] == [bos] * head for row in ids)
     text = "\n\n".join(f"Question: {'q%d ' % i * 5}\nAnswer: a{i} b{i}" for i in range(40))
-    assert sum((row[1:] for row in ids), []) == WordTokenizer()(text, False)["input_ids"][:4 * 49]
+    assert sum((row[head:] for row in ids), []) == tokenizer(text, False)["input_ids"][:4 * (50 - head)]
     with pytest.raises(ValueError, match="need more"):
-        real_text_prompts(WordTokenizer(), path, 400, 50)
+        real_text_prompts(tokenizer, path, 400, 50)
+
+
+@pytest.mark.parametrize("pad, eos, want", [(7, 2, 7), (None, 2, 2), (None, [5, 6], 5)])
+def test_generate_benchmark_pads_with_the_model_own_ids(pad, eos, want):
+    class Model:
+        generation_config = transformers.GenerationConfig(pad_token_id=pad, eos_token_id=eos)
+    assert bench.pad_token(Model()) == want
 
 
 @pytest.mark.parametrize("name", [n for n in bench.IMPLEMENTATIONS if "sonicmoe" not in n])
