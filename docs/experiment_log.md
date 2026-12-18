@@ -3924,3 +3924,5 @@ Qwen job 26990179 (gh121, 23:03-23:10 ET): the gate stopped the queue. Tuning an
 The Qwen queue (`queue8`, 80 back in place) needs a new submission.
 
 `jobs/queue9/`, submitted as job 27023081 (owner's approval 2026-12-17, "Yes, fix and submit"): 90 gate (every compiled FlashInfer op must load in the job's environment, else the queue stops), 91 the vLLM half of 97 on the token ids job 26981673 saved, 92 step 98 again (capture redone, vLLM Triton and CuteDSL), 99 stop.
+
+Qwen queue8 resubmitted as job 27024312 (owner, 2026-12-18: "Submit Qwen job"), with the BOS fix and the libstdc++ fix in 82.
