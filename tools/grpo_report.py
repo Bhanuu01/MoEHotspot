@@ -1,0 +1,152 @@
+"""Tables and figure of the training experiment (moe_grpo.py, step 4 of docs/results_checklist.md).
+
+Primary result: greedy test accuracy after the last step, each arm minus `stock`, paired by seed and by question.
+The interval resamples seeds and questions together; with k arms compared, each interval is at 1 - 0.05/k.
+Three seeds are few for a bootstrap, so every seed's difference is printed as well.
+
+Usage: python3 tools/grpo_report.py <folder with <arm>_s<seed>/>   -> <folder>/grpo.md, grpo.json, grpo.png
+"""
+import json
+import os
+import re
+import sys
+
+import numpy as np
+
+ARMS = ("stock", "corrected", "invariant", "replay")
+PER_RUN = {"arm", "seed", "out"}
+
+
+def table(head, rows):
+    return ["| " + " | ".join(map(str, r)) + " |" for r in (head, ["---"] * len(head), *rows)] + [""]
+
+
+def load(folder):
+    """{(arm, seed): {"steps": [...], "evals": [...]}}; refuses runs that cannot be compared."""
+    runs, configs = {}, {}
+    for name in sorted(os.listdir(folder)):
+        found = re.fullmatch(r"([a-z]+)_s(\d+)", name)
+        if not found or found[1] not in ARMS:
+            continue
+        key = found[1], int(found[2])
+        config = json.load(open(os.path.join(folder, name, "config.json")))
+        assert (config["arm"], config["seed"]) == key, f"{name} holds another run"
+        configs[key] = {k: v for k, v in config.items() if k not in PER_RUN}
+        lines = [json.loads(line) for line in open(os.path.join(folder, name, "log.jsonl"))]
+        steps = [line for line in lines if "reward" in line]
+        assert [line["step"] for line in steps] == list(range(len(steps))), f"{name}: steps missing or repeated"
+        runs[key] = {"steps": steps, "evals": [line for line in lines if "accuracy" in line]}
+    assert runs, f"no runs in {folder}"
+    first = next(iter(configs.values()))
+    assert all(c == first for c in configs.values()), "the runs have different settings"
+    assert len({len(r["steps"]) for r in runs.values()}) == 1, "the runs have different numbers of steps"
+    assert all(r["evals"][-1]["step"] == len(r["steps"]) for r in runs.values()), "a run has no final evaluation"
+    for (arm, seed), r in runs.items():
+        assert arm != "invariant" or all(s["gap_max"] == 0 for s in r["steps"]), f"invariant_s{seed}: log-probs differ"
+    return runs, first
+
+
+def interval(difference, level=0.95, draws=20_000, seed=0):
+    """Mean and percentile interval of a (seeds, questions) array, both resampled."""
+    rng = np.random.default_rng(seed)
+    seeds, questions = difference.shape
+    # How often each question is drawn is all a resampled mean needs.
+    weight = rng.multinomial(questions, np.full(questions, 1 / questions), size=draws) / questions
+    per_seed = weight @ difference.T
+    picked = np.take_along_axis(per_seed, rng.integers(seeds, size=(draws, seeds)), axis=1).mean(1)
+    low, high = np.quantile(picked, [(1 - level) / 2, (1 + level) / 2])
+    return float(difference.mean()), float(low), float(high)
+
+
+def compare(runs):
+    """Each arm against stock on the seeds both have, and each arm against its own start."""
+    last = {k: np.array(r["evals"][-1]["right"], float) for k, r in runs.items()}
+    start = {k: np.array(r["evals"][0]["right"], float) for k, r in runs.items()}
+    arms = [a for a in ARMS if any(k[0] == a for k in runs)]
+    others, result = [a for a in arms if a != "stock"], {}
+    for arm in arms:
+        seeds = [s for a, s in runs if a == arm]
+        gain = np.stack([last[arm, s] - start[arm, s] for s in seeds])
+        result[arm] = {"seeds": seeds, "start": float(np.mean([start[arm, s].mean() for s in seeds])),
+                       "final": [float(last[arm, s].mean()) for s in seeds], "gain": interval(gain)}
+        shared = [s for s in seeds if ("stock", s) in runs]
+        if arm != "stock" and shared:
+            d = np.stack([last[arm, s] - last["stock", s] for s in shared])
+            result[arm]["against_stock"] = {"per_seed": d.mean(1).tolist(), "level": 1 - 0.05 / len(others),
+                                            "interval": interval(d, 1 - 0.05 / len(others))}
+    return result
+
+
+def per_step(runs, arm):
+    """Means over all steps and seeds of one arm; the largest for gap_max."""
+    steps = [s for (a, _), r in runs.items() if a == arm for s in r["steps"]]
+    mean = lambda k: float(np.mean([s[k] for s in steps]))
+    return {"gap_max": max(s["gap_max"] for s in steps), "peak_gib": max(s.get("peak_gib", 0) for s in steps),
+            **{k: mean(k) for k in ("reward", "gap_mean", "equal", "flips", "grad_norm", "length", "useful_groups",
+                                    "sample_s", "train_s", "update_s")}}
+
+
+def report(runs, config):
+    result, points = compare(runs), lambda x: f"{100 * x:+.2f}"
+    count, steps = runs[next(iter(runs))]["evals"][-1]["questions"], len(next(iter(runs.values()))["steps"])
+    out = [f"### GRPO on {os.path.basename(config['model'])}, {steps} steps", "",
+           f"{config['questions']} questions x {config['group']} samples per step, learning rate {config['lr']}, "
+           f"{count} held-out test questions, greedy.", "",
+           "Accuracy after the last step, in points; brackets: seeds and questions resampled.", ""]
+    rows = []
+    for arm, r in result.items():
+        d = r.get("against_stock")
+        rows.append([arm, len(r["seeds"]), f"{100 * r['start']:.2f}", " / ".join(f"{100 * x:.2f}" for x in r["final"]),
+                     "{} [{}, {}]".format(*map(points, r["gain"])),
+                     "{} [{}, {}]".format(*map(points, d["interval"])) if d else "-",
+                     " / ".join(map(points, d["per_seed"])) if d else "-"])
+    level = next((100 * r["against_stock"]["level"] for r in result.values() if "against_stock" in r), 95)
+    out += table(["arm", "seeds", "before training", "after, each seed", "gain [95%]", f"minus stock [{level:.1f}%]",
+                  "minus stock, each seed"], rows)
+    out += ["Per training step, mean over steps and seeds.", ""]
+    each = {arm: per_step(runs, arm) for arm in result}
+    out += table(["arm", "reward", "log-prob gap, mean", "largest", "tokens with equal log-prob", "expert choices changed",
+                  "gradient norm", "tokens per answer", "sampling, s", "training, s", "update, s", "peak GiB"],
+                 [[arm, f"{e['reward']:.4f}", f"{e['gap_mean']:.4g}", f"{e['gap_max']:.3g}", f"{100 * e['equal']:.2f}%",
+                   f"{100 * e['flips']:.2f}%", f"{e['grad_norm']:.3g}", f"{e['length']:.0f}", f"{e['sample_s']:.1f}",
+                   f"{e['train_s']:.1f}", f"{e['update_s']:.2f}", f"{e['peak_gib']:.0f}"] for arm, e in each.items()])
+    return "\n".join(out), {"config": config, "steps": steps, "arms": result, "per_step": each}
+
+
+def figure(runs, path):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.8))
+    for arm, colour in zip(ARMS, ("#555555", "#c77700", "#1f6fb4", "#3a8f5c")):
+        mine = [r for (a, _), r in sorted(runs.items()) if a == arm]
+        if not mine:
+            continue
+        x = [e["step"] for e in mine[0]["evals"]]
+        y = 100 * np.array([[e["accuracy"] for e in r["evals"]] for r in mine])
+        for one in y:
+            axes[0].plot(x, one, color=colour, lw=0.7, alpha=0.4)
+        axes[0].plot(x, y.mean(0), color=colour, lw=2, label=arm)
+        gap = np.array([[s["gap_mean"] for s in r["steps"]] for r in mine]).mean(0)
+        axes[1].plot(gap, color=colour, lw=1.2, label=arm)
+    axes[0].set(xlabel="training step", ylabel="greedy test accuracy (%)", title="Accuracy (thin: each seed)")
+    axes[1].set(xlabel="training step", ylabel="mean |log-prob difference|", title="Sampler against trainer")
+    for ax in axes:
+        ax.grid(alpha=0.3)
+    axes[0].legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+
+
+def main():
+    folder = sys.argv[1]
+    runs, config = load(folder)
+    text, data = report(runs, config)
+    open(os.path.join(folder, "grpo.md"), "w").write(text + "\n")
+    json.dump(data, open(os.path.join(folder, "grpo.json"), "w"), indent=1)
+    figure(runs, os.path.join(folder, "grpo.png"))
+    print(text)
+
+
+if __name__ == "__main__":
+    main()

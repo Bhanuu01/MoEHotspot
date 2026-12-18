@@ -54,16 +54,17 @@ enough? A null result is a result and gets reported. The design below was writte
 | Arms | `stock`; `corrected` (importance weight p_trainer / p_sampler, capped at 2); `invariant` (our forward in both); `replay` (stock, the trainer uses the sampler's expert choices) |
 | Attention | Pinned to one SDPA backend in the stock arms, so that each run repeats itself |
 | Seeds | 3 per arm |
-| Primary result | Greedy accuracy on the same held-out test questions after the last step: difference of each arm to `stock`, 95% bootstrap over questions and seeds together |
+| Primary result | Greedy accuracy on the same held-out test questions after the last step: difference of each arm to `stock`, paired by seed and question, bootstrap over both together, interval at 1 - 0.05/3 for three comparisons (`tools/grpo_report.py`, written and tested on planted data before the first run). Every seed is printed too, since three seeds are few for a bootstrap. The full run uses all 1,319 test questions |
 | Secondary | Reward per step, log-prob gap and changed expert choices per step, gradient norm, time for sampling and training |
 | Gate | `invariant` must have exactly equal log-probs at every step, or the run stops (exit 4) |
 | Not shown by this design | Larger models, other learning rates, several updates per batch, separate sampler and trainer software |
 
 | Needed | State |
 |---|---|
-| OLMoE's shapes in all tests (also with clamped q, k, v) | written; found and fixed an autograd error with clamped q, k, v |
-| Tests of the training code | written |
-| Stress test and equality suites on the real OLMoE | [ ] `queue13/10` |
+| OLMoE's shapes in all tests (also with clamped q, k, v) | [x] on the CPU; found and fixed an autograd error with clamped q, k, v |
+| Tests of the training code | [x] 35 of 35 on the CPU; on the GPU with `queue13/10` |
+| Analysis | [x] written, 6 tests |
+| Stress test and equality suites on the real OLMoE | [ ] `queue13/10`, job 27105659 |
 | Pilot: 1 seed, 20 steps, `invariant` and `stock`, for time and memory | [ ] `queue13/20` |
 | Steps 2 and 3 on OLMoE, the third model | [ ] `queue13/30` |
 | Full run: 4 arms x 3 seeds; number of steps set from the pilot | [ ] |
