@@ -4,7 +4,7 @@ Faster Mixture-of-Experts decoding for Hugging Face Transformers, with the same 
 
 MoEHotspot replaces the expert layer with Triton kernels chosen by the number of token rows in each call, and
 can replay decoding from a CUDA graph. Each expert call is bit-identical to stock Transformers on an H200 with
-the versions below. It was developed and measured on Mixtral-8x7B in BF16.
+the versions below. Measured on Mixtral-8x7B and Qwen3-30B-A3B in BF16.
 
 ## Use
 
@@ -17,6 +17,7 @@ import moehotspot
 
 moehotspot.patch(model)                          # model.generate() now uses our expert kernels
 out = moehotspot.generate(model, input_ids)      # faster: greedy decoding from a CUDA graph
+out = moehotspot.generate(model, input_ids, kv_cache="folded")  # fastest at larger batches
 moehotspot.unpatch(model)
 ```
 
@@ -24,54 +25,65 @@ moehotspot.unpatch(model)
 (other activations, weight types or layouts), and calls outside the tuned range go to stock. A full example is in
 [examples/quickstart.py](examples/quickstart.py).
 
-## Results (NVIDIA H200, Mixtral-8x7B-Instruct, BF16)
+## Results (NVIDIA H200, BF16)
 
-Prompt 128 tokens, 64 new tokens, greedy, median of 5 processes. All final numbers are in
-[results/NUMBERS.md](results/NUMBERS.md).
+ms per output token after the first. Real text (GSM8K), prompt 128, 64 new tokens, greedy, median of 3 processes.
+"Fastest stock" is the better of the two ways stock `generate()` can run its experts. All numbers, including
+every setting where we are slower, are in [results/NUMBERS.md](results/NUMBERS.md) (sections 15-17).
 
-| batch | stock, static cache ms/token | stock + CUDA graph | MoEHotspot | speedup vs stock | vs stock + graph | energy/token vs stock |
-|---|---|---|---|---|---|---|
-| 1 | 32.93 | 14.61 | 9.73 | 3.38x | 1.50x | 0.53x |
-| 2 | 32.97 | 21.81 | 13.69 | 2.41x | 1.59x | 0.63x |
-| 4 | 32.71 | 28.07 | 18.10 | 1.81x | 1.55x | 0.66x |
-| 8 | 38.43 | 35.88 | 22.92 | 1.68x | 1.57x | 0.68x |
-| 16 | 42.63 | 39.97 | 26.31 | 1.62x | 1.52x | 0.70x |
-| 32 | 46.20 | 43.31 | 30.64 | 1.51x | 1.41x | 0.74x |
-| 64 | 50.60 | 47.60 | 35.60 | 1.42x | 1.34x | 0.84x |
-| 96 | 55.50 | 52.86 | 40.47 | 1.37x | 1.31x | 0.87x |
-| 128 | 59.90 | 57.08 | 45.85 | 1.31x | 1.24x | 0.88x |
+**Mixtral-8x7B** (8 experts, 2 per token)
 
-**What "stock" means here.** It is our own greedy loop over unmodified Transformers modules with a *static* KV
-cache, not `model.generate()`, which uses a dynamic cache. At batch 1, most of the 3.38x comes from the CUDA graph
-(2.25x) and the rest from the kernels (1.50x). From older timings we estimate that `generate()` without its
-`batched_mm` switch takes about 40 ms per token at batch 96 and 128, so it **may match or beat us there**. The
-script that measures this (`mixtral_generate_benchmark.py`) is ready and has not been run.
+| batch | `generate()` as shipped | `generate()` with `grouped_mm` | `generate()` after `patch()` | `moehotspot.generate`, folded KV | fastest stock / ours |
+|---|---|---|---|---|---|
+| 1 | 27.93 | 34.57 | 27.53 | 10.63 | 2.63x |
+| 4 | 66.68 | 34.90 | 29.63 | 18.81 | 1.86x |
+| 16 | 240.94 | 41.98 | 30.24 | 25.25 | 1.66x |
+| 64 | 936.36 | 43.86 | 30.79 | 28.04 | 1.56x |
+| 128 | out of memory | 45.39 | 31.92 | 29.49 | 1.54x |
 
-- **Longer prompts:** 1.16-3.34x vs stock at 512-2048 tokens and 1.22-2.11x at 8192. All prompts here are padded
-  with one repeated sentence, and at 512 and 1024 tokens every saved output only copies it. Speed on real text is
-  not measured yet (`--real-text`).
-- **Above 128 rows** stock's experts run, so batch 192 and 256 equal stock + CUDA graph.
-- **Energy per token:** 0.53-0.94x of stock at prompts 128-2048 and batch 1-128.
-- **Why it is faster:** our kernels read expert weights at 84-85% of peak memory bandwidth, stock at 42-52%.
+**Qwen3-30B-A3B** (128 experts, 8 per token)
+
+| batch | `generate()` as shipped | `generate()` with `grouped_mm` | `generate()` after `patch()` | `moehotspot.generate`, folded KV | fastest stock / ours |
+|---|---|---|---|---|---|
+| 1 | 48.99 | 59.78 | 51.01 | 10.69 | 4.58x |
+| 4 | 49.66 | 60.39 | 52.15 | 12.82 | 3.87x |
+| 16 | 50.39 | 59.95 | 51.90 | 17.06 | 2.95x |
+| 64 | 148.28 | 60.38 | 60.23 | 28.19 | 2.14x |
+| 128 | 280.08 | 59.95 | 60.71 | 30.85 | 1.94x |
+
+**Where the gain comes from.** Three separate things, measured separately in our own static-cache loop:
+
+- **CUDA graph:** most of the gain at batch 1, and most of it on Qwen (60.31 to 10.60 ms at batch 1 without our
+  kernels). It removes the CPU's launching work.
+- **Expert kernels:** 1.28-1.61x over stock with the graph on Mixtral at prompt 128. On Qwen 1.26x at batch 1 and
+  1.16x at batch 32; nothing at batch 64 and above, where stock's experts run. `patch()` alone is 3-5% slower
+  than `generate()` as shipped on Qwen at batch 1-16.
+- **Folded KV cache:** Transformers copies the cache 4x (Mixtral) or 8x (Qwen) at every step. Not copying it
+  takes Mixtral at prompt 512, batch 128 from 88.28 to 31.54 ms.
+
+Our kernels read expert weights at 84-85% of peak memory bandwidth, stock at 42-52%. Energy per token on Mixtral:
+0.53-0.94x of stock.
 
 ### Against vLLM
 
-- **The vLLM engine is faster end to end at every point:** we take 1.12-3.17x its time per token. At larger batches
-  and longer contexts most of that gap is Transformers' KV-cache handling, not the expert layer.
-- **Per expert layer** we compared with vLLM's *Triton* kernel, which takes 2-8% longer than ours at batch 1-32,
-  2-5% less at 48-64 and 14-17% longer at 96. On an H200 vLLM picks a different kernel by default (FlashInfer
-  CuteDSL), which we have not timed. Nor have we timed SonicMoE, which Transformers ships.
+**The vLLM engine is faster end to end at every point we measured** on Mixtral (our normal static cache takes
+1.10-2.88x its time per token on real text; the folded cache is not compared on the same loop) and about 2x
+faster on Qwen. vLLM is a serving engine with its own attention and scheduler, and it does not reproduce stock's
+bits. Use MoEHotspot when you need Transformers itself.
+
+Per expert layer, vLLM's *Triton* kernel takes 2-8% longer than ours at batch 1-32 and up to 5% less at 48-64.
+vLLM's default kernel on an H200 (CuteDSL) and SonicMoE were run only without their tuned settings, so we make
+no claim about either.
 
 ## What is bit-exact
 
 | Claim | Evidence |
 |---|---|
-| Each expert call equals stock | 0 of 72,640 stress cases differ in any bit (all 32 layers, every row count, cancellation, subnormal, Inf and NaN inputs), and 256 of 256 replayed real calls |
-| Whole-model decoding equals stock | Shown in eager decoding with one attention backend pinned: tokens, log-probabilities and router logits, 7 of 7 configurations |
-| Generated tokens with default settings | Equal to stock at batch 1-4. Not at batch 8 and above, where stock does not repeat itself either, because PyTorch's default attention choice is not repeatable |
+| Each expert call equals stock | Mixtral: 0 of 72,640 stress cases (34.4 billion output elements) differ in any bit; Qwen: 0 of 27,840. All row counts, cancellation, subnormal, Inf and NaN inputs, and real calls |
+| Whole-model decoding equals stock | With one attention backend pinned: tokens equal stock's in every Mixtral run (batch 1-128, prompt 128-8192: 36 of 36 with the normal and the folded KV cache, 27 of 27 with the expanded one, which runs out of memory in the rest); Qwen: the gate at batch 1, 8, 32 |
+| Generated tokens with default settings | Often differ from stock at larger batches, with or without our kernels, because PyTorch's default attention choice is not repeatable |
 
-These are tests on one GPU type and one set of versions, not a proof. The kernel file has since moved and gained
-support for more than two experts per token; the stress test has to be repeated on it (`jobs/queue7/`).
+These are tests on one GPU type and one set of versions, not a proof.
 
 ## How it works
 
@@ -85,13 +97,13 @@ Exactness comes from keeping stock's rounding points: BF16 after each projection
 combine. With two experts per token the order of the two additions cannot matter. With more, the kernel stores
 each expert's output and stock's own operations do the sum.
 
-**KV cache.** Transformers copies the KV cache 4x at every static-cache step. [kv_cache.py](moehotspot/kv_cache.py)
-has two ways to avoid it. Neither has been run on a GPU yet.
+**KV cache.** Transformers copies the KV cache at every static-cache step, once per query head of a group.
+[kv_cache.py](moehotspot/kv_cache.py) has two ways to avoid it: `expanded` (store the copies, more memory) and
+`folded` (no copies; equal to stock when attention is pinned to one backend).
 
 ## Limits
 
-- Tuned on one model and one GPU. Top-8 models such as Qwen3-MoE are supported in the code and tested only on tiny
-  models on a CPU; they have no measurements and no tuning.
+- Tuned and measured on two models and one GPU type (H200).
 - Prefill is not accelerated. `moehotspot.generate` is greedy and needs prompts of equal length.
 - Calls the kernels do not take run stock's experts: more than 128 rows or 256 routes (top-8: more than 32 rows),
   tensors that are not BF16 or not contiguous, and calls that need gradients.

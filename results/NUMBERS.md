@@ -908,4 +908,30 @@ ms per output token after the first; processes per cell: 3.
 
 Runs whose tokens equal stock's (default attention backend): stock 24/24, stock + graph 15/24, ours 15/24, ours, expanded KV 16/24, ours, folded KV 15/24.
 
+##### Qwen3-30B-A3B, ordinary `generate()`, real text
+
+ms per output token after the first; processes per cell: 3.
+
+| prompt | batch | `generate()` as shipped | `generate()`, grouped_mm kept | `generate()`, SonicMoE (untuned) | `generate()` after `patch()` | `moehotspot.generate` | `moehotspot.generate`, folded KV | fastest stock / fastest ours |
+|---|---|---|---|---|---|---|---|---|
+| 128 | 1 | 48.99 | 59.78 | 89.31 | 51.01 | 10.73 | 10.69 | 4.58x |
+| 128 | 4 | 49.66 | 60.39 | 90.32 | 52.15 | 13.46 | 12.82 | 3.87x |
+| 128 | 16 | 50.39 | 59.95 | 88.21 | 51.90 | 20.05 | 17.06 | 2.95x |
+| 128 | 32 | 81.79 | 60.04 | 88.27 | 52.22 | 27.75 | 21.47 | 2.80x |
+| 128 | 64 | 148.28 | 60.38 | 90.19 | 60.23 | 40.32 | 28.19 | 2.14x |
+| 128 | 128 | 280.08 | 59.95 | 90.19 | 60.71 | 54.92 | 30.85 | 1.94x |
+
+##### Qwen3-30B-A3B, ordinary `generate()`, filler text
+
+ms per output token after the first; processes per cell: 3.
+
+| prompt | batch | `generate()` as shipped | `generate()`, grouped_mm kept | `generate()`, SonicMoE (untuned) | `generate()` after `patch()` | `moehotspot.generate` | `moehotspot.generate`, folded KV | fastest stock / fastest ours |
+|---|---|---|---|---|---|---|---|---|
+| 128 | 1 | 48.81 | 59.46 | 88.91 | 51.21 | 10.78 | 10.74 | 4.54x |
+| 128 | 4 | 50.10 | 60.39 | 90.29 | 51.91 | 13.13 | 12.47 | 4.02x |
+| 128 | 16 | 50.35 | 60.01 | 89.52 | 51.36 | 17.78 | 14.78 | 3.41x |
+| 128 | 32 | 79.78 | 60.14 | 89.54 | 51.99 | 25.55 | 19.05 | 3.16x |
+| 128 | 64 | 145.28 | 60.39 | 90.10 | 60.85 | 36.89 | 24.75 | 2.44x |
+| 128 | 128 | 274.23 | 60.32 | 89.59 | 60.56 | 51.26 | 27.09 | 2.23x |
+
 Prior work on lossless BF16 weight compression (DFloat11, ZipNN, ZipServ) and the other references: `docs/references.md`.

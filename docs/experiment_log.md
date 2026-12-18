@@ -3997,3 +3997,56 @@ Per layer (step 92; layers 0, 15, 31; CUDA-graph replay; range over the layers),
 So against vLLM's Triton kernel ours is ahead at batch 1-32 and 96, behind at 48, and level or behind at 64; 128 is level to slightly ahead.
 
 **The CuteDSL column is not a valid comparison with vLLM's default kernel.** The engine uses CuteDSL (its log: `FlashInferCuteDSLSm90Experts`, 32 layers) with FlashInfer's autotuned configurations, loaded at warm-up (22 cached entries, config cache hit for `CuteDslFusedMoE::run_moe_sm90`). `moe_layer_vllm_bench.py` calls the same kernel outside that autotune context. Check that exposes it: 32 layers x the mean layer time is 26.4 ms at batch 32, more than the whole engine step on real text (23.96 ms); the same at 64 and 128 (26.7 and 27.7 against 24.41 and 25.89). No claim against CuteDSL until the benchmark runs it with the engine's tuned configurations (needs a GPU run).
+
+## 133. Second model on the H200: Qwen3-30B-A3B, job 27024312 (2026-12-18)
+
+gh133, 00:15-02:32 ET. Steps 80 (tuning, exactness gate) and 81 (speed) exit 0. In step 82 all six `generate()` processes and vLLM process 1 finished; then the cluster cancelled the job (`CANCELLED by 0`, root, 02:32:33; no reason recorded. The cluster's documentation has a low-GPU-utilisation policy, which may be the cause). vLLM processes 2 and 3 are run again by `queue12/10_qwen_vllm_rest.sh` in job 27032279, on another node (gh125).
+
+Exactness (step 80): stress test 27,840 cases, 1,556,152,320 output elements, 0 mismatches; 18,624 of the cases are inside the kernels' range (the rest check the fallback). Whole model with attention pinned: stock, expanded and folded KV equal stock at batch 1, 8, 32.
+
+Speed, median of 3 processes; full tables in `results/qwen_27024312/tables.md`. Prompt 128, real text, ms per output token after the first:
+
+| batch | stock | stock + graph | ours + graph | ours, folded KV | `generate()` as shipped | `generate()`, grouped_mm | `patch()` only | `moehotspot.generate`, folded |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 60.31 | 10.60 | 8.44 | 8.43 | 48.99 | 59.78 | 51.01 | 10.69 |
+| 16 | 61.14 | 22.74 | 17.92 | 14.92 | 50.39 | 59.95 | 51.90 | 17.06 |
+| 32 | 61.36 | 29.95 | 25.84 | 19.45 | 81.79 | 60.04 | 52.22 | 21.47 |
+| 64 | 62.10 | 38.68 | 38.68 | 26.15 | 148.28 | 60.38 | 60.23 | 28.19 |
+| 128 | 61.81 | 53.59 | 53.58 | 28.79 | 280.08 | 59.95 | 60.71 | 30.85 |
+
+What this says:
+- **Most of the gain on Qwen is the CUDA graph** (stock 60.31 to 10.60 at batch 1), not our kernels. Over stock with the graph, the kernels alone give 1.26x at batch 1 and 1.16x at batch 32.
+- **At batch 64 and 128 our kernels do nothing**: 64 rows x 8 experts is more than 256 routes, so stock's experts run. The gain there (1.48x and 1.86x) is the KV cache.
+- `patch()` alone is **slightly slower** than `generate()` as shipped at batch 1-16 (51.01 against 48.99) and faster from batch 32, where Transformers' batched_mm switch makes the shipped path slow.
+- The time per step of stock `generate()` hardly changes from batch 1 to 128 with grouped_mm: the CUDA graph removes most of it, so it is mainly the CPU launching work, not the GPU computing.
+- With the default attention backend, tokens equal stock's in 9-10 of 24 real-text runs, also for stock with the graph (9 of 24): the default backend, not the kernels (§127). Exactness claims need attention pinned.
+- SonicMoE (88-90 ms) was again untuned: no claim.
+- vLLM, process 1 only: 3.83 ms at batch 1 and 12.95 at 128 on filler prompts; ours folded on filler 8.46 and 24.80. **vLLM is about twice as fast.**
+
+## 134. Gate on the audited code, and the missing cause in the breakdown (2026-12-18)
+
+Job 27032279 (gh125, from 01:35 ET), snapshot folders of one commit each (`tools/snapshot.sh`).
+
+**Gate (step 10, commit fd12756).** Stress test on Mixtral with the audited kernels: 72,640 cases, 34,415,706,112 output elements, 0 mismatches. GPU tests: 201 passed, 4 failed. The four were new breakdown tests: the KV-cache module assigns `ALL_ATTENTION_FUNCTIONS["sdpa"]`, which hides an entry added with `.register()`, so the attention hook was never called when both ran in one process. Fixed in 8896a7d with a regression test. I let the queue go on by hand although the gate had failed, because the breakdown uses stock kernels only and checks itself.
+
+**The breakdown failed its own check, and was right to.** With attention, dense layers, router and experts all computed as decoding computes them, the one-pass forward still did not equal decoding (0 of 8 sequences). The list of parts was incomplete. I stopped the step (and the same step on Qwen) and compared every module's output.
+
+**The missing part is RMSNorm.** `x.pow(2).mean(-1)` on the GPU splits the sum over a row differently for different numbers of rows: on 107 hidden states of layer 5, the mean of squares was bit-equal for only 31.8% of rows between one call and row-by-row calls (relative difference up to 2.4e-7, FP32). Rounding the result to BF16 hides almost all of it, so a probe on 8 sequences had shown no difference at the norm's output. What is left is enough: with everything but the norms switched, 23-66 of 128 tokens match; with the norms as well, all 128 of 128 tokens on 4 of 4 sequences match bit for bit, and so do the router logits.
+
+On Mixtral the dense layers and the norms together are already enough; attention (pinned), router, lm_head and experts need no change. On 4 sequences the four attention projections and the norms gave full equality. On Qwen the probe (8 sequences) found only `o_proj` row-dependent (1.27% of rows equal) and did not include the norms. The full factorial over all five parts on 64 sequences per model is `jobs/consistency.sh`.
+
+**Two process mistakes tonight.** A `pkill -f` pattern matched its own shell, and I read "terminated" as the target being gone; I checked the process list afterwards. Four "a broken attention kernel must be caught" tests had only run in the CPU interpreter; on the GPU they could not compile (Triton wants kernels in a file). They now load from a file, and an unchanged kernel loaded the same way must pass. GPU result: 41 of 41 invariant tests, 33 of 33 breakdown tests.
+
+**The invariant forward has three modes** (`moehotspot/invariant.py`): `minimal` (attention projections through PyTorch's `grouped_mm`, RMSNorm with one program per row), `grouped` (router and lm_head too), `kernels` (our attention, matmul and norm kernels). First check on Mixtral, 8 sequences of 64 tokens, sequences bit-equal to the mode's own one pass:
+
+| computed as | stock | minimal | grouped | kernels |
+|---|---|---|---|---|
+| decoding, alone | 0/8 | 8/8 | 8/8 | 8/8 |
+| prefill in two chunks | 0/8 | 8/8 | 8/8 | 8/8 |
+| decoding, batches of 4 | 0/8 | 2/8 | 2/8 | 8/8 |
+| decoding, batches of 4, shuffled | 0/8 | 2/8 | 2/8 | 8/8 |
+| decoding, batches of 4, static cache | 0/8 | 2/8 | 2/8 | 8/8 |
+| one pass, batches of 4 | 2/8 | 2/8 | 2/8 | 8/8 |
+| decoding, batches of 4, our expert kernels | 0/8 | 2/8 | 2/8 | 8/8 |
+
+So PyTorch's own operations are enough for a sequence alone, and padded batches need our attention kernel (2 of 8 fits the longest sequence of each batch, which has no padding; I have not checked which ones they are). One pass over 2,048 tokens: stock 134.0 and 132.6 ms (first and last), minimal 127.9, kernels 128.4. At 256 tokens: 43.1, 45.3, 43.7. These are first readings from one process; the full runs replace them.
