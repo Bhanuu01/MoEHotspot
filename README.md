@@ -29,7 +29,7 @@ moehotspot.unpatch(model)
 
 ms per output token after the first. Real text (GSM8K), prompt 128, 64 new tokens, greedy, median of 3 processes.
 "Fastest stock" is the better of the two ways stock `generate()` can run its experts. All numbers, including
-every setting where we are slower, are in [results/NUMBERS.md](results/NUMBERS.md) (sections 15-21).
+every setting where we are slower, are in [results/NUMBERS.md](results/NUMBERS.md) (sections 15-23).
 
 **Mixtral-8x7B** (8 experts, 2 per token)
 
@@ -79,9 +79,9 @@ no claim about either.
 ## The same bits in one pass and in decoding
 
 Scoring a finished sequence in one forward pass does not give the log-probs that decoding it token by token gave.
-In reinforcement learning that is the gap between sampler and trainer. On 64 GSM8K sequences with attention
-pinned, stock's decoding never agrees bit for bit with its own one pass, on either model. The log-prob of the most
-likely token differs by 0.025 on average and 2.9 at worst on Mixtral, 0.007 and 0.67 on Qwen.
+In reinforcement learning that is the gap between sampler and trainer. Measured on 64 GSM8K sequences with attention
+pinned, on Mixtral-8x7B, Qwen3-30B-A3B and OLMoE-1B-7B. The log-prob of the most likely token differs by 0.025 on
+average and 2.9 at worst on Mixtral, 0.007 and 0.67 on Qwen, 0.002 and 0.81 on OLMoE.
 
 ```python
 moehotspot.patch_invariant(model)                # can be combined with moehotspot.patch(model)
@@ -89,33 +89,34 @@ moehotspot.patch_invariant(model)                # can be combined with moehotsp
 
 Sequences whose logits and router logits are all bit-equal to the same model's own one-pass forward:
 
-| computed as | Mixtral, stock | Mixtral, `patch_invariant` | Qwen, stock | Qwen, `patch_invariant` |
+| computed as | Mixtral, stock | Qwen, stock | OLMoE, stock | each with `patch_invariant` |
 |---|---|---|---|---|
-| decoding, one sequence at a time | 0/64 | 64/64 | 0/64 | 64/64 |
-| decoding in batches of 16, shuffled, or with a static cache | 0/64 | 64/64 | 0/64 | 64/64 |
-| one pass in padded batches of 16 | 0/64 | 64/64 | 5/64 | 64/64 |
-| prompt in two chunks | 0/64 | 64/64 | 0/64 | 64/64 |
-| decoding in batches with our expert kernels | 0/64 | 64/64 | 0/64 | 64/64 |
+| decoding, one sequence at a time | 0/64 | 0/64 | 26/64 | 64/64 |
+| decoding in batches of 16, shuffled, or with a static cache | 0/64 | 0/64 | 4/64 | 64/64 |
+| one pass in padded batches of 16 | 0/64 | 5/64 | 4/64 | 64/64 |
+| prompt in two chunks | 0/64 | 0/64 | 64/64 | 64/64 |
+| decoding in batches with our expert kernels | 0/64 | 0/64 | 4/64 | 64/64 |
 
 Batches of 64 give the same result, and so do 8 sequences of about 2,050 tokens in batches of 4.
 
-Time against stock (below 1 is faster; 3 processes on Mixtral, 2 on Qwen):
+Time against stock (below 1 is faster; 3 processes on Mixtral and OLMoE, 2 on Qwen; OLMoE's context ends at 4,096):
 
-| | Mixtral | Qwen |
-|---|---|---|
-| one pass, 256 / 1,024 / 4,096 / 8,192 tokens | 1.02x / 1.01x / 1.02x / 1.06x | 1.04x / 1.02x / 1.01x / 1.12x |
-| decoding from a CUDA graph, batch 1 / 16 / 64 | 1.11x / 0.98x / 0.89x | 1.09x / 0.89x / 0.73x |
-| the same with our expert kernels | 0.82x / 0.65x / 0.63x | 0.88x / 0.69x / 0.73x |
+| | Mixtral | Qwen | OLMoE |
+|---|---|---|---|
+| one pass, 256 / 1,024 / 4,096 / 8,192 tokens | 1.02x / 1.01x / 1.02x / 1.06x | 1.04x / 1.02x / 1.01x / 1.12x | 1.03x / 1.03x / 0.94x / - |
+| decoding from a CUDA graph, batch 1 / 16 / 64 | 1.11x / 0.98x / 0.89x | 1.09x / 0.89x / 0.73x | 1.06x / 0.97x / 0.98x |
+| the same with our expert kernels | 0.82x / 0.65x / 0.63x | 0.88x / 0.69x / 0.73x | 0.84x / 0.71x / 0.98x |
 
-The error against FP64 is the same as stock's.
+The mean error against FP64 is the same as stock's.
 
-Two operations cause the difference on both models: the attention projections, where the matrix library picks its
-algorithm from the shape, and RMSNorm, where PyTorch splits the sum over a row differently for different numbers of
-rows. With the decode arithmetic in both, one sequence at a time, the one pass equals decoding on 64 of 64
-sequences; with it in attention, router and experts instead, nothing changes (all 38 combinations:
-[Mixtral](results/consistency_mixtral/components.md), [Qwen](results/consistency_qwen/components.md)). On Qwen only
-the output projection matters, not q, k and v. `patch_invariant(model, "minimal")` changes only these; it is enough
-for one sequence at a time, not for padded batches (4/64 on Mixtral, 5/64 on Qwen).
+Two operations cause the difference: the attention projections, where the matrix library picks its algorithm from
+the shape, and RMSNorm, where PyTorch splits the sum over a row differently for different numbers of rows. With the
+decode arithmetic in both, one sequence at a time, the one pass equals decoding on 64 of 64 sequences of every model;
+with it in attention, router and experts instead, nothing changes (all 38 combinations:
+[Mixtral](results/consistency_mixtral/components.md), [Qwen](results/consistency_qwen/components.md),
+[OLMoE](results/consistency_olmoe/components.md)). On Qwen only the output projection matters, not q, k and v. On
+OLMoE RMSNorm is the whole cause. `patch_invariant(model, "minimal")` changes only these; it is enough for one
+sequence at a time, not for padded batches (4/64 on Mixtral and OLMoE, 5/64 on Qwen).
 
 Limits: only the forward is changed; gradients are stock's, and training speed is not measured. The results are
 equal to each other, not to stock's. Batch-invariant forwards exist in other projects
@@ -125,7 +126,7 @@ equal to each other, not to stock's. Batch-invariant forwards exist in other pro
 
 | Claim | Evidence |
 |---|---|
-| Each expert call equals stock | Mixtral: 0 of 72,640 stress cases (34.4 billion output elements) differ in any bit; Qwen: 0 of 27,840. All row counts, cancellation, subnormal, Inf and NaN inputs, and real calls |
+| Each expert call equals stock | Mixtral: 0 of 72,640 stress cases (34.4 billion output elements) differ in any bit; Qwen: 0 of 27,840; OLMoE: 0 of 21,184. All row counts, cancellation, subnormal, Inf and NaN inputs, and real calls |
 | Whole-model decoding equals stock | With one attention backend pinned: tokens equal stock's in every Mixtral run (batch 1-128, prompt 128-8192: 36 of 36 with the normal and the folded KV cache, 27 of 27 with the expanded one, which runs out of memory in the rest); Qwen: the gate at batch 1, 8, 32 |
 | Generated tokens with default settings | Often differ from stock at larger batches, with or without our kernels, because PyTorch's default attention choice is not repeatable |
 
@@ -149,7 +150,7 @@ each expert's output and stock's own operations do the sum.
 
 ## Limits
 
-- Tuned and measured on two models and one GPU type (H200).
+- Tuned and timed end to end on two models and one GPU type (H200). OLMoE runs with the same code, untuned.
 - Prefill is not accelerated. `moehotspot.generate` is greedy and needs prompts of equal length.
 - Calls the kernels do not take run stock's experts: more than 128 rows or 256 routes (top-8: more than 32 rows),
   tensors that are not BF16 or not contiguous, and calls that need gradients.
