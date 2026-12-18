@@ -75,7 +75,8 @@ def report(folder, title):
     exact = {label: run for label, name in (("stock (control)", "control"), ("minimal", "exact_minimal"),
                                             ("grouped", "exact_grouped"), ("kernels", "exact_kernels"),
                                             ("kernels, batch 64", "exact_kernels_b64"),
-                                            ("kernels, long", "exact_kernels_long"))
+                                            ("kernels, 276-955 tokens", "exact_kernels_276to955"),
+                                            ("kernels, about 2,050 tokens", "exact_kernels_long"))
              if (run := load(folder, name + ".json"))}
     if exact:
         lines += ["Sequences bit-equal to the same mode's one-pass forward (logits and all router logits).", ""]
