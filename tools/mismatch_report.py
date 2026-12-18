@@ -156,8 +156,7 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     open(os.path.join(args.out, "components.md"), "w").write("\n".join(out) + "\n")
     summaries = {n: study.summary(n) for n in study.data["configs"]} | {n: arms.summary(n) for n in names}
-    json.dump({"model": model, "env": study.data["env"], "summaries": summaries,
-               "seconds": {k: sorted(v)[len(v) // 2] for k, v in study.data["seconds"].items()}},
+    json.dump({"model": model, "env": study.data["env"], "summaries": summaries},
               open(os.path.join(args.out, "components.json"), "w"), indent=1)
     figure(study, os.path.join(args.out, "components.png"), model)
     print("\n".join(out))

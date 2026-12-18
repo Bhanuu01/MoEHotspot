@@ -4064,3 +4064,16 @@ Job 27032279, step `210_consistency_mixtral`, commit 988904d, `jobs/consistency.
 - Tiles: all 11 matmul tile sizes give the same bits in every case measured. Attention with 16 or 32 query rows per tile does not give the bits of 64 (at 64 and 1,024 rows), so the tile must be one fixed size and must not be chosen by call size, although 16 would be faster for single rows (0.048 against 0.062 ms).
 
 **A check that did not check what it said.** The long-context suite was meant to run at about 2,050 tokens. It built its sequences from the 8 test sequences only, and slicing silently returned 276-955 tokens. All 8 passed, but as a test of that length, not of 2,050 (file renamed `exact_kernels_276to955.json`). Fixed in 5b807c0: the sequences come from all prompts, and the check refuses a sequence of the wrong length (tested). The rerun is step `212`.
+
+## 136. Two jobs cancelled by the cluster; the breakdown made restartable (2026-12-18)
+
+Job 27032279 was cancelled at 04:02:26 ET after 2:26:37 (`CANCELLED by 0`, root), like job 27024312 at 02:32:33 after 2:16:47. Slurm gives no reason. The cluster's "Submitting Jobs" page (read 2026-12-18) says jobs with low GPU utilisation are cancelled automatically, for H200 nodes below 60%, with "very aggressive" enforcement; it does not give the time window. Both jobs were in steps where one process launches many small kernels from Python (stock `generate()`; decoding one token at a time), so this is the likely cause. **Not confirmed:** Slurm's record only has the peak (100%), not the average.
+
+Lost: 30 of 64 sequences of the Mixtral breakdown, which saved only at the end. All 30 had closed (decoding equal to the one-pass forward with every component switched, logits and router logits bit for bit). They are not in any table. Not run: the long-context rerun, vLLM on Qwen (processes 2 and 3), everything in step 2 and 3 for Qwen.
+
+Changes before any new job:
+- `moe_mismatch_components.py components --workers N`: N processes work on different sequences and share one copy of the weights. The module itself cannot be sent to another process, so each worker builds an empty model from the config and attaches the shared tensors.
+- Every finished sequence is saved at once in `<out>.parts`; a second run does only the missing ones, and refuses a folder made with other settings or other tokens.
+- Test: two workers, and a run with one sequence missing, give the one-process result bit for bit (Mixtral- and Qwen-shaped small models). Passed on a Mac CPU with a stand-in for one import; not yet on the cluster, whose login session stopped answering at about 04:20 ET. Sharing GPU memory between processes is untested until the next GPU job.
+- The per-configuration times are no longer saved: with several workers they would not be timings.
+- `jobs/consistency.sh` runs the breakdown first, with 6 workers.

@@ -5,6 +5,7 @@
 #   accuracy, tune      error against FP64; tile sizes
 #   speed_r1..3         one pass and decode, every mode, three processes
 # OUT=<folder> adds the missing steps to an earlier run.
+# WORKERS=<n> processes for the breakdown (default 6).
 # The steps are independent: each runs even if another fails, and one whose result exists is skipped.
 set -uo pipefail
 cd "${WORK:-/scratch/$USER/moehotspot}"
@@ -31,6 +32,10 @@ step() {  # step <output file> <command...>
   echo "### $name exit $rc"
   [ $rc -eq 0 ] || FAIL=1
 }
+# First the step that needs several processes: decoding one token at a time leaves the GPU mostly waiting for
+# the CPU, and the cluster cancels H200 jobs below 60% GPU use. The workers share one copy of the weights, and
+# every finished sequence is kept, so a cancelled run continues where it stopped.
+step components.pt python moe_mismatch_components.py components $COMMON $GEN --workers ${WORKERS:-6}
 step probe.json python moe_mismatch_components.py probe $COMMON $GEN
 for MODE in kernels minimal grouped; do
   step exact_$MODE.json python moe_invariant_check.py exact $COMMON $GEN --mode $MODE
@@ -41,6 +46,5 @@ step control.json python moe_invariant_check.py exact $COMMON $GEN --control
 step accuracy.json python moe_invariant_check.py accuracy $COMMON
 step tune.json python moe_invariant_check.py tune $COMMON
 for R in 1 2 3; do step speed_r$R.json python moe_invariant_check.py speed $COMMON; done
-step components.pt python moe_mismatch_components.py components $COMMON $GEN
 ls -la $P
 exit $FAIL

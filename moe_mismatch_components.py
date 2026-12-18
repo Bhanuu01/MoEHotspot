@@ -37,10 +37,11 @@ Subcommands
 import argparse
 import itertools
 import json
-import time
+import os
 from typing import NamedTuple
 
 import torch
+import torch.multiprocessing
 import torch.nn.functional as F
 
 COMPONENTS = ("attn", "qkv", "o", "head", "router", "experts", "norm")
@@ -285,56 +286,112 @@ def environment(model):
             "experts": model.config._experts_implementation, "attention": model.config._attn_implementation}
 
 
+def measure_sequence(ctl, prompt, tokens, configs, arms, seed):
+    """Everything measured on one sequence: decoding, every configuration and every reference arm."""
+    device = ctl.model.device
+    p, t = prompt.to(device), tokens.to(device)
+    reference = decode(ctl, p, t)
+    record = {"tokens": tokens.cpu(), "prompt": prompt.cpu(), "results": {},
+              "t2_logp": F.log_softmax(reference.logits, -1).gather(-1, t[:, None])[:, 0].cpu(),
+              "router_logits": {"T2": reference.router.cpu()}}
+    for name, on in configs.items():
+        other = one_pass(ctl, p, t, on)
+        record["results"][name] = compare(reference, other, t)
+        if name == "none":
+            record["router_logits"]["T1"] = other.router.cpu()
+    for name in arms:
+        other, against = run_arm(ctl, name, p, t, reference, seed=seed)
+        record["results"][name] = compare(against or reference, other, t)
+    return record
+
+
+def part_path(folder, i):
+    return os.path.join(folder, f"{i:04d}.pt")
+
+
+def shareable(model):
+    """What another process needs to build the same model on the same memory (the module itself does not pickle)."""
+    return {"class": type(model), "config": model.config.to_dict(), "config_class": type(model.config),
+            "attention": model.config._attn_implementation, "experts": model.config._experts_implementation,
+            "parameters": {n: p.detach() for n, p in model.named_parameters(remove_duplicate=False)},
+            "buffers": dict(model.named_buffers(remove_duplicate=False))}
+
+
+def rebuild(shared):
+    with torch.device("meta"):
+        model = shared["class"](shared["config_class"](**shared["config"]))
+    for kind in ("parameters", "buffers"):
+        for name, tensor in shared[kind].items():
+            path, _, leaf = name.rpartition(".")
+            module = model.get_submodule(path)
+            if kind == "parameters":
+                module._parameters[leaf] = torch.nn.Parameter(tensor, requires_grad=False)
+            else:
+                module._buffers[leaf] = tensor
+    left = [n for n, t in (*model.named_parameters(), *model.named_buffers()) if t.is_meta]
+    assert not left, f"not shared: {left[:5]}"
+    model.set_attn_implementation(shared["attention"])
+    model.set_experts_implementation(shared["experts"])
+    return model.eval()
+
+
+def worker(rank, shared, setting_name, sequences, configs, arms, folder):
+    """Measures every workers-th missing sequence; each is saved as soon as it is done."""
+    import moe_rl_study as study
+    ctl = Controller(shared if isinstance(shared, torch.nn.Module) else rebuild(shared))
+    with study.Setting(setting_name).ctx():
+        for i, prompt, tokens in sequences[rank]:
+            record = measure_sequence(ctl, prompt, tokens, configs, arms, seed=i)
+            record["calls"], ctl.calls = ctl.calls, dict.fromkeys(ctl.calls, 0)
+            torch.save(record, part_path(folder, i) + ".part")
+            os.replace(part_path(folder, i) + ".part", part_path(folder, i))
+            done = record["results"].get(EVERYTHING)
+            print(f"sequence {i}" + (f" closure logits {done['logits_equal']} router {done['router_equal']}" if done else ""),
+                  flush=True)
+    ctl.close()
+
+
 def cmd_components(args):
+    """The model is loaded once; --workers processes share its weights, because one process decoding one
+    token at a time leaves the GPU mostly waiting. Finished sequences are kept in <out>.parts."""
     import moe_rl_study as study
     from moehotspot.generation import eos_ids
     setting = study.Setting(args.setting)
     model = setting.load(args.model)
     prompts, tokens, sampler = load_sequences(args, setting, model)
-    ctl = Controller(model)
     configs = configurations()
     if args.only:
         configs = {k: configs[k] for k in args.only.split(",")}
     arms = [a for a in args.arms.split(",") if a]
     assert set(arms) <= set(ARMS), arms
-    results = {name: [] for name in [*configs, *arms]}
-    router_logits = {"T1": [], "T2": []}
-    t2_logp, seconds = [], {name: [] for name in ["T2", *configs]}
-    start = time.time()
-    with setting.ctx():
-        for i, prompt in enumerate(prompts):
-            p, t = prompt.cuda(), tokens[i].cuda()
-            t0 = time.perf_counter()
-            reference = decode(ctl, p, t)
-            torch.cuda.synchronize()
-            seconds["T2"].append(time.perf_counter() - t0)
-            t2_logp.append(F.log_softmax(reference.logits, -1).gather(-1, t[:, None])[:, 0].cpu())
-            for name, on in configs.items():
-                t0 = time.perf_counter()
-                other = one_pass(ctl, p, t, on)
-                torch.cuda.synchronize()
-                seconds[name].append(time.perf_counter() - t0)
-                results[name].append(compare(reference, other, t))
-                if name == "none":
-                    router_logits["T1"].append(other.router.cpu())
-            router_logits["T2"].append(reference.router.cpu())
-            for name in arms:
-                other, against = run_arm(ctl, name, p, t, reference, seed=i)
-                results[name].append(compare(against or reference, other, t))
-            closed = results.get(EVERYTHING)
-            print(f"{i + 1}/{len(prompts)} {time.time() - start:.0f}s"
-                  + (f" closure logits {closed[-1]['logits_equal']} router {closed[-1]['router_equal']}" if closed else ""),
-                  flush=True)
-    t2_logp = torch.stack(t2_logp)
-    out = {"model": args.model, "setting": args.setting, "env": environment(model), "configs": configs,
-           "tokens": tokens, "prompt_lengths": [len(p) for p in prompts], "eos": sorted(eos_ids(model)),
-           "sampler_logp": sampler, "t2_logp": t2_logp, "router_logits": {k: torch.stack(v) for k, v in router_logits.items() if v},
-           "calls": ctl.calls,
-           "results": {k: stack(v) for k, v in results.items()}, "seconds": seconds}
-    ctl.close()
-    torch.save(out, args.out)
+    env = environment(model)
+    plan = {"model": args.model, "setting": args.setting, "env": env, "configs": configs, "arms": arms}
+    folder = args.out + ".parts"
+    os.makedirs(folder, exist_ok=True)
+    if os.path.exists(os.path.join(folder, "plan.pt")):
+        assert torch.load(os.path.join(folder, "plan.pt"), weights_only=False) == plan, f"{folder} holds another run"
+    torch.save(plan, os.path.join(folder, "plan.pt"))
+    missing = [(i, p, tokens[i]) for i, p in enumerate(prompts) if not os.path.exists(part_path(folder, i))]
+    print(f"{len(prompts) - len(missing)} of {len(prompts)} sequences were done before", flush=True)
+    rest = (args.setting, [missing[r::args.workers] for r in range(args.workers)], configs, arms, folder)
+    if args.workers == 1:
+        worker(0, model, *rest)
+    else:
+        torch.multiprocessing.spawn(worker, (shareable(model), *rest), nprocs=args.workers)
+
+    records = [torch.load(part_path(folder, i), weights_only=False) for i in range(len(prompts))]
+    for i, r in enumerate(records):
+        assert torch.equal(r["tokens"], tokens[i].cpu()) and torch.equal(r["prompt"], prompts[i]), f"part {i} is of other tokens"
+    calls = {c: sum(r["calls"][c] for r in records) for c in COMPONENTS}
+    t2_logp = torch.stack([r["t2_logp"] for r in records])
+    results = {name: [r["results"][name] for r in records] for name in [*configs, *arms]}
+    logits = {k: torch.stack([r["router_logits"][k] for r in records]) for k in records[0]["router_logits"]}
+    torch.save({"model": args.model, "setting": args.setting, "env": env, "configs": configs,
+                "tokens": tokens, "prompt_lengths": [len(p) for p in prompts], "eos": sorted(eos_ids(model) or []),
+                "sampler_logp": sampler, "t2_logp": t2_logp, "router_logits": logits, "calls": calls,
+                "results": {k: stack(v) for k, v in results.items()}, "workers": args.workers}, args.out)
     print("T2 log-probs equal the sampler's bit for bit:", bool(torch.equal(t2_logp, sampler)))
-    print("switched calls per component:", ctl.calls)
+    print("switched calls per component:", calls)
     if EVERYTHING in results:
         done = results[EVERYTHING]
         ok = all(r["logits_equal"] and r["router_equal"] for r in done)
@@ -480,6 +537,7 @@ def main():
         if name == "components":
             p.add_argument("--only", help="comma-separated configuration names")
             p.add_argument("--arms", default=",".join(ARMS), help="comma-separated reference arms")
+            p.add_argument("--workers", type=int, default=1, help="processes sharing one copy of the model")
     args = ap.parse_args()
     {"components": cmd_components, "probe": cmd_probe}[args.cmd](args)
 

@@ -165,3 +165,38 @@ def test_one_ulp_moves_one_element_of_the_prefill_only(device):
     assert int(changed.sum()) == 1
     step = (after[changed] / before[changed] - 1).float()
     assert 2 ** -8 <= float(step) <= 2 ** -7  # one BF16 step, away from zero
+
+
+def test_workers_and_an_interrupted_run_give_the_result_of_one_process(model, tmp_path, monkeypatch):
+    """Two processes sharing the weights, then the same folder with one sequence missing."""
+    import argparse
+
+    import moe_rl_study as study
+    n, steps = 3, 4
+    g = torch.Generator().manual_seed(2)
+    prompts = [torch.randint(3, 90, (P + i,), generator=g).tolist() for i in range(n)]
+    tokens = torch.randint(3, 90, (n, steps), generator=g)
+    torch.save({"prompt_ids": prompts}, tmp_path / "prompts.pt")
+    torch.save({"gen": {("stock", 1, "sample", 0, 128): {"tokens": tokens, "logp": torch.zeros(n, steps)}}}, tmp_path / "gen.pt")
+    monkeypatch.setattr(study.Setting, "load", lambda self, path: model)
+
+    def run(out, workers):
+        args = argparse.Namespace(model="tiny", setting="default", prompts=tmp_path / "prompts.pt", gen=tmp_path / "gen.pt",
+                                  n=n, steps=steps, only=None, arms="repeat-T2", workers=workers, out=str(tmp_path / out))
+        with pytest.raises(SystemExit) as stop:
+            mismatch.cmd_components(args)
+        assert stop.value.code == 0  # closure
+        return torch.load(args.out, weights_only=False)
+
+    one, two = run("one.pt", 1), run("two.pt", 2)
+    parts = tmp_path / "two.pt.parts"
+    kept = (parts / "0000.pt").stat().st_mtime_ns
+    (parts / "0001.pt").unlink()
+    resumed = run("two.pt", 1)
+    assert (parts / "0000.pt").stat().st_mtime_ns == kept and (parts / "0001.pt").exists()
+    for other in (two, resumed):
+        assert torch.equal(one["t2_logp"], other["t2_logp"]) and one["calls"] == other["calls"]
+        for name, values in one["results"].items():
+            for key, value in values.items():
+                same = torch.equal(value, other["results"][name][key]) if torch.is_tensor(value) else value == other["results"][name][key]
+                assert same, (name, key)
