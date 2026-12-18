@@ -132,7 +132,8 @@ measurably.**
 | `patch_invariant` | 100% of 14.3 million | 44.1% → 54.4% | +0.1 [-1.6, +1.9] | 4.65 |
 
 With our forward each step was 8-10% faster in every seed (6% per token; its answers were a little shorter). So exact
-agreement costs nothing here, and the two log-probs can be compared with `==` while training. One importance-corrected run lost 8 points in its last 20 steps and is included.
+agreement costs nothing here, and the two log-probs can be compared with `==` while training. One importance-corrected
+run lost 8 points in its last 20 steps and is included.
 Not covered: larger models, longer training, several updates per batch, a separate serving engine as sampler.
 [Table and figure](results/grpo_olmoe/grpo.md).
 
