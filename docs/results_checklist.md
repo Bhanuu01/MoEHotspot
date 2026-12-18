@@ -43,16 +43,27 @@ Both models, the same GSM8K questions, 64 sequences of 128 sampled tokens, atten
 
 ## Step 4. Training run on a small MoE
 
-Proposed, not approved and not run. Question: does removing the sampler/trainer mismatch change training, or is
-the usual importance correction enough? A null result is a result and gets reported.
+Question: does removing the sampler/trainer mismatch change training, or is the usual importance correction
+enough? A null result is a result and gets reported. The design below was written before any run.
 
-| Item | Proposal | Open |
-|---|---|---|
-| Model | OLMoE-1B-7B-Instruct (64 experts, 8 per token): fits with gradients on one H200 | needs a download of about 14 GB (owner's OK) |
-| Code first | Its attention clamps q, k, v and norms q and k: add its shapes to `tests/test_invariant.py`, run `moehotspot_stress.py` and the step 3 suite on it | not done |
-| Task, reward | GSM8K train prompts, exact-answer reward; accuracy on the held-out test set | |
-| Arms | A: stock sampler and trainer. B: A with the importance correction. C: invariant forward in both. D: A with the sampler's routes replayed in the trainer | |
-| Seeds | 3 per arm, the same prompts and random streams in every arm | |
-| Saved per step | Both log-probs of every sampled token, routing flips, reward, KL, gradient norm, time for sampling and for training; checkpoints at fixed steps | |
-| Gate | C must show exactly zero log-prob difference at every step, or the run stops | |
-| Pilot | 1 seed, 20 steps, arms A and C, to measure time and memory before the full grid is sized | |
+| Item | Choice |
+|---|---|
+| Model | OLMoE-1B-7B-0924-Instruct (revision 7f1c97f4, 16 layers, 64 experts, 8 per token). Its training used no reinforcement learning; the later 0125 version was already trained on GSM8K rewards |
+| Task, reward | GSM8K: 1 if the final number is right and the answer ended, else 0. Training questions for training, test questions only for evaluation; the program stops if the two overlap |
+| Method | GRPO, one update per batch, 16 questions x 8 samples, temperature 1, AdamW in FP32 on BF16 working weights, the same questions and sampling noise in every arm (`moe_grpo.py`) |
+| Arms | `stock`; `corrected` (importance weight p_trainer / p_sampler, capped at 2); `invariant` (our forward in both); `replay` (stock, the trainer uses the sampler's expert choices) |
+| Attention | Pinned to one SDPA backend in the stock arms, so that each run repeats itself |
+| Seeds | 3 per arm |
+| Primary result | Greedy accuracy on the same held-out test questions after the last step: difference of each arm to `stock`, 95% bootstrap over questions and seeds together |
+| Secondary | Reward per step, log-prob gap and changed expert choices per step, gradient norm, time for sampling and training |
+| Gate | `invariant` must have exactly equal log-probs at every step, or the run stops (exit 4) |
+| Not shown by this design | Larger models, other learning rates, several updates per batch, separate sampler and trainer software |
+
+| Needed | State |
+|---|---|
+| OLMoE's shapes in all tests (also with clamped q, k, v) | written; found and fixed an autograd error with clamped q, k, v |
+| Tests of the training code | written |
+| Stress test and equality suites on the real OLMoE | [ ] `queue13/10` |
+| Pilot: 1 seed, 20 steps, `invariant` and `stock`, for time and memory | [ ] `queue13/20` |
+| Steps 2 and 3 on OLMoE, the third model | [ ] `queue13/30` |
+| Full run: 4 arms x 3 seeds; number of steps set from the pilot | [ ] |

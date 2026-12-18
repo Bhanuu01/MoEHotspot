@@ -1,7 +1,7 @@
 """patch(), generate() and the KV caches on small whole models."""
 import pytest
 import torch
-from helpers import mixtral_config, qwen_config
+from helpers import mixtral_config, olmoe_config, qwen_config
 from transformers import AutoModelForCausalLM, StaticCache
 
 import moehotspot
@@ -13,7 +13,7 @@ def qwen_group8():
     return qwen_config(num_attention_heads=16, num_key_value_heads=2)
 
 
-MODELS = pytest.mark.parametrize("config", [mixtral_config, qwen_group8], ids=["mixtral", "qwen"])
+MODELS = pytest.mark.parametrize("config", [mixtral_config, qwen_group8, olmoe_config], ids=["mixtral", "qwen", "olmoe"])
 
 
 def tiny(config, device, dtype=torch.bfloat16):

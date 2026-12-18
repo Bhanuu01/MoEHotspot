@@ -1,6 +1,7 @@
 import torch
-from transformers import MixtralConfig, Qwen3MoeConfig
+from transformers import MixtralConfig, OlmoeConfig, Qwen3MoeConfig
 from transformers.models.mixtral.modeling_mixtral import MixtralSparseMoeBlock
+from transformers.models.olmoe.modeling_olmoe import OlmoeSparseMoeBlock
 from transformers.models.qwen3_moe.modeling_qwen3_moe import Qwen3MoeSparseMoeBlock
 
 TINY = dict(hidden_size=64, num_hidden_layers=2, num_attention_heads=8, num_key_value_heads=2,
@@ -17,6 +18,13 @@ def qwen_config(**kwargs):
                              "num_experts": 32, "num_experts_per_tok": 8, "norm_topk_prob": True, **kwargs})
 
 
+def olmoe_config(**kwargs):
+    """No grouped key/value heads, norms over all heads of q and k, expert weights that do not sum to one."""
+    return OlmoeConfig(**{**TINY, "num_key_value_heads": 8, "intermediate_size": 48, "num_experts": 16,
+                          "num_experts_per_tok": 8, "norm_topk_prob": False, "pad_token_id": 1,
+                          "eos_token_id": None, **kwargs})
+
+
 def moe_block(config, device):
     """An expert layer whose sums are exact in FP32, so no correct kernel can differ from stock.
 
@@ -26,8 +34,8 @@ def moe_block(config, device):
     """
     g = torch.Generator().manual_seed(0)
     config._experts_implementation = "grouped_mm"
-    qwen = isinstance(config, Qwen3MoeConfig)
-    block = (Qwen3MoeSparseMoeBlock if qwen else MixtralSparseMoeBlock)(config)
+    block = {MixtralConfig: MixtralSparseMoeBlock, Qwen3MoeConfig: Qwen3MoeSparseMoeBlock,
+             OlmoeConfig: OlmoeSparseMoeBlock}[type(config)](config)
     experts = block.experts
     with torch.no_grad():
         block.gate.weight.normal_(std=0.1, generator=g)

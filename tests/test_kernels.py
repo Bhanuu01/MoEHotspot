@@ -5,7 +5,7 @@ import sys
 
 import pytest
 import torch
-from helpers import mixtral_config, moe_block, qwen_config, rows_for, same_bits
+from helpers import mixtral_config, moe_block, olmoe_config, qwen_config, rows_for, same_bits
 from transformers.integrations.moe import ALL_EXPERTS_FUNCTIONS
 
 from moehotspot import kernels
@@ -65,7 +65,8 @@ def small_tiles(monkeypatch):
 @pytest.mark.parametrize("hidden", [64, 72])
 @pytest.mark.parametrize("config, rows", [
     (mixtral_config, 1), (mixtral_config, 2), (mixtral_config, 24), (mixtral_config, 100),
-    (mixtral_config, 128), (qwen_config, 1), (qwen_config, 9), (qwen_config, 32)])
+    (mixtral_config, 128), (qwen_config, 1), (qwen_config, 9), (qwen_config, 32),
+    (olmoe_config, 1), (olmoe_config, 9), (olmoe_config, 32)])
 def test_layer_with_small_tiles_equals_stock(config, rows, hidden, device, monkeypatch):
     small_tiles(monkeypatch)
     block = moe_block(config(hidden_size=hidden), device)

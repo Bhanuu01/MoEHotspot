@@ -4,7 +4,7 @@ import inspect
 
 import pytest
 import torch
-from helpers import mixtral_config, qwen_config, same_bits
+from helpers import mixtral_config, olmoe_config, qwen_config, same_bits
 from transformers import AutoModelForCausalLM, DynamicCache, StaticCache
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 
@@ -17,7 +17,13 @@ def qwen_group8(**changes):
     return qwen_config(num_attention_heads=16, num_key_value_heads=2, **changes)
 
 
-MODELS = pytest.mark.parametrize("config", [mixtral_config, qwen_group8], ids=["mixtral", "qwen"])
+def olmoe_clamped(**changes):
+    """Some OLMoE checkpoints clamp q, k and v in place, which must also work with gradients."""
+    return olmoe_config(clip_qkv=0.5, **changes)
+
+
+MODELS = pytest.mark.parametrize("config", [mixtral_config, qwen_group8, olmoe_config, olmoe_clamped],
+                                 ids=["mixtral", "qwen", "olmoe", "olmoe-clamped"])
 
 
 # ---------------------------------------------------------------- kernels against references

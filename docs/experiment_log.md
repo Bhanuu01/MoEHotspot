@@ -4103,3 +4103,12 @@ Both on commit 0f15e4f, H200 nodes gh121 and gh129, submitted 12:30 ET. Job 2703
 - **The same two causes: dense layers and norms together give zero, 64 of 64;** attention, router, experts, lm_head alone change nothing. Of the dense layers only the output projection matters here: q, k, v alone change nothing and can be left out, unlike on Mixtral. This agrees with the earlier probe (only `o_proj` depended on the row count).
 - Output projection alone: 0.55x [0.46, 0.64]. Norms alone: 0.97x [0.90, 1.05]. Forced expert choices: 0.50x [0.45, 0.55]. One BF16 step in one embedding element: 0.81x [0.69, 0.92].
 - Why so many more changed expert choices on Qwen: its router logits are BF16, and the last chosen and the first rejected expert have exactly the same logit in 11.83% of token-layer pairs when decoding (Mixtral 0.25%). 59.7% of Qwen's changed choices have such a tie in one of the passes (Mixtral 12.0%). Check of the count: recomputing the choices from the saved router logits with another tie-break gives 15.80% (Mixtral 1.83%); every pair where the two counts disagree (28,678 and 487) has a tie. The reported number uses the model's own choices, compared as sets.
+
+## 138. Step 4 prepared: GRPO on OLMoE (2026-12-18)
+
+Design, arms and the rule for judging the result are in `docs/results_checklist.md`, written before any run.
+
+- Model: allenai/OLMoE-1B-7B-0924-Instruct, revision 7f1c97f440f06ce36705e4f2b843edb5925f4498, Apache 2.0; SHA-256 of the three weight files equal the published ones. The 0125 version was not used: its model card lists reinforcement learning on GSM8K rewards.
+- Data: GSM8K `train.jsonl` (7,473 questions, git blob 7d97154b...) and `test.jsonl` (1,319); no question is in both.
+- OLMoE shapes (no grouped key/value heads, norms over all heads of q and k, expert weights that do not sum to one) are now in the tests of the kernels, the package, the invariant forward and the breakdown. One failure: with clamped q, k and v (some OLMoE checkpoints, not this one) training raised an autograd error, because the kernels returned a view and the model changes it in place. The output is now allocated in its final shape; the arithmetic is unchanged.
+- `moe_grpo.py` and `tests/test_grpo.py`: sampler and trainer log-probs bit-equal in the invariant arm with padding, different lengths and cut micro-batches; the gradient against a plain FP32 computation; the optimiser against PyTorch's AdamW with clipping; replayed routes; a planted shape-dependent kernel stops the run; an interrupted run continues bit for bit.

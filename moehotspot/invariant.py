@@ -120,23 +120,24 @@ def _check_offsets(*tensors):
 def linear(x, weight, block=(64, 128, 64)):
     """F.linear(x, weight) with fixed tiles."""
     rows = x.reshape(-1, x.shape[-1]).contiguous()
-    out = torch.empty((rows.shape[0], weight.shape[0]), dtype=x.dtype, device=x.device)
+    # Made in its final shape: autograd does not allow in-place changes to a view (OLMoE clamps q, k and v).
+    out = torch.empty((*x.shape[:-1], weight.shape[0]), dtype=x.dtype, device=x.device)
     _check_offsets(rows, weight, out)
     if rows.shape[0]:
         grid = (triton.cdiv(rows.shape[0], block[0]), triton.cdiv(weight.shape[0], block[1]))
         linear_kernel[grid](rows, weight, out, rows.shape[0], weight.shape[0], rows.shape[1], *block)
-    return out.view(*x.shape[:-1], weight.shape[0])
+    return out
 
 
 def rms_norm(x, weight, eps):
     """RMSNorm over the last dimension; a row's sum never depends on the number of rows."""
     rows = x.reshape(-1, x.shape[-1]).contiguous()
-    out = torch.empty_like(rows)
+    out = torch.empty(x.shape, dtype=x.dtype, device=x.device)
     _check_offsets(rows)
     if rows.shape[0]:
         rms_norm_kernel[(rows.shape[0],)](rows, weight, out, eps, rows.shape[1], _power_of_two(rows.shape[1], 16),
                                           num_warps=4 if rows.shape[1] > 512 else 1)
-    return out.view(x.shape)
+    return out
 
 
 def attention(query, key, value, first, end, scale, block_q=64, block_kv=64):

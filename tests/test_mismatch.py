@@ -7,7 +7,7 @@ import contextlib
 
 import pytest
 import torch
-from helpers import mixtral_config, qwen_config
+from helpers import mixtral_config, olmoe_config, qwen_config
 from torch.nn.attention import SDPBackend, sdpa_kernel
 from transformers import AutoModelForCausalLM
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
@@ -19,7 +19,7 @@ PLANTS = {"attn": None, "qkv": "self_attn.q_proj", "o": "self_attn.o_proj", "hea
           "router": "mlp.gate", "experts": "mlp.experts", "norm": "post_attention_layernorm"}
 
 
-@pytest.fixture(params=[mixtral_config, qwen_config], ids=["mixtral", "qwen"])
+@pytest.fixture(params=[mixtral_config, qwen_config, olmoe_config], ids=["mixtral", "qwen", "olmoe"])
 def model(request, device):
     torch.manual_seed(0)
     model = AutoModelForCausalLM.from_config(request.param(), dtype=torch.float64).to(device).eval()
@@ -77,7 +77,7 @@ def test_without_a_planted_error_nothing_is_blamed(model, sequence):
     assert max(distances(model, sequence).values()) < 1e-5
 
 
-@pytest.mark.parametrize("config", [mixtral_config, qwen_config])
+@pytest.mark.parametrize("config", [mixtral_config, qwen_config, olmoe_config])
 def test_every_component_switched_is_decoding_bit_for_bit(config, sequence, device):
     torch.manual_seed(0)
     model = AutoModelForCausalLM.from_config(config()).to(device, torch.bfloat16).eval()
