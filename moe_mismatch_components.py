@@ -1,0 +1,396 @@
+"""Which component makes a one-pass forward disagree with token-by-token decoding?
+
+T1 is a trainer's forward: prompt + completion in one pass. T2 is the sampler's arithmetic: prefill
+the prompt, then one token at a time with a KV cache. Section 127 measured T1 against T2; this script
+splits the difference by component. A one-pass forward is run with chosen components switched to the
+decode arithmetic: the component is called once on the prompt rows and then once per token, exactly
+as decoding calls it, while the data flow stays one pass.
+
+    attn     the attention core (scaled_dot_product_attention), one query row at a time
+    qkv, o   the attention projections; head = lm_head
+    router   the gate (linear, softmax, top-k)
+    experts  the expert layer
+
+Closure check: with every component switched, the forward must equal T2 bit for bit (router logits
+and output logits). Then nothing outside the list (norms, rotary embedding, residual adds) matters.
+
+Subcommands
+  components  T2 once and the one-pass forward under each set of switched components, per sequence.
+              Saves per-token log-probs, KL(T2 || config) over the full vocabulary, top-1 agreement,
+              and routing flips per layer.
+  probe       On T1's own inputs, compares each component's rows computed together with the same rows
+              computed as decoding does: the share that is bit-equal and the relative error, per layer.
+              Also tries other implementations of each operation, and a sweep over the row count.
+"""
+import argparse
+import itertools
+import json
+import time
+
+import torch
+import torch.nn.functional as F
+
+COMPONENTS = ("attn", "qkv", "o", "head", "router", "experts")
+FACTORS = {"attn": ("attn",), "dense": ("qkv", "o", "head"), "router": ("router",), "experts": ("experts",)}
+
+
+def configurations():
+    """Full factorial over the four factors, plus the dense projections one at a time (on alone, off alone)."""
+    out = {}
+    names = list(FACTORS)
+    for n in range(len(names) + 1):
+        for chosen in itertools.combinations(names, n):
+            parts = tuple(c for f in chosen for c in FACTORS[f])
+            out["+".join(chosen) or "none"] = parts
+    for c in FACTORS["dense"]:
+        out[f"only-{c}"] = (c,)
+        out[f"all-but-{c}"] = tuple(x for x in COMPONENTS if x != c)
+    return out
+
+
+def decode_spans(prompt_len, total):
+    """Row ranges of one forward call each: the prompt, then every later token by itself."""
+    return [(0, prompt_len)] + [(t, t + 1) for t in range(prompt_len, total)]
+
+
+class Controller:
+    """Wraps one model's components. `on` holds the switched components, `spans` the row ranges."""
+
+    def __init__(self, model):
+        from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
+        self.model = model
+        self.on = frozenset()
+        self.spans = None
+        self.calls = dict.fromkeys(COMPONENTS, 0)
+        self.router = None  # list of router logits per call when recording
+        self.observe = None  # probe callback: (component, name, whole, split)
+        self._undo = []
+        assert model.config._attn_implementation == "sdpa", model.config._attn_implementation
+        for name, module in model.named_modules():
+            leaf = name.rsplit(".", 1)[-1]
+            kind = {"q_proj": "qkv", "k_proj": "qkv", "v_proj": "qkv", "o_proj": "o", "lm_head": "head"}.get(leaf)
+            if kind and isinstance(module, torch.nn.Linear):
+                self._wrap(module, kind, name, dim=1)
+            elif leaf == "gate" and hasattr(module, "top_k"):
+                self._wrap(module, "router", name, dim=0, record=True)
+            elif leaf == "experts":
+                self._wrap(module, "experts", name, dim=0)
+        stock = ALL_ATTENTION_FUNCTIONS["sdpa"]
+
+        def attention(module, query, key, value, attention_mask, **kwargs):
+            def whole():
+                return stock(module, query, key, value, attention_mask, **kwargs)[0]
+
+            def split():
+                assert attention_mask is None, "spans need one unpadded sequence"
+                return torch.cat([stock(module, query[:, :, s:e], key[:, :, :e], value[:, :, :e], None, **kwargs)[0]
+                                  for s, e in self.spans], 1)
+            return self._run("attn", f"layer{module.layer_idx}.attn", whole, split, query.shape[2]), None
+        ALL_ATTENTION_FUNCTIONS.register("sdpa", attention)
+        self._undo.append(lambda: ALL_ATTENTION_FUNCTIONS.register("sdpa", stock))
+
+    def _run(self, component, name, whole, split, rows):
+        if self.spans is None or rows != self.spans[-1][1]:
+            return whole()  # decoding itself, or the prompt prefill
+        if self.observe is not None:
+            result = whole()
+            self.observe(component, name, result, split())
+            return result
+        if component not in self.on:
+            return whole()
+        self.calls[component] += 1
+        return split()
+
+    def _wrap(self, module, component, name, dim, record=False):
+        stock = module.forward
+
+        def forward(*args):
+            def split():
+                parts = [stock(*(a[(slice(None),) * dim + (slice(s, e),)] for a in args)) for s, e in self.spans]
+                if isinstance(parts[0], tuple):
+                    return tuple(torch.cat(p, dim) for p in zip(*parts))
+                return torch.cat(parts, dim)
+            rows = args[0].reshape(-1, args[0].shape[-1]).shape[0]
+            out = self._run(component, name, lambda: stock(*args), split, rows)
+            if record and self.router is not None:
+                self.router.append((out[0].detach(), out[2].detach()))
+            return out
+        module.forward = forward
+        self._undo.append(lambda: module.__dict__.pop("forward"))
+
+    def close(self):
+        while self._undo:
+            self._undo.pop()()
+
+
+@torch.inference_mode()
+def decode(ctl, prompt, tokens):
+    """T2. Returns logits [S, V] (FP32), router logits [layers, S-1, E] and the sorted chosen experts."""
+    model, layers = ctl.model, ctl.model.config.num_hidden_layers
+    ctl.spans, ctl.router = None, []
+    out = model(input_ids=prompt[None], use_cache=True)
+    logits = [out.logits[:, -1].float()]
+    prefill_calls = len(ctl.router)
+    for t in range(len(tokens) - 1):
+        out = model(input_ids=tokens[None, t:t + 1], past_key_values=out.past_key_values, use_cache=True)
+        logits.append(out.logits[:, -1].float())
+    steps = ctl.router[prefill_calls:]
+    assert prefill_calls == layers and len(steps) == layers * (len(tokens) - 1), (prefill_calls, len(steps))
+    ctl.router = None
+    raw = torch.cat([s[0] for s in steps]).view(len(tokens) - 1, layers, -1).transpose(0, 1)
+    ids = torch.cat([s[1] for s in steps]).view(len(tokens) - 1, layers, -1).transpose(0, 1)
+    return torch.cat(logits), raw, ids.sort(-1).values
+
+
+@torch.inference_mode()
+def one_pass(ctl, prompt, tokens, on):
+    """The one-pass forward with the components in `on` switched to decode arithmetic. Same returns."""
+    P, S = len(prompt), len(tokens)
+    ctl.spans, ctl.on, ctl.router = decode_spans(P, P + S), frozenset(on), []
+    logits = ctl.model(input_ids=torch.cat([prompt, tokens])[None], use_cache=False).logits[0]
+    raw = torch.stack([r[0][P:P + S - 1] for r in ctl.router])
+    ids = torch.stack([r[1][P:P + S - 1] for r in ctl.router]).sort(-1).values
+    ctl.spans, ctl.on, ctl.router = None, frozenset(), None
+    return logits[P - 1:P + S - 1].float(), raw, ids
+
+
+def compare(reference, other, tokens):
+    """Per-token differences of one sequence (CPU tensors)."""
+    (a, ra, ia), (b, rb, ib) = reference, other
+    la, lb = F.log_softmax(a, -1), F.log_softmax(b, -1)
+    pick = tokens[:, None]
+    return {
+        "logp": lb.gather(-1, pick)[:, 0].cpu(),
+        "kl": (la.double().exp() * (la.double() - lb.double())).sum(-1).cpu(),
+        "top1": (a.argmax(-1) == b.argmax(-1)).cpu(),
+        "flips": (ia != ib).any(-1).cpu(),
+        "logits_equal": bool(torch.equal(a, b)),
+        "router_equal": bool(torch.equal(ra, rb)),
+    }
+
+
+def stack(results):
+    out = {}
+    for name in results[0]:
+        values = [r[name] for r in results]
+        out[name] = values if isinstance(values[0], bool) else torch.stack(values)
+    return out
+
+
+def load_sequences(args, setting, model):
+    """Prompts, sampled completions and the sampler's own log-probs (temperature 1, batch 1)."""
+    import moe_rl_study as study
+    data = torch.load(args.prompts, weights_only=False)
+    prompts = [torch.tensor(p) for p in data["prompt_ids"]][:args.n]
+    if args.gen:
+        saved = torch.load(args.gen, weights_only=False)["gen"][("stock", 1, "sample", 0, 128)]
+        return prompts, saved["tokens"][:args.n, :args.steps], saved["logp"][:args.n, :args.steps]
+    tokens, logps = [], []
+    for i, p in enumerate(prompts):
+        t, l, _ = study.sample(model, setting, [p], [i], args.steps, "sample", 0)
+        tokens.append(t)
+        logps.append(l)
+    return prompts, torch.cat(tokens), torch.cat(logps)
+
+
+def environment(model):
+    import transformers
+    return {"torch": torch.__version__, "transformers": transformers.__version__,
+            "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
+            "experts": model.config._experts_implementation, "attention": model.config._attn_implementation}
+
+
+def cmd_components(args):
+    import moe_rl_study as study
+    from moehotspot.generation import eos_ids
+    setting = study.Setting(args.setting)
+    model = setting.load(args.model)
+    prompts, tokens, sampler = load_sequences(args, setting, model)
+    ctl = Controller(model)
+    configs = configurations()
+    if args.only:
+        configs = {k: configs[k] for k in args.only.split(",")}
+    results = {name: [] for name in configs}
+    t2_logp, seconds = [], {"T2": []}
+    seconds.update({name: [] for name in configs})
+    start = time.time()
+    with setting.ctx():
+        for i, prompt in enumerate(prompts):
+            p, t = prompt.cuda(), tokens[i].cuda()
+            t0 = time.perf_counter()
+            reference = decode(ctl, p, t)
+            torch.cuda.synchronize()
+            seconds["T2"].append(time.perf_counter() - t0)
+            t2_logp.append(F.log_softmax(reference[0], -1).gather(-1, t[:, None])[:, 0].cpu())
+            for name, on in configs.items():
+                t0 = time.perf_counter()
+                other = one_pass(ctl, p, t, on)
+                torch.cuda.synchronize()
+                seconds[name].append(time.perf_counter() - t0)
+                results[name].append(compare(reference, other, t))
+            closed = results.get("attn+dense+router+experts")
+            print(f"{i + 1}/{len(prompts)} {time.time() - start:.0f}s"
+                  + (f" closure logits {closed[-1]['logits_equal']} router {closed[-1]['router_equal']}" if closed else ""),
+                  flush=True)
+    t2_logp = torch.stack(t2_logp)
+    out = {"model": args.model, "setting": args.setting, "env": environment(model), "configs": configs,
+           "tokens": tokens, "prompt_lengths": [len(p) for p in prompts], "eos": sorted(eos_ids(model)),
+           "sampler_logp": sampler, "t2_logp": t2_logp, "calls": ctl.calls,
+           "results": {k: stack(v) for k, v in results.items()}, "seconds": seconds}
+    ctl.close()
+    torch.save(out, args.out)
+    print("T2 log-probs equal the sampler's bit for bit:", bool(torch.equal(t2_logp, sampler)))
+    print("switched calls per component:", ctl.calls)
+    if "attn+dense+router+experts" in results:
+        done = results["attn+dense+router+experts"]
+        ok = all(r["logits_equal"] and r["router_equal"] for r in done)
+        print(f"CLOSURE: every component switched equals T2 bit for bit: {ok}")
+        raise SystemExit(0 if ok else 3)
+
+
+# ---------------------------------------------------------------- probe
+def row_difference(whole, split):
+    """Share of rows with equal bits, and the relative error of all rows together."""
+    a, b = whole.reshape(-1, whole.shape[-1]), split.reshape(-1, split.shape[-1])
+    delta = (a.double() - b.double()).pow(2).sum()
+    return float((a == b).all(-1).double().mean()), float((delta / b.double().pow(2).sum()).sqrt())
+
+
+def grouped_linear(x, weight):
+    """x @ weight.T through torch's grouped matmul with one group (weight: [out, in])."""
+    rows = x.reshape(-1, x.shape[-1]).contiguous()
+    offs = torch.tensor([rows.shape[0]], dtype=torch.int32, device=x.device)
+    return torch._grouped_mm(rows, weight.unsqueeze(0).transpose(-2, -1), offs=offs).view(*x.shape[:-1], -1)
+
+
+DENSE = {"linear": F.linear, "grouped_mm": grouped_linear,
+         "linear-fp32": lambda x, w: F.linear(x.float(), w.float()).to(x.dtype)}
+
+
+@torch.inference_mode()
+def cmd_probe(args):
+    import contextlib
+
+    import moe_rl_study as study
+    from torch.nn.attention import SDPBackend, sdpa_kernel
+    setting = study.Setting(args.setting)
+    model = setting.load(args.model)
+    prompts, tokens, _ = load_sequences(args, setting, model)
+    ctl = Controller(model)
+    local, captured = {}, {}
+    current = {"P": 0}
+
+    def observe(component, name, whole, split):
+        if isinstance(whole, tuple):
+            whole, split = whole[0], split[0]
+        dim = 0 if component in ("router", "experts") else 1
+        a, b = (x.narrow(dim, current["P"], x.shape[dim] - current["P"]) for x in (whole, split))
+        local.setdefault(component, {}).setdefault(name, []).append(row_difference(a.flatten(dim + 1), b.flatten(dim + 1)))
+    with setting.ctx():
+        ctl.observe = observe
+        for i, prompt in enumerate(prompts):
+            p, t = prompt.cuda(), tokens[i].cuda()
+            current["P"] = len(p)
+            ctl.spans = decode_spans(len(p), len(p) + len(t))
+            model(input_ids=torch.cat([p, t])[None], use_cache=False)
+        ctl.observe, ctl.spans = None, None
+        ctl.close()
+
+        # inputs of one sequence at a few layers, for the other implementations
+        layers = sorted({0, model.config.num_hidden_layers // 2, model.config.num_hidden_layers - 1})
+        handles = []
+        for layer in layers:
+            block = model.model.layers[layer]
+            for leaf in ("q_proj", "o_proj"):
+                module = getattr(block.self_attn, leaf)
+                handles.append(module.register_forward_pre_hook(
+                    lambda m, a, key=(leaf, layer): captured.__setitem__(key, (a[0].clone(), m.weight))))
+            handles.append(block.mlp.gate.register_forward_pre_hook(
+                lambda m, a, key=("gate", layer): captured.__setitem__(key, (a[0].clone(), m.weight))))
+        handles.append(model.lm_head.register_forward_pre_hook(
+            lambda m, a: captured.__setitem__(("lm_head", -1), (a[0].clone(), m.weight))))
+        from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
+        stock = ALL_ATTENTION_FUNCTIONS["sdpa"]
+
+        def keep(module, q, k, v, mask, **kw):
+            if module.layer_idx in layers:
+                captured[("sdpa", module.layer_idx)] = (q.clone(), k.clone(), v.clone(), module, kw)
+            return stock(module, q, k, v, mask, **kw)
+        ALL_ATTENTION_FUNCTIONS.register("sdpa", keep)
+        try:
+            p, t = prompts[0], tokens[0]
+            model(input_ids=torch.cat([p, t]).cuda()[None], use_cache=False)
+        finally:
+            ALL_ATTENTION_FUNCTIONS.register("sdpa", stock)
+            for h in handles:
+                h.remove()
+
+    P, total = len(prompts[0]), len(prompts[0]) + len(tokens[0])
+    spans = decode_spans(P, total)
+    sweeps, kernels = [], []
+    for key, saved in captured.items():
+        if key[0] == "sdpa":
+            q, k, v, module, kw = saved
+            for backend in ("EFFICIENT_ATTENTION", "FLASH_ATTENTION", "MATH", "eager"):
+                if backend == "eager":
+                    from transformers.models.mixtral.modeling_mixtral import eager_attention_forward
+                    causal = torch.full((total, total), torch.finfo(q.dtype).min, device=q.device, dtype=q.dtype).triu(1)
+
+                    def attend(s, e):
+                        return eager_attention_forward(module, q[:, :, s:e], k[:, :, :e], v[:, :, :e],
+                                                       causal[None, None, s:e, :e], scaling=module.scaling)[0]
+                    context = contextlib.nullcontext()
+                else:
+                    def attend(s, e):
+                        return stock(module, q[:, :, s:e], k[:, :, :e], v[:, :, :e], None, **kw)[0]
+                    context = sdpa_kernel([getattr(SDPBackend, backend)])
+                with context:
+                    whole, split = attend(0, total)[:, P:], torch.cat([attend(s, e) for s, e in spans[1:]], 1)
+                equal, error = row_difference(whole.flatten(2), split.flatten(2))
+                kernels.append({"op": "sdpa", "layer": key[1], "kernel": backend, "rows_equal": equal, "rel_error": error})
+            continue
+        x, weight = saved
+        x = x.reshape(-1, x.shape[-1])
+        for name, kernel in DENSE.items():
+            try:
+                single = torch.cat([kernel(x[r:r + 1], weight) for r in range(total)])
+                equal, error = row_difference(kernel(x, weight)[P:], single[P:])
+                kernels.append({"op": key[0], "layer": key[1], "kernel": name, "rows_equal": equal, "rel_error": error})
+                for rows in (1, 2, 3, 4, 5, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256):
+                    if rows <= total:
+                        equal, error = row_difference(kernel(x[:rows], weight), single[:rows])
+                        sweeps.append({"op": key[0], "layer": key[1], "kernel": name, "rows": rows,
+                                       "rows_equal": equal, "rel_error": error})
+            except RuntimeError as error:
+                kernels.append({"op": key[0], "layer": key[1], "kernel": name, "error": str(error)[:200]})
+    summary = {c: {n: [sum(x) / len(x) for x in zip(*v)] for n, v in d.items()} for c, d in local.items()}
+    json.dump({"model": args.model, "setting": args.setting, "env": environment(model), "sequences": len(prompts),
+               "local": summary, "kernels": kernels, "sweeps": sweeps}, open(args.out, "w"), indent=1)
+    for c, d in summary.items():
+        eq = [v[0] for v in d.values()]
+        err = [v[1] for v in d.values()]
+        print(f"{c:8s} rows bit-equal {100 * sum(eq) / len(eq):6.2f}% (min {100 * min(eq):.1f}%)  mean relative error {sum(err) / len(err):.2e}")
+    for k in kernels:
+        print(k)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name, n in (("components", 64), ("probe", 8)):
+        p = sub.add_parser(name)
+        p.add_argument("--model", required=True)
+        p.add_argument("--prompts", required=True)
+        p.add_argument("--gen", help="saved generations of moe_rl_study.py; without it the sequences are sampled here")
+        p.add_argument("--setting", default="sdpa-efficient")
+        p.add_argument("--n", type=int, default=n)
+        p.add_argument("--steps", type=int, default=128)
+        p.add_argument("--out", required=True)
+        if name == "components":
+            p.add_argument("--only", help="comma-separated configuration names")
+    args = ap.parse_args()
+    {"components": cmd_components, "probe": cmd_probe}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    main()

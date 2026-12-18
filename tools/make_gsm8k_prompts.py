@@ -1,6 +1,8 @@
 """Section 127 prompts: the first 128 questions of the GSM8K test set (openai/grade-school-math,
-test.jsonl), each wrapped in Mixtral's chat template with one instruction line. Run on the login node
-(needs network and the tokenizer only). Writes logs/gsm8k_prompts.pt and the raw file next to it."""
+test.jsonl), each wrapped in the model's chat template with one instruction line. Run on the login node
+(needs network and the tokenizer only). Writes the prompts and, next to them, the raw file.
+
+Usage: python tools/make_gsm8k_prompts.py [output] [model folder]   (default: Mixtral, logs/gsm8k_prompts.pt)"""
 import json
 import os
 import sys
@@ -10,7 +12,7 @@ import torch
 from transformers import AutoTokenizer
 
 URL = "https://raw.githubusercontent.com/openai/grade-school-math/master/grade_school_math/data/test.jsonl"
-MODEL = f"/scratch/{os.environ.get('USER', 'sa9876')}/models/Mixtral-8x7B-Instruct-v0.1"
+MODEL = sys.argv[2] if len(sys.argv) > 2 else f"/scratch/{os.environ.get('USER', 'sa9876')}/models/Mixtral-8x7B-Instruct-v0.1"
 N = 128
 out = sys.argv[1] if len(sys.argv) > 1 else "logs/gsm8k_prompts.pt"
 raw = os.path.join(os.path.dirname(out), "gsm8k_test.jsonl")

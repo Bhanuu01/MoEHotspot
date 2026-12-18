@@ -1,6 +1,8 @@
 #!/bin/bash
 # Second H200 allocation: same as run_worker.sbatch, but runs its own queue directory
 # ($QDIR, default queue2), so it never takes scripts meant for another worker.
+# WORK is the code folder (default: the main one); a snapshot of one commit made by tools/snapshot.sh
+# keeps a queued job on the code it was submitted with.
 # Stop early: touch $QDIR/STOP (the worker exits after the current script).
 #SBATCH --job-name=moe-worker2
 #SBATCH --account=torch_pr_1048_tandon_advanced
@@ -11,7 +13,7 @@
 #SBATCH --time=12:00:00
 #SBATCH --output=logs/worker_%j.out
 
-cd /scratch/$USER/moehotspot
+cd "${WORK:-/scratch/$USER/moehotspot}"
 Q=${QDIR:-queue2}
 mkdir -p $Q/done
 nvidia-smi --query-gpu=name,memory.total --format=csv

@@ -1,0 +1,123 @@
+"""The breakdown of the one-pass vs decode mismatch must blame the component that causes it.
+
+An error that depends on the row count is planted in one component of a small FP64 model (whose own
+rounding is far below it). Only the sets of switched components that include it may remove it.
+"""
+import contextlib
+
+import pytest
+import torch
+from helpers import mixtral_config, qwen_config
+from torch.nn.attention import SDPBackend, sdpa_kernel
+from transformers import AutoModelForCausalLM
+from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
+
+import moe_mismatch_components as mismatch
+
+P, S = 9, 6
+PLANTS = {"attn": None, "qkv": "self_attn.q_proj", "o": "self_attn.o_proj", "head": "lm_head",
+          "router": "mlp.gate", "experts": "mlp.experts"}
+
+
+@pytest.fixture(params=[mixtral_config, qwen_config], ids=["mixtral", "qwen"])
+def model(request, device):
+    torch.manual_seed(0)
+    model = AutoModelForCausalLM.from_config(request.param(), dtype=torch.float64).to(device).eval()
+    model.set_experts_implementation("eager")
+    return model
+
+
+@pytest.fixture
+def sequence(device):
+    ids = torch.randint(3, 90, (P + S,), generator=torch.Generator().manual_seed(1)).to(device)
+    return ids[:P], ids[P:]
+
+
+def plant(model, component, monkeypatch):
+    """Corrupts the component's output whenever it is called on more rows than decoding would."""
+    def off(out, rows):
+        return out + 0.1 * out.flip(-1) if rows > P else out
+    if component == "attn":
+        stock = ALL_ATTENTION_FUNCTIONS["sdpa"]
+        monkeypatch.setitem(type(ALL_ATTENTION_FUNCTIONS)._global_mapping, "sdpa",
+                            lambda m, q, *a, **k: (off(stock(m, q, *a, **k)[0], q.shape[2]), None))
+        return
+    for name, module in model.named_modules():
+        if name.endswith(PLANTS[component]):
+            def forward(x, *args, stock=module.forward):
+                out, rows = stock(x, *args), x.reshape(-1, x.shape[-1]).shape[0]
+                if isinstance(out, tuple):  # the router: perturb its probabilities too
+                    return tuple(off(o, rows) if o.is_floating_point() else o for o in out)
+                return off(out, rows)
+            module.forward = forward
+
+
+def distances(model, sequence):
+    ctl = mismatch.Controller(model)
+    try:
+        reference = mismatch.decode(ctl, *sequence)
+        return {name: float((mismatch.one_pass(ctl, *sequence, on)[0] - reference[0]).abs().max())
+                for name, on in mismatch.configurations().items()}
+    finally:
+        ctl.close()
+
+
+@pytest.mark.parametrize("component", mismatch.COMPONENTS)
+def test_planted_error_is_attributed_to_its_component(model, sequence, component, monkeypatch):
+    plant(model, component, monkeypatch)
+    found = distances(model, sequence)
+    for name, on in mismatch.configurations().items():
+        if component in on:
+            assert found[name] < 1e-5, (name, found[name])
+        else:
+            assert found[name] > 1e-4, (name, found[name])
+
+
+def test_without_a_planted_error_nothing_is_blamed(model, sequence):
+    assert max(distances(model, sequence).values()) < 1e-5
+
+
+@pytest.mark.parametrize("config", [mixtral_config, qwen_config])
+def test_every_component_switched_is_decoding_bit_for_bit(config, sequence, device):
+    torch.manual_seed(0)
+    model = AutoModelForCausalLM.from_config(config()).to(device, torch.bfloat16).eval()
+    ctl = mismatch.Controller(model)
+    # On a GPU the default attention backend does not repeat itself (log section 127), so pin one.
+    with sdpa_kernel([SDPBackend.EFFICIENT_ATTENTION]) if device == "cuda" else contextlib.nullcontext():
+        reference = mismatch.decode(ctl, *sequence)
+        other = mismatch.one_pass(ctl, *sequence, mismatch.COMPONENTS)
+    result = mismatch.compare(reference, other, sequence[1])
+    ctl.close()
+    assert result["logits_equal"] and result["router_equal"]
+    assert not result["flips"].any() and not result["kl"].any() and result["top1"].all()
+    assert result["flips"].shape == (model.config.num_hidden_layers, S - 1)
+    layers = model.config.num_hidden_layers
+    assert ctl.calls == {"attn": layers, "qkv": 3 * layers, "o": layers, "head": 1, "router": layers, "experts": layers}
+
+
+def test_decode_reference_is_the_stock_kv_cache_loop(model, sequence):
+    """Against an independent implementation: one cached forward per token without the controller."""
+    prompt, tokens = sequence
+    with torch.inference_mode():
+        out = model(prompt[None], use_cache=True)
+        expected = [out.logits[0, -1]]
+        for token in tokens[:-1]:
+            out = model(token.view(1, 1), past_key_values=out.past_key_values, use_cache=True)
+            expected.append(out.logits[0, -1])
+    ctl = mismatch.Controller(model)
+    logits, _, _ = mismatch.decode(ctl, prompt, tokens)
+    ctl.close()
+    assert torch.equal(logits, torch.stack(expected).float())
+
+
+def test_close_restores_the_model(model):
+    stock = ALL_ATTENTION_FUNCTIONS["sdpa"]
+    mismatch.Controller(model).close()
+    assert ALL_ATTENTION_FUNCTIONS["sdpa"] is stock
+    assert not any("forward" in m.__dict__ for m in model.modules())
+
+
+def test_configurations_are_the_full_factorial_plus_single_projections():
+    configs = mismatch.configurations()
+    assert len(configs) == 16 + 6 and configs["none"] == () and len(set(configs.values())) == 22
+    assert set(configs["attn+dense+router+experts"]) == set(mismatch.COMPONENTS)
