@@ -3912,7 +3912,7 @@ Job 26981673 (`queue7`, gh121, 17:33-23:01 ET, all steps exit 0). Results are su
 - 94 KV caches: stock, expanded and ours all bit-exact at prompt 128 (batch 1-128) and 2048 (batch 8). The folded cache is bit-exact against stock with the SDPA backend pinned (`efficient`); in step 96 (default backend) folded and normal caches gave different tokens in some sequences, so the folded cache is exact only with the backend pinned.
 - 96 `generate()`: as shipped, decode time grows with batch (28.3 ms/token at batch 1, 466 at 32, 931 at 64, out of memory at 96 and 128; the batched_mm switch). With `moehotspot.patch()` only: 27.3-32.0 ms at every batch. `moehotspot.generate` (static cache, graph, capture time included): 10.7 ms at batch 1. SonicMoE: about 54 ms at every batch, but its autotuner's compile workers died (`ModuleNotFoundError: _sonic_moe_cuda_ac54cd5` in the forkserver) and 21-22 of 22 configs failed, so this is SonicMoE untuned; it is not a fair comparison.
 - 97 real text: our runs complete (batch 1: 3.33x per token over stock, tokens exact). All 9 vLLM runs failed.
-- 98 per-layer kernels on the same captured calls: our bit-exact fused kernel is faster than vLLM's Triton `fused_experts` at every batch (vLLM time / ours 1.01-1.20; batch 1: 170 vs 180 us, stock 349 us); vLLM is not bit-exact (relative L2 about 3e-3). The CuteDSL kernel failed at every point.
+- 98 per-layer kernels on the same captured calls: vLLM's Triton `fused_experts` takes 1.02-1.07x the time of our bit-exact fused kernel at batch 1-32, 0.98-1.01x at 48-64, 1.15-1.20x at 96 and 1.01-1.10x at 128 (batch 1: 170 vs 180 us, stock 349 us; corrected 2026-12-18, this line first said faster at every batch); vLLM is not bit-exact (relative L2 about 3e-3). The CuteDSL kernel failed at every point.
 
 Cause of the vLLM failures: FlashInfer's compiled ops (`moe_utils.so`) need `GLIBCXX_3.4.32`. Anaconda's `libstdc++.so.6.0.29`, which the venv's Python loads first, lacks it; the system `/usr/lib64/libstdc++.so.6.0.33` has it (checked with `ldd`). Fix: `export LD_PRELOAD=/usr/lib64/libstdc++.so.6` in every vLLM step (`tools/vllm_env.sh`, 97, 98 and Qwen 82).
 
@@ -3950,3 +3950,50 @@ Tests (CPU suite on the cluster: 177 passed, 7 skipped = the GPU-only tests):
 - Mutations: 12, each run on the path it breaks: the 6 before, plus small-tc rounding (batch-1 decode), route-to-token (Qwen), per-route store (Qwen), the tall tile grid, and both sorts made unstable (checked against the stable sort). Three first attempts were wrong and were replaced: two sort mutations wrote out of bounds (the counting one aborted the interpreter), and the tile-grid one (`<` to `<=`) changes nothing, because the scan keeps the last match.
 
 Not fixed (noted): the launch settings are tuned for H200; on a GPU with about 100 KB of shared memory the first decode call could fail. The package fixes reach the cluster's main folder only after jobs 27023081 and 27024312 end, so no job mixes code versions.
+
+## 132. vLLM rerun, job 27023081 (2026-12-18)
+
+`queue9`, gh126, 00:02-00:38 ET, all steps exit 0. The gate loaded 3/3 compiled FlashInfer ops with the system libstdc++ (§130).
+
+Real text, ms per output token after the first, median of 3 processes (ours and stock: job 26981673 step 97, stock static KV cache, not the folded one; vLLM: this job, same token ids):
+
+| prompt | batch | stock | stock + graph | ours + graph | vLLM engine | ours / vLLM |
+|---|---|---|---|---|---|---|
+| 128 | 1 | 34.67 | 14.62 | 9.62 | 7.55 | 1.27x |
+| 128 | 2 | 34.94 | 22.08 | 13.69 | 11.53 | 1.19x |
+| 128 | 4 | 34.35 | 28.82 | 18.26 | 16.17 | 1.13x |
+| 128 | 8 | 39.31 | 36.51 | 22.97 | 20.86 | 1.10x |
+| 128 | 16 | 43.58 | 40.85 | 26.48 | 23.13 | 1.14x |
+| 128 | 32 | 46.97 | 44.00 | 30.44 | 23.96 | 1.27x |
+| 128 | 64 | 51.33 | 48.38 | 35.43 | 24.41 | 1.45x |
+| 128 | 96 | 56.61 | 53.70 | 40.38 | 25.17 | 1.60x |
+| 128 | 128 | 61.00 | 58.01 | 45.42 | 25.89 | 1.75x |
+| 512 | 1 | 34.73 | 14.20 | 10.01 | 7.64 | 1.31x |
+| 512 | 4 | 34.54 | 30.27 | 19.42 | 16.56 | 1.17x |
+| 512 | 16 | 47.76 | 45.90 | 30.91 | 23.30 | 1.33x |
+| 512 | 64 | 67.75 | 65.08 | 52.01 | 25.12 | 2.07x |
+| 512 | 128 | 93.90 | 90.88 | 78.34 | 27.23 | 2.88x |
+| 2048 | 1 | 35.78 | 15.13 | 11.11 | 7.75 | 1.43x |
+| 2048 | 8 | 50.00 | 47.18 | 33.61 | 21.39 | 1.57x |
+| 2048 | 32 | 87.29 | 84.68 | 71.26 | 25.64 | 2.78x |
+
+The vLLM engine is faster at every point. It is not bit-exact: at prompt 128, batch 128, process 1, 75 of 128 sequences equal stock's.
+
+Per layer (step 92; layers 0, 15, 31; CUDA-graph replay; range over the layers), vLLM time / our bit-exact fused kernel:
+
+| batch | Triton `fused_experts`, job 26981673 | Triton, this job | CuteDSL, untuned, this job |
+|---|---|---|---|
+| 1 | 1.05-1.06 | 1.06-1.06 | 1.23-1.25 |
+| 2 | 1.04-1.07 | 1.05-1.08 | 1.30-1.34 |
+| 4 | 1.02-1.06 | 1.06-1.07 | 1.34-1.37 |
+| 8 | 1.03-1.05 | 1.03-1.05 | 1.37-1.38 |
+| 16 | 1.03-1.04 | 1.04-1.05 | 1.37-1.38 |
+| 32 | 1.04-1.06 | 1.04-1.06 | 1.38-1.39 |
+| 48 | 0.98-0.99 | 0.96-0.97 | 1.29-1.30 |
+| 64 | 0.98-1.01 | 0.95-0.99 | 1.27-1.29 |
+| 96 | 1.15-1.20 | 1.12-1.15 | 1.29-1.30 |
+| 128 | 1.01-1.10 | 1.00-1.07 | 1.29-1.31 |
+
+So against vLLM's Triton kernel ours is ahead at batch 1-32 and 96, behind at 48, and level or behind at 64; 128 is level to slightly ahead.
+
+**The CuteDSL column is not a valid comparison with vLLM's default kernel.** The engine uses CuteDSL (its log: `FlashInferCuteDSLSm90Experts`, 32 layers) with FlashInfer's autotuned configurations, loaded at warm-up (22 cached entries, config cache hit for `CuteDslFusedMoE::run_moe_sm90`). `moe_layer_vllm_bench.py` calls the same kernel outside that autotune context. Check that exposes it: 32 layers x the mean layer time is 26.4 ms at batch 32, more than the whole engine step on real text (23.96 ms); the same at 64 and 128 (26.7 and 27.7 against 24.41 and 25.89). No claim against CuteDSL until the benchmark runs it with the engine's tuned configurations (needs a GPU run).
