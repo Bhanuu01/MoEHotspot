@@ -34,18 +34,35 @@ step() {  # step <output file> <command...>
   tail -3 $P/$name.log | cut -c1-500
   echo "### $name exit $rc"
   [ $rc -eq 0 ] || FAIL=1
+  return $rc
 }
 # First the step that needs several processes: decoding one token at a time leaves the GPU mostly waiting for
 # the CPU, and the cluster cancels H200 jobs below 60% GPU use. The workers share one copy of the weights, and
 # every finished sequence is kept, so a cancelled run continues where it stopped.
 step components.pt python moe_mismatch_components.py components $COMMON $GEN --workers ${WORKERS:-6}
+# The other steps score the sequences of the breakdown; without this each would sample its own, token by token.
+if [ -z "$GEN" ] && [ -s $P/components.pt ]; then
+  [ -s $P/gen.pt ] || python - $P <<'PY'
+import sys, torch
+d = torch.load(sys.argv[1] + "/components.pt", weights_only=False)
+torch.save({"gen": {("stock", 1, "sample", 0, 128): {"tokens": d["tokens"], "logp": d["sampler_logp"]}}}, sys.argv[1] + "/gen.pt")
+PY
+  [ -s $P/gen.pt ] && GEN="--gen $P/gen.pt"
+fi
 step probe.json python moe_mismatch_components.py probe $COMMON $GEN
-for MODE in kernels minimal grouped; do
-  step exact_$MODE.json python moe_invariant_check.py exact $COMMON $GEN --mode $MODE
-done
-step exact_kernels_b64.json python moe_invariant_check.py exact $COMMON $GEN --mode kernels --batch 64
-step exact_kernels_long.json python moe_invariant_check.py exact $COMMON $GEN --mode kernels --n 8 --batch 4 --length 2050 --steps 32
-step control.json python moe_invariant_check.py exact $COMMON $GEN --control
+EXACT="python moe_invariant_check.py exact $COMMON $GEN"
+# Nothing is timed in these, so two run at a time where two copies of the weights fit (Qwen, 61 GB each).
+pair() {
+  if [ $MODEL = Mixtral-8x7B-Instruct-v0.1 ]; then eval "$1"; eval "$2"; return; fi
+  eval "$1" & local a=$!
+  eval "$2" & local b=$!
+  wait $a || FAIL=1
+  wait $b || FAIL=1
+}
+pair "step exact_kernels.json $EXACT --mode kernels" "step exact_minimal.json $EXACT --mode minimal"
+pair "step exact_grouped.json $EXACT --mode grouped" "step control.json $EXACT --control"
+pair "step exact_kernels_b64.json $EXACT --mode kernels --batch 64" \
+     "step exact_kernels_long.json $EXACT --mode kernels --n 8 --batch 4 --length 2050 --steps 32"
 step accuracy.json python moe_invariant_check.py accuracy $COMMON
 step tune.json python moe_invariant_check.py tune $COMMON
 for R in 1 2 3; do step speed_r$R.json python moe_invariant_check.py speed $COMMON; done
