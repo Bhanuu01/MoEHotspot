@@ -4053,7 +4053,7 @@ So PyTorch's own operations are enough for a sequence alone, and padded batches 
 
 ## 135. The invariant forward on Mixtral: equality, accuracy, cost (2026-12-18)
 
-Job 27032279, step `210_consistency_mixtral`, commit 988904d, `jobs/consistency.sh`. Tables: `results/consistency_mixtral/consistency.md`. 64 GSM8K sequences (119-228 tokens, the last 64 scored), each compared with the same mode's own one-pass forward: logits and the router logits of all 32 layers, bit for bit.
+Job 27032279, step `210_consistency_mixtral`, commit 988904d, `jobs/consistency.sh`. Tables: `results/consistency_mixtral/consistency.md`. 64 GSM8K sequences (118-228 tokens, the last 64 scored), each compared with the same mode's own one-pass forward: logits and the router logits of all 32 layers, bit for bit.
 
 - `kernels`: 64/64 in all seven comparisons, with batches of 16 and of 64.
 - `minimal` and `grouped`: 64/64 for one sequence at a time and for a prompt in two chunks; 4/64 in batches of 16 (`minimal`, one pass in batches: 0/64). Their non-zero exit codes (3) mean "not all equal", not a crash.
