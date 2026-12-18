@@ -57,3 +57,16 @@ ms per output token after the first; processes per cell: 3.
 | 128 | 32 | 79.78 | 60.14 | 89.54 | 51.99 | 25.55 | 19.05 | 3.16x |
 | 128 | 64 | 145.28 | 60.39 | 90.10 | 60.85 | 36.89 | 24.75 | 2.44x |
 | 128 | 128 | 274.23 | 60.32 | 89.59 | 60.56 | 51.26 | 27.09 | 2.23x |
+
+#### Against the vLLM engine, filler text, same prompt token ids
+
+ms per output token after the first, median over processes (vLLM: lowest-highest process).
+
+| prompt | batch | ours | ours, folded KV | vLLM 0.35 | ours / vLLM | ours, folded KV / vLLM |
+|---|---|---|---|---|---|---|
+| 128 | 1 | 8.47 | 8.46 | 3.83 (3.83-3.83) | 2.21x | 2.21x |
+| 128 | 4 | 10.87 | 10.27 | 5.57 (5.52-5.58) | 1.95x | 1.84x |
+| 128 | 16 | 15.60 | 12.57 | 7.07 (6.52-7.08) | 2.21x | 1.78x |
+| 128 | 32 | 23.59 | 16.95 | 9.29 (9.28-9.29) | 2.54x | 1.82x |
+| 128 | 64 | 35.03 | 22.48 | 11.04 (11.02-11.06) | 3.17x | 2.04x |
+| 128 | 128 | 49.65 | 24.80 | 12.88 (12.87-12.95) | 3.85x | 1.92x |

@@ -13,7 +13,7 @@ per-token or per-process data are kept, so new statistics need no new run.
 | Whole model equals stock, attention pinned, every KV cache | [x] job 26981673 | [x] job 27024312 |
 | Decode speed, 3 processes, filler and real text: stock, stock + graph, ours x {static, expanded, folded} | [x] filler all; real text static only, job 26981673 | [x] all, job 27024312 |
 | Ordinary `generate()`: as shipped, grouped_mm, SonicMoE, `patch()`, ours | [x] job 26981673; SonicMoE untuned | [x] job 27024312; SonicMoE untuned |
-| vLLM engine on the same token ids | [x] job 27023081 | [ ] process 1 of 3 (job 27024312, then cancelled); 2 and 3: `queue12/10` |
+| vLLM engine on the same token ids | [x] job 27023081 | [x] 3 processes, filler text (1: job 27024312; 2 and 3: job 27091196) |
 | SonicMoE with its autotuner working; vLLM CuteDSL tuned, per layer | [ ] | [ ] |
 
 ## Step 2. Which part of the one-pass forward differs from decoding

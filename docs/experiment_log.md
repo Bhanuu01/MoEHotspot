@@ -4078,3 +4078,9 @@ Changes before any new job:
 - The per-configuration times are no longer saved: with several workers they would not be timings.
 - `jobs/consistency.sh` runs the breakdown first, with 6 workers.
 - `jobs/consistency.sh` writes GPU use and memory every 10 s to `gpu_use_<job>.csv`, so the next run shows whether low use was the cause.
+
+## 137. Jobs 27091195 (Mixtral) and 27091196 (Qwen): the missing runs (2026-12-18)
+
+Both on commit 0f15e4f, H200 nodes gh121 and gh129, submitted 12:30 ET. Job 27032279 had been cancelled before it reached vLLM on Qwen, so processes 2 and 3 ran here.
+
+**vLLM on Qwen, 3 processes** (process 1 from job 27024312, another node): the processes agree within 1.1% at every batch size except 16, where process 3 measured 6.52 ms against 7.07 and 7.08. Table: `results/qwen_27024312/tables.md`. On the same filler prompts (prompt 128, batch 1-128) our static-cache loop takes 1.95-3.85x vLLM's time per token with the normal cache and 1.78-2.21x with the folded one. This replaces "about twice" from one process in section 133.

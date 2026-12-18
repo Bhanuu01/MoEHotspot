@@ -89,13 +89,20 @@ def same_tokens(pattern, title):
     return [f"{title}: " + ", ".join(f"{NAMES[n]} {same[n]}/{runs[n]}" for n in NAMES if n in runs) + ".", ""]
 
 
-def against_vllm(ours, vllm):
+def against_vllm(ours, vllm, text, impls):
+    """Each of our implementations next to vLLM; the range over vLLM's processes shows how repeatable it is."""
     a, b = read(ours), read(vllm)
-    lines = ["#### Against the vLLM engine, real text, same token ids", "",
-             "| prompt | batch | ours, static KV | vLLM 0.35 | ours / vLLM |", "|---|---|---|---|---|"]
+    lines = [f"#### Against the vLLM engine, {text} text, same prompt token ids", "",
+             "ms per output token after the first, median over processes (vLLM: lowest-highest process).", "",
+             "| prompt | batch | " + " | ".join(NAMES[i] for i in impls) + " | vLLM 0.35 | "
+             + " | ".join(f"{NAMES[i]} / vLLM" for i in impls) + " |", "|---|---|" + "---|" * (2 * len(impls) + 1)]
     for point in sorted(b):
-        (text, x), (vtext, y) = cell(a[point]["ours+graph"]), cell(b[point]["vllm"])
-        lines.append(f"| {point[0]} | {point[1]} | {text} | {vtext} | {x / y:.2f}x |")
+        rows = b[point]["vllm"]
+        (vtext, y), each = cell(rows), [float(r["tpot_ms"]) for r in rows]
+        cells = [cell(a[point][i]) for i in impls]
+        lines.append(f"| {point[0]} | {point[1]} | " + " | ".join(c[0] for c in cells)
+                     + f" | {vtext} ({min(each):.2f}-{max(each):.2f}) | "
+                     + " | ".join(f"{c[1] / y:.2f}x" if c[1] else "-" for c in cells) + " |")
     return lines + [""]
 
 
@@ -120,11 +127,12 @@ for backend, label in (("efficient", "attention pinned to one backend"), ("defau
 for text in ("filler", "real"):
     mixtral += speed_table(f"{M}/generate/generate_{text}_*.csv", f"Mixtral, ordinary `generate()`, {text} text", SHIPPED, GENERATE)
 write(M, mixtral)
-write(V, against_vllm(f"{M}/realtext/ours_*.csv", f"{V}/realtext/vllm_*.csv"))
+write(V, against_vllm(f"{M}/realtext/ours_*.csv", f"{V}/realtext/vllm_*.csv", "real", ["ours+graph"]))
 qwen = []
 for text in ("real", "filler"):
     qwen += speed_table(f"{Q}/speed/speed_{text}_*.csv", f"Qwen3-30B-A3B, {text} text, our static-cache loop", STOCK, OURS)
     qwen += same_tokens(f"{Q}/speed/speed_{text}_*.csv", "Runs whose tokens equal stock's (default attention backend)")
 for text in ("real", "filler"):
     qwen += speed_table(f"{Q}/generate/generate_{text}_*.csv", f"Qwen3-30B-A3B, ordinary `generate()`, {text} text", SHIPPED, GENERATE)
+qwen += against_vllm(f"{Q}/speed/speed_filler_*.csv", f"{Q}/generate/vllm_*.csv", "filler", ["ours+graph", "ours+graph+fkv"])
 write(Q, qwen)

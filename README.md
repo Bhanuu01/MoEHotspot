@@ -67,8 +67,9 @@ Our kernels read expert weights at 84-85% of peak memory bandwidth, stock at 42-
 ### Against vLLM
 
 **The vLLM engine is faster end to end at every point we measured** on Mixtral (our normal static cache takes
-1.10-2.88x its time per token on real text; the folded cache is not compared on the same loop) and about 2x
-faster on Qwen. vLLM is a serving engine with its own attention and scheduler, and it does not reproduce stock's
+1.10-2.88x its time per token on real text; the folded cache is not compared on the same loop). On Qwen (prompt
+128, filler text, batch 1-128, 3 processes each) our folded cache takes 1.78-2.21x its time per token and our
+normal static cache 1.95-3.85x. vLLM is a serving engine with its own attention and scheduler, and it does not reproduce stock's
 bits. Use MoEHotspot when you need Transformers itself.
 
 Per expert layer, vLLM's *Triton* kernel takes 2-8% longer than ours at batch 1-32 and up to 5% less at 48-64.
