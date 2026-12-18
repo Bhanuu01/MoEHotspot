@@ -75,6 +75,37 @@ Per expert layer, vLLM's *Triton* kernel takes 2-8% longer than ours at batch 1-
 vLLM's default kernel on an H200 (CuteDSL) and SonicMoE were run only without their tuned settings, so we make
 no claim about either.
 
+## The same bits in one pass and in decoding
+
+Scoring a finished sequence in one forward pass does not give the log-probs that decoding it token by token gave.
+In reinforcement learning that is the gap between sampler and trainer. On Mixtral (64 GSM8K sequences, attention
+pinned) stock's two paths never agree bit for bit; they differ by 0.025 in log-prob on average and 2.9 at worst.
+
+```python
+moehotspot.patch_invariant(model)                # can be combined with moehotspot.patch(model)
+```
+
+Sequences whose logits and router logits are all bit-equal to the same model's own one-pass forward:
+
+| computed as | stock | `patch_invariant` |
+|---|---|---|
+| decoding, one sequence at a time | 0/64 | 64/64 |
+| decoding in batches of 16, shuffled, or with a static cache | 0/64 | 64/64 |
+| one pass in padded batches of 16 | 0/64 | 64/64 |
+| prompt in two chunks | 0/64 | 64/64 |
+| decoding in batches with our expert kernels | 0/64 | 64/64 |
+
+Batches of 64 give the same result. The cost against stock, median of 3 processes: one pass 1.01-1.02x at
+256-4,096 tokens and 1.06x at 8,192; decoding from a CUDA graph 1.11x at batch 1, 0.98x at 16 and 0.89x at 64, or
+0.82x, 0.65x and 0.63x together with our expert kernels. The error against FP64 is the same as stock's.
+
+Two operations cause the difference on Mixtral: the attention projections, where the matrix library picks its
+algorithm from the shape, and RMSNorm, where PyTorch splits the sum over a row differently for different numbers of
+rows. `patch_invariant(model, "minimal")` changes only these; it is enough for one sequence at a time, not for
+padded batches (4/64). Limits: the forward only (gradients are stock's, and training speed is not measured); the
+results are equal to each other, not to stock's; Qwen3 is tested on small models so far. Batch-invariant forwards
+exist in other projects ([docs/references.md](docs/references.md)).
+
 ## What is bit-exact
 
 | Claim | Evidence |

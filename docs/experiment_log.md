@@ -4050,3 +4050,17 @@ On Mixtral the dense layers and the norms together are already enough; attention
 | decoding, batches of 4, our expert kernels | 0/8 | 2/8 | 2/8 | 8/8 |
 
 So PyTorch's own operations are enough for a sequence alone, and padded batches need our attention kernel (2 of 8 fits the longest sequence of each batch, which has no padding; I have not checked which ones they are). One pass over 2,048 tokens: stock 134.0 and 132.6 ms (first and last), minimal 127.9, kernels 128.4. At 256 tokens: 43.1, 45.3, 43.7. These are first readings from one process; the full runs replace them.
+
+## 135. The invariant forward on Mixtral: equality, accuracy, cost (2026-12-18)
+
+Job 27032279, step `210_consistency_mixtral`, commit 988904d, `jobs/consistency.sh`. Tables: `results/consistency_mixtral/consistency.md`. 64 GSM8K sequences (119-228 tokens, the last 64 scored), each compared with the same mode's own one-pass forward: logits and the router logits of all 32 layers, bit for bit.
+
+- `kernels`: 64/64 in all seven comparisons, with batches of 16 and of 64.
+- `minimal` and `grouped`: 64/64 for one sequence at a time and for a prompt in two chunks; 4/64 in batches of 16 (`minimal`, one pass in batches: 0/64). Their non-zero exit codes (3) mean "not all equal", not a crash.
+- Control: the same suite on stock finds 0/64 in every comparison except repeating the same pass (64/64), so the suite does detect differences.
+- Distance: stock's one pass to stock's decoding 0.0246 mean, 2.90 largest log-prob gap; stock's one pass to the `kernels` one pass 0.0225 and 2.51. So the new forward is about as far from stock as stock is from itself. It is consistent, not equal to stock.
+- Error against FP64, layers 0, 16, 31, 1,024 rows: equal to stock's to the digits shown for norms, projections, router and lm_head; attention 1.708e-3 against stock's 1.711e-3 on average, 4.45e-3 against 4.27e-3 for the worst row.
+- Cost, 3 processes (largest spread 2.0%), stock with PyTorch's default attention choice: one pass 1.02x, 1.01x, 1.02x, 1.06x at 256, 1,024, 4,096, 8,192 tokens; decoding 1.11x, 0.98x, 0.89x at batch 1, 16, 64, and 0.82x, 0.65x, 0.63x with our expert kernels. At batch 64 the gain without them comes from reading grouped key/value heads by index instead of copying the cache.
+- Tiles: all 11 matmul tile sizes give the same bits in every case measured. Attention with 16 or 32 query rows per tile does not give the bits of 64 (at 64 and 1,024 rows), so the tile must be one fixed size and must not be chosen by call size, although 16 would be faster for single rows (0.048 against 0.062 ms).
+
+**A check that did not check what it said.** The long-context suite was meant to run at about 2,050 tokens. It built its sequences from the 8 test sequences only, and slicing silently returned 276-955 tokens. All 8 passed, but as a test of that length, not of 2,050 (file renamed `exact_kernels_276to955.json`). Fixed in 5b807c0: the sequences come from all prompts, and the check refuses a sequence of the wrong length (tested). The rerun is step `212`.
