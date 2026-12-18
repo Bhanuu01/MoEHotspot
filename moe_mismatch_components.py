@@ -14,6 +14,15 @@ as decoding calls it, while the data flow stays one pass.
 Closure check: with every component switched, the forward must equal T2 bit for bit (router logits
 and output logits). Then nothing outside the list (norms, rotary embedding, residual adds) matters.
 
+Effects of single components saturate and do not add up (any change grows through the layers), so
+four reference arms go with the breakdown:
+
+    repeat-T1, repeat-T2   the same forward again: must be 0, or the noise floor
+    T2-ulp                 decoding with one element of one prompt embedding moved by one BF16 step:
+                           how large a difference the smallest possible change grows into
+    T1-replay              the one-pass forward with T2's expert choices forced: what is left of the
+                           mismatch without routing flips
+
 Subcommands
   components  T2 once and the one-pass forward under each set of switched components, per sequence.
               Saves per-token log-probs, KL(T2 || config) over the full vocabulary, top-1 agreement,
@@ -26,11 +35,13 @@ import argparse
 import itertools
 import json
 import time
+from typing import NamedTuple
 
 import torch
 import torch.nn.functional as F
 
 COMPONENTS = ("attn", "qkv", "o", "head", "router", "experts")
+ARMS = ("repeat-T1", "repeat-T2", "T2-ulp", "T1-replay")
 FACTORS = {"attn": ("attn",), "dense": ("qkv", "o", "head"), "router": ("router",), "experts": ("experts",)}
 
 
@@ -53,6 +64,14 @@ def decode_spans(prompt_len, total):
     return [(0, prompt_len)] + [(t, t + 1) for t in range(prompt_len, total)]
 
 
+class Forward(NamedTuple):
+    """What a forward said about the completion, and every row's routes for a replay."""
+    logits: torch.Tensor   # [S, V] in FP32: the distribution each completion token was drawn from
+    router: torch.Tensor   # [layers, S-1, E]: router logits of the completion's input rows
+    experts: torch.Tensor  # [layers, S-1, k]: their chosen experts, sorted
+    routes: list           # per layer [P+S-1, k] (decode) or [P+S, k] (one pass), in stock's order
+
+
 class Controller:
     """Wraps one model's components. `on` holds the switched components, `spans` the row ranges."""
 
@@ -62,7 +81,8 @@ class Controller:
         self.on = frozenset()
         self.spans = None
         self.calls = dict.fromkeys(COMPONENTS, 0)
-        self.router = None  # list of router logits per call when recording
+        self.router = None  # list of (router logits, chosen experts) per call when recording
+        self.replay = None  # per layer, expert choices to force on the first rows of a one-pass forward
         self.observe = None  # probe callback: (component, name, whole, split)
         self._undo = []
         assert model.config._attn_implementation == "sdpa", model.config._attn_implementation
@@ -86,8 +106,10 @@ class Controller:
                 return torch.cat([stock(module, query[:, :, s:e], key[:, :, :e], value[:, :, :e], None, **kwargs)[0]
                                   for s, e in self.spans], 1)
             return self._run("attn", f"layer{module.layer_idx}.attn", whole, split, query.shape[2]), None
-        ALL_ATTENTION_FUNCTIONS.register("sdpa", attention)
-        self._undo.append(lambda: ALL_ATTENTION_FUNCTIONS.register("sdpa", stock))
+        # Item assignment, not register(): the KV caches of moehotspot assign too, and an assigned
+        # function hides a registered one.
+        ALL_ATTENTION_FUNCTIONS["sdpa"] = attention
+        self._undo.append(lambda: ALL_ATTENTION_FUNCTIONS.__setitem__("sdpa", stock))
 
     def _run(self, component, name, whole, split, rows):
         if self.spans is None or rows != self.spans[-1][1]:
@@ -112,6 +134,8 @@ class Controller:
                 return torch.cat(parts, dim)
             rows = args[0].reshape(-1, args[0].shape[-1]).shape[0]
             out = self._run(component, name, lambda: stock(*args), split, rows)
+            if record and self.replay is not None:
+                out = force_routes(module, out, self.replay.pop(0))
             if record and self.router is not None:
                 self.router.append((out[0].detach(), out[2].detach()))
             return out
@@ -123,49 +147,89 @@ class Controller:
             self._undo.pop()()
 
 
+def force_routes(module, out, routes):
+    """The router's own probabilities, read at the given experts instead of its top-k."""
+    logits, scores, ids = out
+    forced = torch.cat([routes, ids[len(routes):]])
+    picked = torch.softmax(logits.float(), -1).gather(-1, forced)
+    if getattr(module, "norm_topk_prob", True):  # Mixtral always normalises
+        picked /= picked.sum(-1, keepdim=True)
+    return logits, picked.to(scores.dtype), forced
+
+
 @torch.inference_mode()
 def decode(ctl, prompt, tokens):
-    """T2. Returns logits [S, V] (FP32), router logits [layers, S-1, E] and the sorted chosen experts."""
+    """T2: prefill the prompt, then one token at a time."""
     model, layers = ctl.model, ctl.model.config.num_hidden_layers
     ctl.spans, ctl.router = None, []
     out = model(input_ids=prompt[None], use_cache=True)
     logits = [out.logits[:, -1].float()]
-    prefill_calls = len(ctl.router)
+    prefill = list(ctl.router)
     for t in range(len(tokens) - 1):
         out = model(input_ids=tokens[None, t:t + 1], past_key_values=out.past_key_values, use_cache=True)
         logits.append(out.logits[:, -1].float())
-    steps = ctl.router[prefill_calls:]
-    assert prefill_calls == layers and len(steps) == layers * (len(tokens) - 1), (prefill_calls, len(steps))
+    steps = ctl.router[len(prefill):]
+    assert len(prefill) == layers and len(steps) == layers * (len(tokens) - 1), (len(prefill), len(steps))
     ctl.router = None
-    raw = torch.cat([s[0] for s in steps]).view(len(tokens) - 1, layers, -1).transpose(0, 1)
-    ids = torch.cat([s[1] for s in steps]).view(len(tokens) - 1, layers, -1).transpose(0, 1)
-    return torch.cat(logits), raw, ids.sort(-1).values
+    raw, ids = (torch.cat([s[i] for s in steps]).view(len(tokens) - 1, layers, -1).transpose(0, 1) for i in (0, 1))
+    return Forward(torch.cat(logits), raw, ids.sort(-1).values, [torch.cat([p[1], d]) for p, d in zip(prefill, ids)])
 
 
 @torch.inference_mode()
-def one_pass(ctl, prompt, tokens, on):
-    """The one-pass forward with the components in `on` switched to decode arithmetic. Same returns."""
+def one_pass(ctl, prompt, tokens, on=(), replay=None):
+    """The one-pass forward with the components in `on` switched to decode arithmetic."""
     P, S = len(prompt), len(tokens)
-    ctl.spans, ctl.on, ctl.router = decode_spans(P, P + S), frozenset(on), []
+    ctl.spans, ctl.on, ctl.router, ctl.replay = decode_spans(P, P + S), frozenset(on), [], replay and list(replay)
     logits = ctl.model(input_ids=torch.cat([prompt, tokens])[None], use_cache=False).logits[0]
     raw = torch.stack([r[0][P:P + S - 1] for r in ctl.router])
-    ids = torch.stack([r[1][P:P + S - 1] for r in ctl.router]).sort(-1).values
-    ctl.spans, ctl.on, ctl.router = None, frozenset(), None
-    return logits[P - 1:P + S - 1].float(), raw, ids
+    routes = [r[1] for r in ctl.router]
+    ids = torch.stack([r[P:P + S - 1] for r in routes]).sort(-1).values
+    ctl.spans, ctl.on, ctl.router, ctl.replay = None, frozenset(), None, None
+    return Forward(logits[P - 1:P + S - 1].float(), raw, ids, routes)
+
+
+def one_ulp(model, prompt, seed):
+    """Moves one element of one prompt token's embedding to the next BF16 value away from zero."""
+    g = torch.Generator().manual_seed(seed)
+    row = int(torch.randint(len(prompt), (1,), generator=g))
+    column = int(torch.randint(model.config.hidden_size, (1,), generator=g))
+
+    def hook(module, inputs, out):
+        if out.shape[1] == len(prompt):  # the prefill
+            assert out.dtype == torch.bfloat16
+            out = out.clone()
+            out.view(torch.int16)[0, row, column] += 1
+            return out
+    return model.get_input_embeddings().register_forward_hook(hook)
+
+
+def run_arm(ctl, name, prompt, tokens, reference, seed):
+    """One reference arm and the forward it is compared with (None = T2)."""
+    if name == "repeat-T1":
+        return one_pass(ctl, prompt, tokens), one_pass(ctl, prompt, tokens)
+    if name == "repeat-T2":
+        return decode(ctl, prompt, tokens), None
+    if name == "T1-replay":
+        return one_pass(ctl, prompt, tokens, replay=reference.routes), None
+    handle = one_ulp(ctl.model, prompt, seed)
+    try:
+        return decode(ctl, prompt, tokens), None
+    finally:
+        handle.remove()
 
 
 def compare(reference, other, tokens):
     """Per-token differences of one sequence (CPU tensors)."""
-    (a, ra, ia), (b, rb, ib) = reference, other
+    a, b = reference.logits, other.logits
     la, lb = F.log_softmax(a, -1), F.log_softmax(b, -1)
     pick = tokens[:, None]
     return {
         "logp": lb.gather(-1, pick)[:, 0].cpu(),
         "kl": (la.double().exp() * (la.double() - lb.double())).sum(-1).cpu(),
         "top1": (a.argmax(-1) == b.argmax(-1)).cpu(),
-        "flips": (ia != ib).any(-1).cpu(),
+        "flips": (reference.experts != other.experts).any(-1).cpu(),
         "logits_equal": bool(torch.equal(a, b)),
-        "router_equal": bool(torch.equal(ra, rb)),
+        "router_equal": bool(torch.equal(reference.router, other.router)),
     }
 
 
@@ -210,9 +274,10 @@ def cmd_components(args):
     configs = configurations()
     if args.only:
         configs = {k: configs[k] for k in args.only.split(",")}
-    results = {name: [] for name in configs}
-    t2_logp, seconds = [], {"T2": []}
-    seconds.update({name: [] for name in configs})
+    arms = [a for a in args.arms.split(",") if a]
+    assert set(arms) <= set(ARMS), arms
+    results = {name: [] for name in [*configs, *arms]}
+    t2_logp, seconds = [], {name: [] for name in ["T2", *configs]}
     start = time.time()
     with setting.ctx():
         for i, prompt in enumerate(prompts):
@@ -221,13 +286,16 @@ def cmd_components(args):
             reference = decode(ctl, p, t)
             torch.cuda.synchronize()
             seconds["T2"].append(time.perf_counter() - t0)
-            t2_logp.append(F.log_softmax(reference[0], -1).gather(-1, t[:, None])[:, 0].cpu())
+            t2_logp.append(F.log_softmax(reference.logits, -1).gather(-1, t[:, None])[:, 0].cpu())
             for name, on in configs.items():
                 t0 = time.perf_counter()
                 other = one_pass(ctl, p, t, on)
                 torch.cuda.synchronize()
                 seconds[name].append(time.perf_counter() - t0)
                 results[name].append(compare(reference, other, t))
+            for name in arms:
+                other, against = run_arm(ctl, name, p, t, reference, seed=i)
+                results[name].append(compare(against or reference, other, t))
             closed = results.get("attn+dense+router+experts")
             print(f"{i + 1}/{len(prompts)} {time.time() - start:.0f}s"
                   + (f" closure logits {closed[-1]['logits_equal']} router {closed[-1]['router_equal']}" if closed else ""),
@@ -316,12 +384,12 @@ def cmd_probe(args):
             if module.layer_idx in layers:
                 captured[("sdpa", module.layer_idx)] = (q.clone(), k.clone(), v.clone(), module, kw)
             return stock(module, q, k, v, mask, **kw)
-        ALL_ATTENTION_FUNCTIONS.register("sdpa", keep)
+        ALL_ATTENTION_FUNCTIONS["sdpa"] = keep
         try:
             p, t = prompts[0], tokens[0]
             model(input_ids=torch.cat([p, t]).cuda()[None], use_cache=False)
         finally:
-            ALL_ATTENTION_FUNCTIONS.register("sdpa", stock)
+            ALL_ATTENTION_FUNCTIONS["sdpa"] = stock
             for h in handles:
                 h.remove()
 
@@ -388,6 +456,7 @@ def main():
         p.add_argument("--out", required=True)
         if name == "components":
             p.add_argument("--only", help="comma-separated configuration names")
+            p.add_argument("--arms", default=",".join(ARMS), help="comma-separated reference arms")
     args = ap.parse_args()
     {"components": cmd_components, "probe": cmd_probe}[args.cmd](args)
 

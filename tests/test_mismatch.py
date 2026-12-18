@@ -39,7 +39,7 @@ def plant(model, component, monkeypatch):
         return out + 0.1 * out.flip(-1) if rows > P else out
     if component == "attn":
         stock = ALL_ATTENTION_FUNCTIONS["sdpa"]
-        monkeypatch.setitem(type(ALL_ATTENTION_FUNCTIONS)._global_mapping, "sdpa",
+        monkeypatch.setitem(ALL_ATTENTION_FUNCTIONS, "sdpa",
                             lambda m, q, *a, **k: (off(stock(m, q, *a, **k)[0], q.shape[2]), None))
         return
     for name, module in model.named_modules():
@@ -56,7 +56,7 @@ def distances(model, sequence):
     ctl = mismatch.Controller(model)
     try:
         reference = mismatch.decode(ctl, *sequence)
-        return {name: float((mismatch.one_pass(ctl, *sequence, on)[0] - reference[0]).abs().max())
+        return {name: float((mismatch.one_pass(ctl, *sequence, on).logits - reference.logits).abs().max())
                 for name, on in mismatch.configurations().items()}
     finally:
         ctl.close()
@@ -105,9 +105,19 @@ def test_decode_reference_is_the_stock_kv_cache_loop(model, sequence):
             out = model(token.view(1, 1), past_key_values=out.past_key_values, use_cache=True)
             expected.append(out.logits[0, -1])
     ctl = mismatch.Controller(model)
-    logits, _, _ = mismatch.decode(ctl, prompt, tokens)
+    logits = mismatch.decode(ctl, prompt, tokens).logits
     ctl.close()
     assert torch.equal(logits, torch.stack(expected).float())
+
+
+def test_attention_is_switched_even_if_something_else_assigned_it(model, sequence, monkeypatch):
+    """moehotspot's KV caches assign their own attention function, which hides registered ones."""
+    stock = ALL_ATTENTION_FUNCTIONS["sdpa"]
+    monkeypatch.setitem(ALL_ATTENTION_FUNCTIONS, "sdpa", lambda *args, **kwargs: stock(*args, **kwargs))
+    ctl = mismatch.Controller(model)
+    mismatch.one_pass(ctl, *sequence, ("attn",))
+    ctl.close()
+    assert ctl.calls["attn"] == model.config.num_hidden_layers
 
 
 def test_close_restores_the_model(model):
@@ -121,3 +131,34 @@ def test_configurations_are_the_full_factorial_plus_single_projections():
     configs = mismatch.configurations()
     assert len(configs) == 16 + 6 and configs["none"] == () and len(set(configs.values())) == 22
     assert set(configs["attn+dense+router+experts"]) == set(mismatch.COMPONENTS)
+
+
+def test_replay_forces_the_given_experts_and_only_those(model, sequence):
+    """Replaying a forward's own routes changes nothing; replaying others gives exactly those."""
+    ctl = mismatch.Controller(model)
+    plain = mismatch.one_pass(ctl, *sequence)
+    same = mismatch.one_pass(ctl, *sequence, replay=plain.routes)
+    assert torch.allclose(same.logits, plain.logits, atol=1e-5)
+    count = model.config.num_local_experts if hasattr(model.config, "num_local_experts") else model.config.num_experts
+    other = [(r + 1) % count for r in plain.routes]
+    moved = mismatch.one_pass(ctl, *sequence, replay=other)
+    ctl.close()
+    assert all(torch.equal(a, b) for a, b in zip(moved.routes, other))
+    assert not torch.allclose(moved.logits, plain.logits, atol=1e-5)
+
+
+def test_one_ulp_moves_one_element_of_the_prefill_only(device):
+    torch.manual_seed(0)
+    model = AutoModelForCausalLM.from_config(mixtral_config()).to(device, torch.bfloat16).eval()
+    prompt, later = torch.arange(3, 3 + P, device=device)[None], torch.tensor([[5]], device=device)
+    embed = model.get_input_embeddings()
+    with torch.inference_mode():
+        before, before_later = embed(prompt), embed(later)
+        handle = mismatch.one_ulp(model, prompt[0], seed=3)
+        after, after_later = embed(prompt), embed(later)
+        handle.remove()
+        assert torch.equal(embed(prompt), before) and torch.equal(after_later, before_later)
+    changed = before != after
+    assert int(changed.sum()) == 1
+    step = (after[changed] / before[changed] - 1).float()
+    assert 2 ** -8 <= float(step) <= 2 ** -7  # one BF16 step, away from zero

@@ -15,8 +15,8 @@ import moehotspot.invariant as invariant
 P, S = 9, 6
 
 
-def qwen_group8():
-    return qwen_config(num_attention_heads=16, num_key_value_heads=2)
+def qwen_group8(**changes):
+    return qwen_config(num_attention_heads=16, num_key_value_heads=2, **changes)
 
 
 MODELS = pytest.mark.parametrize("config", [mixtral_config, qwen_group8], ids=["mixtral", "qwen"])
@@ -143,9 +143,9 @@ def test_broken_attention_kernels_are_caught(name, attention_case, device, monke
 
 
 # ---------------------------------------------------------------- whole models
-def tiny(config, device):
+def tiny(config, device, **changes):
     torch.manual_seed(0)
-    model = AutoModelForCausalLM.from_config(config()).to(device, torch.bfloat16).eval()
+    model = AutoModelForCausalLM.from_config(config(**changes)).to(device, torch.bfloat16).eval()
     return invariant.patch_invariant(model)
 
 
@@ -236,3 +236,25 @@ def test_refuses_models_it_cannot_make_invariant(device):
         invariant.patch_invariant(make(mixtral_config(sliding_window=4), torch.bfloat16))
     with pytest.raises(ValueError, match="no supported"):
         invariant.patch_invariant(torch.nn.ModuleDict({"config": torch.nn.Identity()}))
+
+
+@MODELS
+def test_the_gpu_check_passes_the_invariant_forward_and_catches_a_shape_dependent_one(config, device, monkeypatch):
+    import moe_invariant_check as check
+    model = tiny(config, device, num_hidden_layers=1)
+    pool = tokens(device, batch=3).flatten()
+    sequences = [pool[:11], pool[12:26], pool[27:39]]
+
+    def suites():
+        recorder = check.Recorder(model)
+        found = dict(check.suites(model, recorder, sequences, 4, 2, first_chunk=5))
+        for handle in recorder.handles:
+            handle.remove()
+        reference = found.pop("one pass, alone")
+        return {name: check.compare(reference, results) for name, results in found.items()}
+    for name, result in suites().items():
+        assert result["logits_equal"] == result["router_equal"] == 3, (name, result)
+    exact = invariant.linear
+    monkeypatch.setattr(invariant, "linear", lambda x, w: exact(x, w) * (1 + x.shape[-2] / 8))
+    broken = suites()
+    assert broken["decoding, alone"]["logits_equal"] == 0 and broken["one pass, alone, again"]["logits_equal"] == 3
