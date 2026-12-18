@@ -1,0 +1,238 @@
+"""The invariant forward: a token's result must not depend on what is computed with it."""
+import inspect
+import re
+
+import pytest
+import torch
+import triton
+import triton.language as tl
+from helpers import mixtral_config, qwen_config, same_bits
+from transformers import AutoModelForCausalLM, DynamicCache, StaticCache
+from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
+
+import moehotspot.invariant as invariant
+
+P, S = 9, 6
+
+
+def qwen_group8():
+    return qwen_config(num_attention_heads=16, num_key_value_heads=2)
+
+
+MODELS = pytest.mark.parametrize("config", [mixtral_config, qwen_group8], ids=["mixtral", "qwen"])
+
+
+# ---------------------------------------------------------------- kernels against references
+@pytest.mark.parametrize("rows,out,inner", [(1, 8, 64), (3, 97, 64), (70, 130, 200), (64, 128, 128)])
+def test_linear_is_the_correctly_rounded_product(rows, out, inner, device):
+    """On inputs whose sums are exact in FP32 there is one right answer, whatever the order."""
+    g = torch.Generator().manual_seed(rows)
+    x = (torch.randint(-127, 128, (rows, inner), generator=g) / 256).to(device, torch.bfloat16)
+    w = torch.randint(-3, 4, (out, inner), generator=g).to(device, torch.bfloat16)
+    expected = (x.double() @ w.double().T).float().bfloat16()
+    assert same_bits(invariant.linear(x, w), expected)
+
+
+def qkv(batch, heads, groups, length, dim, device, seed=0):
+    g = torch.Generator().manual_seed(seed)
+    make = lambda h: torch.randn(batch, h, length, dim, generator=g).to(device, torch.bfloat16)
+    return make(heads), make(heads // groups), make(heads // groups)
+
+
+def ranges(first, length, device):
+    """Causal key ranges of sequences that start at first[b]."""
+    end = torch.arange(1, length + 1, dtype=torch.int32).expand(len(first), length).contiguous()
+    return torch.tensor(first, dtype=torch.int32, device=device), end.to(device)
+
+
+def reference_attention(q, k, v, first, end, scale):
+    """Straight from the definition, in FP64."""
+    groups = q.shape[1] // k.shape[1]
+    k, v = (t.double().repeat_interleave(groups, 1) for t in (k, v))
+    score = q.double() @ k.transpose(-1, -2) * scale
+    keys = torch.arange(k.shape[2], device=q.device)
+    seen = (keys >= first[:, None, None]) & (keys < end[:, :, None])
+    return (score.masked_fill(~seen[:, None], float("-inf")).softmax(-1) @ v).transpose(1, 2)
+
+
+@pytest.mark.parametrize("heads,groups,length,dim", [(4, 1, 5, 16), (8, 4, 40, 16), (8, 4, 70, 8), (16, 8, 33, 24)])
+def test_attention_matches_the_definition(heads, groups, length, dim, device):
+    q, k, v = qkv(2, heads, groups, length, dim, device)
+    first, end = ranges([0, 3], length, device)
+    got = invariant.attention(q, k, v, first, end, dim ** -0.5, block_q=16, block_kv=16)
+    expected = reference_attention(q, k, v, first, end, dim ** -0.5)
+    real = torch.arange(length) >= 3  # sequence 1 has no key before row 3
+    assert torch.allclose(got[0].double(), expected[0], atol=0.02)
+    assert torch.allclose(got[1][real].double(), expected[1][real], atol=0.02)
+    assert not got[1][~real].any()
+
+
+def attention_rows_alone(q, k, v, first, end, scale, **blocks):
+    """Every row by itself, reading only the keys it may see, as decoding does."""
+    parts = []
+    for row in range(q.shape[2]):
+        parts.append(invariant.attention(q[:, :, row:row + 1], k[:, :, :row + 1], v[:, :, :row + 1],
+                                         first, end[:, row:row + 1].contiguous(), scale, **blocks))
+    return torch.cat(parts, 1)
+
+
+def shifted(q, k, v, pad):
+    """The same sequence after `pad` padding positions."""
+    return tuple(torch.cat([torch.randn_like(t[:, :, :pad]), t], 2) for t in (q, k, v))
+
+
+@pytest.fixture
+def attention_case(device):
+    q, k, v = qkv(1, 8, 4, 40, 16, device)
+    return q, k, v, *ranges([0], 40, device)
+
+
+SMALL = {"block_q": 16, "block_kv": 16}
+
+
+def check_invariance(q, k, v, first, end, device):
+    whole = invariant.attention(q, k, v, first, end, 0.25, **SMALL)
+    assert same_bits(whole, attention_rows_alone(q, k, v, first, end, 0.25, **SMALL)), "one pass vs decoding"
+    for pad in (1, 5, 16, 21):
+        padded = invariant.attention(*shifted(q, k, v, pad), *ranges([pad], 40 + pad, device), 0.25, **SMALL)
+        assert same_bits(padded[:, pad:], whole), f"left padding {pad}"
+
+
+def test_a_row_does_not_depend_on_its_company(attention_case, device):
+    check_invariance(*attention_case, device)
+
+
+def test_unused_cache_slots_are_never_read(attention_case):
+    q, k, v, first, end = attention_case
+    junk = lambda t: torch.cat([t, torch.full_like(t[:, :, :24], float("nan"))], 2)
+    assert same_bits(invariant.attention(q, junk(k), junk(v), first, end, 0.25, **SMALL),
+                     invariant.attention(q, k, v, first, end, 0.25, **SMALL))
+
+
+def test_later_tokens_do_not_leak(attention_case, device):
+    q, k, v, first, end = attention_case
+    whole = invariant.attention(q, k, v, first, end, 0.25, **SMALL)
+    changed = [t.clone() for t in (q, k, v)]
+    for t in changed:
+        t[:, :, 25:] = 7.0
+    other = invariant.attention(*changed, first, end, 0.25, **SMALL)
+    assert same_bits(other[:, :25], whole[:, :25]) and not same_bits(other[:, 25:], whole[:, 25:])
+
+
+MUTATIONS = {
+    "blocks counted from zero": ("for start in range(first, last, BLOCK_KV)", "for start in range(0, last, BLOCK_KV)"),
+    "future keys of the tile visible": ("seen = kv[None, :] < end[:, None]", "seen = kv[None, :] < last"),
+    "padding visible": ("first = tl.load(First + batch)", "first = 0"),
+    "no rescaling between blocks": ("acc = acc * decay[:, None]", "acc = acc"),
+}
+
+
+@pytest.mark.parametrize("name", MUTATIONS)
+def test_broken_attention_kernels_are_caught(name, attention_case, device, monkeypatch):
+    old, new = MUTATIONS[name]
+    source = inspect.getsource(invariant.attention_kernel.fn)
+    assert source.count(old) == 1
+    scope = {"triton": triton, "tl": tl}
+    exec(re.sub(r"^@triton.jit\n", "", source.replace(old, new)), scope)
+    monkeypatch.setattr(invariant, "attention_kernel", triton.jit(scope["attention_kernel"]))
+    q, k, v, first, end = attention_case
+    with pytest.raises(AssertionError):
+        check_invariance(q, k, v, first, end, device)
+        expected = reference_attention(q, k, v, first, end, 0.25)
+        assert torch.allclose(invariant.attention(q, k, v, first, end, 0.25, **SMALL).double(), expected, atol=0.02)
+
+
+# ---------------------------------------------------------------- whole models
+def tiny(config, device):
+    torch.manual_seed(0)
+    model = AutoModelForCausalLM.from_config(config()).to(device, torch.bfloat16).eval()
+    return invariant.patch_invariant(model)
+
+
+def tokens(device, batch=3):
+    return torch.randint(3, 90, (batch, P + S), generator=torch.Generator().manual_seed(1)).to(device)
+
+
+@torch.no_grad()
+def decode(model, ids, cache, mask=None, prompt=P):
+    """Prefill, then one token at a time. Logits of the last prompt row and of every later row."""
+    kwargs = {}
+    if mask is not None:
+        kwargs = {"attention_mask": mask[:, :prompt], "position_ids": (mask.cumsum(1) - 1).clamp_min(0)[:, :prompt]}
+    out = [model(ids[:, :prompt], past_key_values=cache, use_cache=True, **kwargs).logits[:, -1]]
+    for t in range(prompt, ids.shape[1]):
+        if mask is not None:
+            kwargs = {"attention_mask": mask[:, :t + 1], "position_ids": mask[:, :t + 1].sum(1, keepdim=True) - 1}
+        out.append(model(ids[:, t:t + 1], past_key_values=cache, use_cache=True, **kwargs).logits[:, -1])
+    return torch.stack(out, 1)
+
+
+@MODELS
+def test_one_pass_equals_decoding_bit_for_bit(config, device):
+    model, ids = tiny(config, device), tokens(device)
+    with torch.no_grad():
+        one_pass = model(ids).logits[:, P - 1:]
+        alone = torch.cat([model(row[None]).logits[:, P - 1:] for row in ids])
+    assert same_bits(one_pass, alone)
+    assert same_bits(one_pass, decode(model, ids, DynamicCache(config=model.config)))
+    assert same_bits(one_pass, decode(model, ids, StaticCache(config=model.config, max_cache_len=P + S + 11)))
+
+
+@MODELS
+def test_left_padded_batch_equals_each_sequence_alone(config, device):
+    model, ids = tiny(config, device), tokens(device)
+    pads = [0, 4, 7]
+    with torch.no_grad():
+        alone = [model(row[pad:][None]).logits[0, P - 1 - pad:] for row, pad in zip(ids, pads)]
+    mask = torch.ones_like(ids)
+    for row, pad in enumerate(pads):
+        mask[row, :pad] = 0
+    batched = decode(model, ids * mask, DynamicCache(config=model.config), mask)
+    assert same_bits(batched, torch.stack(alone))
+
+
+@MODELS
+def test_stays_close_to_stock(config, device):
+    model, ids = tiny(config, device), tokens(device)
+    with torch.no_grad():
+        ours = model(ids).logits
+        stock = invariant.unpatch_invariant(model)(ids).logits
+    assert torch.allclose(ours.float(), stock.float(), atol=0.06)
+
+
+@MODELS
+def test_training_has_the_same_forward_and_stock_gradients(config, device):
+    model, ids = tiny(config, device), tokens(device)
+
+    def step():
+        model.zero_grad()
+        logits = model(ids).logits
+        torch.nn.functional.cross_entropy(logits[:, :-1].flatten(0, 1).float(), ids[:, 1:].flatten()).backward()
+        return logits.detach(), {n: p.grad.float().clone() for n, p in model.named_parameters() if p.grad is not None}
+    with torch.no_grad():
+        expected = model(ids).logits
+    logits, ours = step()
+    assert same_bits(logits, expected)
+    invariant.unpatch_invariant(model)
+    _, stock = step()
+    assert ours.keys() == stock.keys()
+    a, b = (torch.cat([g[n].flatten() for n in stock]) for g in (ours, stock))
+    assert torch.nn.functional.cosine_similarity(a, b, dim=0) > 0.999 and abs(a.norm() / b.norm() - 1) < 0.01
+
+
+def test_unpatch_restores_stock(device):
+    model = tiny(mixtral_config, device)
+    assert model.config._attn_implementation == invariant.NAME
+    invariant.unpatch_invariant(model)
+    assert model.config._attn_implementation == "sdpa" and invariant.NAME in ALL_ATTENTION_FUNCTIONS
+    assert not any("forward" in m.__dict__ for m in model.modules())
+
+
+def test_refuses_models_it_cannot_make_invariant(device):
+    make = lambda config, dtype: AutoModelForCausalLM.from_config(config).to(device, dtype)
+    with pytest.raises(ValueError, match="bfloat16"):
+        invariant.patch_invariant(make(mixtral_config(), torch.float32))
+    with pytest.raises(ValueError, match="sliding"):
+        invariant.patch_invariant(make(mixtral_config(sliding_window=4), torch.bfloat16))
+    with pytest.raises(ValueError, match="no supported"):
+        invariant.patch_invariant(torch.nn.ModuleDict({"config": torch.nn.Identity()}))
