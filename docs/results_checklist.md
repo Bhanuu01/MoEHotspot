@@ -22,12 +22,12 @@ Both models, the same GSM8K questions, 64 sequences of 128 sampled tokens, atten
 
 | Needed | Mixtral-8x7B | Qwen3-30B-A3B |
 |---|---|---|
-| Closure: every part switched equals decoding bit for bit, all sequences | [x] 64 of 64, job 27091195, commit 0f15e4f (first version failed: RMSNorm was missing from the list) | [ ] |
-| Full factorial of the parts, and each dense projection alone | [x] same file, `components.md` | [ ] |
+| Closure: every part switched equals decoding bit for bit, all sequences | [x] 64 of 64, job 27091195, commit 0f15e4f (first version failed: RMSNorm was missing from the list) | [x] 64 of 64, job 27091196, commit 0f15e4f |
+| Full factorial of the parts, and each dense projection alone | [x] same file, `components.md` | [x] same file |
 | Each part on identical inputs: share of bit-equal rows, relative error, every layer | [x] job 27032279, 988904d | [ ] without the norms only |
 | Other implementations of each part, and a sweep of the row count | [x] same file | [ ] |
-| Reference arms: one pass twice, decoding twice, one-ulp change, forced expert choices | [x] same file | [ ] |
-| Saved per token: log-prob, KL, top-1, routing flips per layer, error per layer, router logits of both passes | [x] `components.pt` (68 MB, not in git) | [ ] |
+| Reference arms: one pass twice, decoding twice, one-ulp change, forced expert choices | [x] same file | [x] same file |
+| Saved per token: log-prob, KL, top-1, routing flips per layer, error per layer, router logits of both passes | [x] `components.pt` (68 MB, not in git) | [x] `components.pt` (287 MB, not in git) |
 
 ## Step 3. A forward that is the same in one pass and in decoding
 

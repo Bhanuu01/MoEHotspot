@@ -4095,3 +4095,11 @@ Both on commit 0f15e4f, H200 nodes gh121 and gh129, submitted 12:30 ET. Job 2703
 - Sensitivity: one BF16 step in one embedding element, decoding otherwise unchanged, gives 0.63x [0.52, 0.75] of the one-pass difference (17 of 64 sequences unchanged).
 
 **Mixtral at 2,048-2,055 tokens** (the rerun of section 135): `kernels` 8 of 8 sequences bit-equal, logits and router logits, in all eight comparisons with batches of 4.
+
+**Qwen3-30B-A3B, the same breakdown.** Job 27091196, 64 GSM8K sequences sampled in the job (one decoding process, about 8 minutes at 28% GPU use, before the breakdown), 8,117 tokens up to the first EOS. Files: `results/consistency_qwen/components.{md,json,png}`; raw `components.pt` 287 MB, sha256 883413da..., kept out of git.
+
+- Closure 64 of 64; one pass twice and decoding twice 64 of 64.
+- One pass against decoding: 0.0120 [0.0104, 0.0137]. Expert choices differ at 14.58% [14.05, 15.09] of token-layer pairs, against 1.84% on Mixtral, although the log-prob difference is smaller. (Qwen picks 8 of 128 experts, Mixtral 2 of 8; a pair counts when the chosen set differs.)
+- **The same two causes: dense layers and norms together give zero, 64 of 64;** attention, router, experts, lm_head alone change nothing. Of the dense layers only the output projection matters here: q, k, v alone change nothing and can be left out, unlike on Mixtral. This agrees with the earlier probe (only `o_proj` depended on the row count).
+- Output projection alone: 0.55x [0.46, 0.64]. Norms alone: 0.97x [0.90, 1.05]. Forced expert choices: 0.50x [0.45, 0.55]. One BF16 step in one embedding element: 0.81x [0.69, 0.92].
+- Why so many more changed expert choices on Qwen: its router logits are BF16, and the last chosen and the first rejected expert have exactly the same logit in 11.83% of token-layer pairs when decoding (Mixtral 0.25%). 59.7% of Qwen's changed choices have such a tie in one of the passes (Mixtral 12.0%). Check of the count: recomputing the choices from the saved router logits with another tie-break gives 15.80% (Mixtral 1.83%); every pair where the two counts disagree (28,678 and 487) has a tie. The reported number uses the model's own choices, compared as sets.
