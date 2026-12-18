@@ -29,7 +29,7 @@ moehotspot.unpatch(model)
 
 ms per output token after the first. Real text (GSM8K), prompt 128, 64 new tokens, greedy, median of 3 processes.
 "Fastest stock" is the better of the two ways stock `generate()` can run its experts. All numbers, including
-every setting where we are slower, are in [results/NUMBERS.md](results/NUMBERS.md) (sections 15-23).
+every setting where we are slower, are in [results/NUMBERS.md](results/NUMBERS.md) (sections 15-24).
 
 **Mixtral-8x7B** (8 experts, 2 per token)
 
@@ -118,9 +118,26 @@ with it in attention, router and experts instead, nothing changes (all 38 combin
 OLMoE RMSNorm is the whole cause. `patch_invariant(model, "minimal")` changes only these; it is enough for one
 sequence at a time, not for padded batches (4/64 on Mixtral and OLMoE, 5/64 on Qwen).
 
-Limits: only the forward is changed; gradients are stock's, and training speed is not measured. The results are
-equal to each other, not to stock's. Batch-invariant forwards exist in other projects
-([docs/references.md](docs/references.md)).
+### Does it matter in training?
+
+We trained OLMoE with GRPO on GSM8K in four ways, 5 seeds each, 200 steps ([moe_grpo.py](moe_grpo.py); the design and
+the analysis were fixed before these runs). **In this setting, removing the mismatch did not change accuracy
+measurably.**
+
+| | tokens with equal log-prob in sampler and trainer | test accuracy, before → after | minus stock, points [98.3% interval] | s per step |
+|---|---|---|---|---|
+| stock | 23% | 45.0% → 54.3% | | 5.09 |
+| stock, importance-corrected | 23% | 45.0% → 52.7% | -1.5 [-7.4, +2.4] | 5.07 |
+| stock, sampler's expert choices replayed | 30% | 45.0% → 54.3% | +0.1 [-1.7, +1.8] | 5.08 |
+| `patch_invariant` | 100% of 14.3 million | 44.1% → 54.4% | +0.1 [-1.6, +1.9] | 4.65 |
+
+With our forward each step was 8-10% faster in every seed (6% per token; its answers were a little shorter). So exact
+agreement costs nothing here, and the two log-probs can be compared with `==` while training. One importance-corrected run lost 8 points in its last 20 steps and is included.
+Not covered: larger models, longer training, several updates per batch, a separate serving engine as sampler.
+[Table and figure](results/grpo_olmoe/grpo.md).
+
+Limits: only the forward is changed; gradients are stock's. The results are equal to each other, not to stock's.
+Batch-invariant forwards exist in other projects ([docs/references.md](docs/references.md)).
 
 ## What is bit-exact
 

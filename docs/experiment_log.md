@@ -4163,3 +4163,22 @@ Commit 8446279, H200 node gh123, 12:33 in all. First 53 of 53 tests of `moe_grpo
 - GPU use over the whole run was 35% and 49%: the steps run at about 85%, but writing the 83 GB checkpoint took 2:12 and loading the model about 1:00. The full run writes one checkpoint and deletes it at the end.
 - Found while reading the code: a run stopped before its first checkpoint would have logged its first steps twice when started again. Fixed and tested; a finished run is now left alone.
 - Estimate for the full run: about 30 minutes per run of 200 steps (21 of training, 5 of evaluation on 1,319 questions, 4 of loading and checkpoint), so 2 hours per seed and 10 GPU hours for 4 arms x 5 seeds, at about 70% GPU use.
+
+## 141. Jobs 27110947, 27110948, 27110950-27110952: does the mismatch matter in training? (2026-12-18)
+
+GRPO on OLMoE-1B-7B-0924-Instruct, 4 arms x 5 seeds x 200 steps, commit 599d254, design in `docs/results_checklist.md`. One H200 per seed (gh134, gh109, gh133, gh130, gh130), 1:42-1:45 each, 8.6 GPU hours, mean GPU use 83%. All 20 runs finished; none was restarted, dropped or added. Tables and figure: `results/grpo_olmoe/grpo.{md,json,png}`, made by `tools/grpo_report.py` as committed before the runs.
+
+**Primary result: no measurable difference.** Greedy accuracy on 1,319 held-out questions after the last step, minus `stock`, paired, seeds and questions resampled, 98.3% intervals for three comparisons:
+
+| arm | after training, mean | minus `stock`, points |
+|---|---|---|
+| `stock` | 54.25% (+9.22 from 45.03%) | |
+| `invariant` | 54.39% (+10.27 from 44.12%) | +0.14 [-1.61, +1.94] |
+| `replay` | 54.33% (+9.29) | +0.08 [-1.67, +1.79] |
+| `corrected` | 52.72% (+7.69) | -1.53 [-7.35, +2.35] |
+
+- For this model, task, learning rate and 200 steps, removing the mismatch changes accuracy by less than about 2 points either way. Smaller effects, longer training, larger models, several updates per batch, or different software for sampling and training are not covered. In the last case the mismatch is larger (section 127).
+- The mismatch was there: in the `stock` arm 23.1% of 14.7 million sampled tokens have the same log-prob in sampler and trainer, mean gap 0.0105, largest 9.86, 4.25% of expert choices change. In `invariant` all 14,253,589 tokens of 1,000 steps are bit-equal. `replay` takes the gap to 0.0043 and leaves 30.0% of tokens equal.
+- **Cost: the invariant arm is faster.** 4.65 s per step against 5.09 s, 0.90-0.92x in each of the five seeds (per token 0.94x: its answers were slightly shorter). Sampling 2.5 against 3.1 s, scoring and backward 2.0 against 1.7 s. The pilot's 20 steps had shown the opposite (5.8 against 5.4 s); its first steps were slow.
+
+**The odd run, kept in the result.** `corrected`, seed 4 ended at 43.75% after 51.4% twenty steps before. Looked at after the primary analysis: the sampled answers of steps 190-199 have 10.6 lines against 6.1 in `stock` on the same questions. The solution is there and right, followed by repeated "#### / The answer is:". The training reward hardly shows it (0.731 against 0.754). Greedy decoding probably repeats this until the token limit, and an answer without an end counts as wrong; the evaluation does not store its texts, so this last step is inferred. One of five runs does not show that the correction causes it. Without that seed the arm would be +0.68 points over `stock` on the other four (not part of the plan).

@@ -192,7 +192,8 @@ for title, f in (("## 11. Bandwidth and energy per GB of expert weights (section
                  ("## 20. The invariant forward: Mixtral (sections 135, 137)", "results/consistency_mixtral/consistency.md"),
                  ("## 21. The invariant forward: Qwen3 (section 137)", "results/consistency_qwen/consistency.md"),
                  ("## 22. One pass against decoding, which parts differ: OLMoE (section 139)", "results/consistency_olmoe/components.md"),
-                 ("## 23. The invariant forward: OLMoE (section 139)", "results/consistency_olmoe/consistency.md")):
+                 ("## 23. The invariant forward: OLMoE (section 139)", "results/consistency_olmoe/consistency.md"),
+                 ("## 24. GRPO training, four arms, OLMoE (section 141)", "results/grpo_olmoe/grpo.md")):
     if os.path.exists(f):
         w("\n" + title + "\n")
         w(open(f).read().replace("### ", "#### ").strip())

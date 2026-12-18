@@ -68,4 +68,4 @@ enough? A null result is a result and gets reported. The design below was writte
 | Stress test and equality suites on the real OLMoE | [x] 21,184 cases, 0 differ; `kernels` 64/64 in every comparison, job 27105659 |
 | Pilot: 1 seed, 20 steps, `invariant` and `stock`, for time and memory | [x] job 27110034, `results/grpo_pilot_27110034/`, log 140 |
 | Steps 2 and 3 on OLMoE, the third model | [x] all checks, 3 speed processes, job 27105659 |
-| Full run: 4 arms x 5 seeds x 200 steps | [ ] `jobs/run_grpo.sbatch`, one job per seed |
+| Full run: 4 arms x 5 seeds x 200 steps | [x] 20 of 20 runs, commit 599d254, `results/grpo_olmoe/`, log 141. Result: `invariant` minus `stock` +0.14 points [-1.61, +1.94] |
