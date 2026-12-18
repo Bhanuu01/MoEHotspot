@@ -43,4 +43,16 @@ Both models, the same GSM8K questions, 64 sequences of 128 sampled tokens, atten
 
 ## Step 4. Training run on a small MoE
 
-Not specified yet. To be filled in before any run: model, arms, seeds, number of steps, metrics.
+Proposed, not approved and not run. Question: does removing the sampler/trainer mismatch change training, or is
+the usual importance correction enough? A null result is a result and gets reported.
+
+| Item | Proposal | Open |
+|---|---|---|
+| Model | OLMoE-1B-7B-Instruct (64 experts, 8 per token): fits with gradients on one H200 | needs a download of about 14 GB (owner's OK) |
+| Code first | Its attention clamps q, k, v and norms q and k: add its shapes to `tests/test_invariant.py`, run `moehotspot_stress.py` and the step 3 suite on it | not done |
+| Task, reward | GSM8K train prompts, exact-answer reward; accuracy on the held-out test set | |
+| Arms | A: stock sampler and trainer. B: A with the importance correction. C: invariant forward in both. D: A with the sampler's routes replayed in the trainer | |
+| Seeds | 3 per arm, the same prompts and random streams in every arm | |
+| Saved per step | Both log-probs of every sampled token, routing flips, reward, KL, gradient norm, time for sampling and for training; checkpoints at fixed steps | |
+| Gate | C must show exactly zero log-prob difference at every step, or the run stops | |
+| Pilot | 1 seed, 20 steps, arms A and C, to measure time and memory before the full grid is sized | |
