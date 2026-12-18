@@ -3926,3 +3926,27 @@ The Qwen queue (`queue8`, 80 back in place) needs a new submission.
 `jobs/queue9/`, submitted as job 27023081 (owner's approval 2026-12-17, "Yes, fix and submit"): 90 gate (every compiled FlashInfer op must load in the job's environment, else the queue stops), 91 the vLLM half of 97 on the token ids job 26981673 saved, 92 step 98 again (capture redone, vLLM Triton and CuteDSL), 99 stop.
 
 Qwen queue8 resubmitted as job 27024312 (owner, 2026-12-18: "Submit Qwen job"), with the BOS fix and the libstdc++ fix in 82.
+
+## 131. Audit: model-specific assumptions and test strength (2026-12-18)
+
+Owner's request 2026-12-17 ("make sure we are not hardcoding or doing some basic newbie testing, we need testing and all in research bar"). Two independent read-only reviews (one of the code the jobs run for Mixtral-only assumptions, one of the tests), each finding checked against the code before it was fixed.
+
+Qwen gate, job 27024312 (gh133, step 80, 00:16-00:33 ET): passed. Tuning found a bit-exact setting (`MOE_FUSED_GATE_UP_CONFIG=32,256,4,0`); the stress test was exact for all cases; the whole-model checks (stock, expanded, ours+graph, ours+graph+xkv; and the folded set) were exact at batch 1, 8, 32.
+
+Fixed:
+- `jobs/queue8/80_qwen_tune_gate.sh` did not check the exit code of the whole-model check (only the stress test stopped the queue). Fixed for future runs (the code is saved before `[` resets `PIPESTATUS`; tested with a stand-in). For job 27024312, whose step 80 was already running, `81_qwen_speed.sh` now starts by requiring "exact for all configurations: True" from step 80's first check, else it stops the queue (tested on fake logs: exact, not exact, missing). It passed.
+- `moehotspot.generate` crashed on a list of EOS ids (Qwen3 has two). It now takes an id or a list; `suppress_eos=True` never chooses them, as `model.generate(min_new_tokens=...)` does. The masked ids are a device tensor made before capture, so the CUDA graph copies nothing from the CPU.
+- `mixtral_generate_benchmark.py`: the `generate*` rows suppressed every EOS id (min_new_tokens), the `moehotspot*` rows none, so "sequences equal" also counted EOS differences. Both now suppress the model's EOS ids. Job 26981673's step 96 counts were made the old way. `mixtral_cuda_graph_decode_benchmark.py` masks `generation_config.eos_token_id` (all ids) instead of the tokenizer's one; for Mixtral the same id.
+- Route sort: `tl.arange(0, E)` needs a power of two, and `patch()` accepted any expert count, so a 60-expert model would have failed at its first decode call. The index range is now E rounded up, with masked stores; for 8 and 128 experts the launch is the same.
+- `experts_forward` falls back to stock for non-contiguous input or weights (the kernels index contiguous tensors).
+- `mixtral_vllm_e2e.py` used filler prompts when a saved token file was missing; it now fails. All 51 token files job 27023081 reads (17 points, 3 processes) exist (checked), so its runs are all real text.
+- `moe_layer_capture_bench.py` refuses models that are not Mixtral, and layer indices beyond the model.
+
+Tests (CPU suite on the cluster: 177 passed, 7 skipped = the GPU-only tests):
+- GPU only, new: whole patched models (Mixtral-like and Qwen-like) give stock's logits and tokens bit for bit, against `grouped_mm` and `batched_mm`. Before, the model-level test compared with `allclose` and the generate tests ran FP32 models, where the kernels are not used.
+- Small tiles on every kernel path (K loops of several blocks) and hidden 72 (no tile divides it); Qwen shapes (128 experts, top-8) at 1, 16, 17, 31, 32 rows with both sorts; 12 and 6 experts and top-1; route sort against `torch.sort(stable=True)` for 8, 12, 60, 128 experts and 1-256 routes; dispatch boundaries (128/129 rows, 256/264 routes, 0 rows, strided input, gradients) with a spy on the kernels.
+- KV-cache and `generate()` tests on a Qwen-like layout (8 query heads per KV head) as well as Mixtral's (4). Several EOS ids, early stop (decoding ends at the first check once every row has ended), and `suppress_eos` against `model.generate(min_new_tokens=...)`.
+- An autouse fixture restores the process-wide `sdpa` attention function after each test (kv_cache installs its own).
+- Mutations: 12, each run on the path it breaks: the 6 before, plus small-tc rounding (batch-1 decode), route-to-token (Qwen), per-route store (Qwen), the tall tile grid, and both sorts made unstable (checked against the stable sort). Three first attempts were wrong and were replaced: two sort mutations wrote out of bounds (the counting one aborted the interpreter), and the tile-grid one (`<` to `<=`) changes nothing, because the scan keeps the last match.
+
+Not fixed (noted): the launch settings are tuned for H200; on a GPU with about 100 KB of shared memory the first decode call could fail. The package fixes reach the cluster's main folder only after jobs 27023081 and 27024312 end, so no job mixes code versions.

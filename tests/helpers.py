@@ -44,7 +44,8 @@ def moe_block(config, device):
 
 def rows_for(block, rows, device, seed=0):
     g = torch.Generator().manual_seed(seed)
-    x = (torch.randint(-127, 128, (rows, 64), generator=g) / 256).bfloat16().to(device)
+    hidden = block.experts.gate_up_proj.shape[-1]
+    x = (torch.randint(-127, 128, (rows, hidden), generator=g) / 256).bfloat16().to(device)
     _, gates, ids = block.gate(x)
     return x, ids, gates
 

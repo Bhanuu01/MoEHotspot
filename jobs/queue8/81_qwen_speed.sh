@@ -4,6 +4,13 @@
 # prompt 128, batch 1-128 (our kernels take up to 32 rows at top-8; above that experts are stock).
 set -uo pipefail
 cd /scratch/$USER/moehotspot
+# Gate on step 80's whole-model check (stock, ours+graph, ours+graph+xkv must all be bit-exact):
+# 80 (as run in job 27024312) did not check that exit code, only the stress test's.
+FIRST=$(grep -m1 "^exact for all configurations:" logs/qwen_${SLURM_JOB_ID}/kv.log 2>/dev/null)
+if [ "$FIRST" != "exact for all configurations: True" ]; then
+  echo "step 80's whole-model check was not exact ('$FIRST'): stopping the queue"
+  touch "${QDIR:-queue8}/STOP"; exit 1
+fi
 M=/scratch/$USER/models/Qwen3-30B-A3B-Instruct-2507
 P=logs/qwen_speed_${SLURM_JOB_ID}
 mkdir -p $P

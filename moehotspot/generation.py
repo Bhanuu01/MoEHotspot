@@ -58,6 +58,11 @@ class GreedyStaticRunner:
         batch, prompt = input_ids.shape
         self.prompt = prompt
         device = input_ids.device
+        # EOS ids never chosen (an id or a list): a device tensor made now, so the masking in a
+        # captured decode step copies nothing from the CPU.
+        self.masked_ids = None if eos_token_id is None else torch.tensor(
+            [eos_token_id] if isinstance(eos_token_id, int) else list(eos_token_id),
+            dtype=torch.long, device=device)
         self.cache_kw, self.has_cache_position, self.logits_kw = forward_kwarg_names(model)
         # Room for prefill, all decode steps, and the warm-up steps before capture.
         cache_len = prompt + new_tokens + 8
@@ -96,9 +101,9 @@ class GreedyStaticRunner:
         if self.logits_kw:
             kwargs[self.logits_kw] = 1
         logits = self.model(**kwargs).logits[:, -1, :].float()
-        if self.eos_token_id is not None:
-            # Same effect as min_new_tokens in the earlier generate() benchmark.
-            logits[:, self.eos_token_id] = float("-inf")
+        if self.masked_ids is not None:
+            # Same effect as min_new_tokens in model.generate().
+            logits.index_fill_(1, self.masked_ids, float("-inf"))
         return logits.argmax(dim=-1)
 
     def reset(self):
@@ -167,20 +172,39 @@ class GreedyStaticRunner:
             disable_folded_kv(self.model)
 
 
+def eos_ids(model):
+    """The model's EOS ids as a list (Qwen3 has two, Mixtral one), or None if it has none."""
+    eos = model.generation_config.eos_token_id
+    if eos is None:
+        return None
+    return list(eos) if isinstance(eos, (list, tuple)) else [eos]
+
+
 @torch.inference_mode()
 def generate(model, input_ids, max_new_tokens=64, eos_token_id=None, pad_token_id=None,
-             kv_cache="static", use_graph=None):
+             kv_cache="static", use_graph=None, suppress_eos=False):
     """Greedy generation for prompts of equal length (no padding). Returns the new tokens.
 
-    ``kv_cache="folded"`` avoids the KV copy (see kv_cache.py). With ``eos_token_id``,
-    everything after a sequence's first EOS is ``pad_token_id``, and decoding stops once
-    every sequence is done.
+    ``kv_cache="folded"`` avoids the KV copy (see kv_cache.py). ``eos_token_id`` is an id or a
+    list of ids. With it, everything after a sequence's first EOS is ``pad_token_id`` (default:
+    the first EOS id), and decoding stops once every sequence is done. With ``suppress_eos``
+    the EOS ids are never chosen and exactly ``max_new_tokens`` come out, as with
+    ``model.generate(min_new_tokens=max_new_tokens)``.
     """
     if input_ids.dim() != 2 or max_new_tokens < 1:
         raise ValueError("need input_ids of shape [batch, prompt] and max_new_tokens >= 1")
+    eos = None
+    if eos_token_id is not None:
+        eos = [eos_token_id] if isinstance(eos_token_id, int) else [int(e) for e in eos_token_id]
+        if not eos:
+            raise ValueError("eos_token_id is an empty list")
+    if suppress_eos and eos is None:
+        raise ValueError("suppress_eos needs eos_token_id")
     if use_graph is None:
         use_graph = input_ids.is_cuda and max_new_tokens > WARMUP_STEPS + 1
-    runner = GreedyStaticRunner(model, input_ids, max_new_tokens, None, cache=kv_cache)
+    runner = GreedyStaticRunner(model, input_ids, max_new_tokens, eos if suppress_eos else None,
+                                cache=kv_cache)
+    stop_ids = None if suppress_eos or eos is None else torch.tensor(eos, device=input_ids.device)
     try:
         done = 1
         if use_graph:
@@ -193,15 +217,16 @@ def generate(model, input_ids, max_new_tokens=64, eos_token_id=None, pad_token_i
         while done < max_new_tokens:
             runner.graph.replay() if use_graph else runner.decode_step()
             done += 1
-            if eos_token_id is not None and done % 16 == 0 and bool(
-                    (runner.tokens[:, :done] == eos_token_id).any(1).all()):
+            if stop_ids is not None and done % 16 == 0 and bool(
+                    torch.isin(runner.tokens[:, :done], stop_ids).any(1).all()):
                 break
         tokens = runner.tokens[:, :done].clone()
     finally:
         runner.release()
-    if eos_token_id is not None:
-        ended = (tokens == eos_token_id).cumsum(1)
-        after = (ended > 0) & ~((tokens == eos_token_id) & (ended == 1))
-        tokens[after] = eos_token_id if pad_token_id is None else pad_token_id
+    if stop_ids is not None:
+        is_eos = torch.isin(tokens, stop_ids)
+        ended = is_eos.cumsum(1)
+        after = (ended > 0) & ~(is_eos & (ended == 1))
+        tokens[after] = eos[0] if pad_token_id is None else pad_token_id
         tokens = tokens[:, :int((~after).sum(1).max())]
     return tokens

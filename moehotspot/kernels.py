@@ -755,7 +755,7 @@ def small_tc_fused_moe(x, top_experts, gates, w_gate_up, w_down, top_k):
 @triton.jit
 def fused_route_sort_kernel(
     ExpertIds, SortedRoutes, Counts, Offsets,
-    ROUTES: tl.constexpr, RB: tl.constexpr, E: tl.constexpr,
+    ROUTES: tl.constexpr, RB: tl.constexpr, E: tl.constexpr, EB: tl.constexpr,
 ):
     """One-program stable sort of <=RB routes by expert, with counts and offsets.
 
@@ -770,17 +770,17 @@ def fused_route_sort_kernel(
     smaller = (ids[None, :] < ids[:, None]) & valid[None, :]
     pos = tl.sum(same.to(tl.int32), axis=1) + tl.sum(smaller.to(tl.int32), axis=1)
     tl.store(SortedRoutes + pos, r.to(tl.int32), mask=valid)
-    e = tl.arange(0, E)
+    e = tl.arange(0, EB)  # EB: E rounded up to a power of two (tl.arange needs one)
     counts = tl.sum(((ids[None, :] == e[:, None]) & valid[None, :]).to(tl.int32), axis=1)
     offsets = tl.sum(((ids[None, :] < e[:, None]) & valid[None, :]).to(tl.int32), axis=1)
-    tl.store(Counts + e, counts)
-    tl.store(Offsets + e, offsets)
+    tl.store(Counts + e, counts, mask=e < E)
+    tl.store(Offsets + e, offsets, mask=e < E)
 
 
 @triton.jit
 def fused_route_sort_counting_kernel(
     ExpertIds, SortedRoutes, Counts, Offsets,
-    ROUTES: tl.constexpr, RB: tl.constexpr, E: tl.constexpr,
+    ROUTES: tl.constexpr, RB: tl.constexpr, E: tl.constexpr, EB: tl.constexpr,
 ):
     """Same stable sort as fused_route_sort_kernel in O(E * RB) work instead of O(RB^2).
 
@@ -793,15 +793,15 @@ def fused_route_sort_counting_kernel(
     r = tl.arange(0, RB)
     valid = r < ROUTES
     ids = tl.load(ExpertIds + r, mask=valid, other=E).to(tl.int32)
-    e = tl.arange(0, E)
-    onehot = ((ids[None, :] == e[:, None]) & valid[None, :]).to(tl.int32)  # [E, RB]
+    e = tl.arange(0, EB)  # EB: E rounded up to a power of two; rows e >= E are all zero
+    onehot = ((ids[None, :] == e[:, None]) & valid[None, :]).to(tl.int32)  # [EB, RB]
     counts = tl.sum(onehot, axis=1)
     offsets = tl.cumsum(counts, axis=0) - counts
     rank = tl.cumsum(onehot, axis=1)  # inclusive, per expert
     pos = tl.sum(onehot * (rank - 1 + offsets[:, None]), axis=0)
     tl.store(SortedRoutes + pos, r.to(tl.int32), mask=valid)
-    tl.store(Counts + e, counts)
-    tl.store(Offsets + e, offsets)
+    tl.store(Counts + e, counts, mask=e < E)
+    tl.store(Offsets + e, offsets, mask=e < E)
 
 
 ROUTE_SORT_COUNTING_MIN_ROUTES = 128  # "auto": counting sort above 128 routes (> 64 rows)
@@ -826,11 +826,13 @@ def route_sort(expert_ids, routes, experts, method=None):
     if method == "counting":
         fused_route_sort_counting_kernel[(1,)](
             expert_ids, sorted_routes, counts, offsets, routes, route_block, experts,
+            triton.next_power_of_2(experts),
             num_warps=1 if route_block <= 64 else 4,
         )
     elif method == "pairs":
         fused_route_sort_kernel[(1,)](
             expert_ids, sorted_routes, counts, offsets, routes, route_block, experts,
+            triton.next_power_of_2(experts),
             num_warps=1 if route_block <= 64 else 4,
         )
     else:

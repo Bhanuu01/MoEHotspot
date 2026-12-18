@@ -29,6 +29,7 @@ import torch
 import transformers
 
 import moehotspot
+from moehotspot.generation import eos_ids
 from mixtral_batch_baseline import make_prompts
 
 IMPLEMENTATIONS = ("generate", "generate+grouped", "generate+sonicmoe", "generate+moehotspot",
@@ -73,7 +74,9 @@ def run(model, ids, new_tokens, name):
                              min_new_tokens=new_tokens, do_sample=False, use_cache=True,
                              pad_token_id=pad_token(model))[:, ids.shape[1]:]
     else:
-        out = moehotspot.generate(model, ids, new_tokens,
+        # min_new_tokens above keeps every EOS id of the model from being chosen; the same here,
+        # so all rows end the same way and the sequence comparison is fair.
+        out = moehotspot.generate(model, ids, new_tokens, eos_token_id=eos_ids(model), suppress_eos=True,
                                   kv_cache="folded" if name.endswith("+fkv") else "static")
     out = out.cpu()  # waits for the GPU
     return time.perf_counter() - start, out

@@ -8,6 +8,14 @@ import moehotspot
 from moehotspot import experts, kv_cache
 
 
+def qwen_group8():
+    """Qwen3-30B-A3B's attention layout scaled down: 8 query heads per KV head (Mixtral: 4)."""
+    return qwen_config(num_attention_heads=16, num_key_value_heads=2)
+
+
+MODELS = pytest.mark.parametrize("config", [mixtral_config, qwen_group8], ids=["mixtral", "qwen"])
+
+
 def tiny(config, device, dtype=torch.bfloat16):
     torch.manual_seed(0)
     return AutoModelForCausalLM.from_config(config).to(device, dtype).eval()
@@ -61,9 +69,10 @@ def decode_logits(model, ids, steps, cache):
     return torch.stack(out)
 
 
+@MODELS
 @pytest.mark.parametrize("kind", ["folded", "expanded"])
-def test_kv_caches_match_the_stock_static_cache(kind, device, monkeypatch):
-    model, ids = tiny(mixtral_config(), device, torch.float32), prompts(device)
+def test_kv_caches_match_the_stock_static_cache(kind, config, device, monkeypatch):
+    model, ids = tiny(config(), device, torch.float32), prompts(device)
     with torch.no_grad():
         expected = decode_logits(model, ids, 6, StaticCache(config=model.config, max_cache_len=20))
     stock_attention = kv_cache.sdpa_integration.sdpa_attention_forward
@@ -79,14 +88,17 @@ def test_kv_caches_match_the_stock_static_cache(kind, device, monkeypatch):
     with torch.no_grad():
         got = decode_logits(model, ids, 6, cache)
     kv_cache.disable_folded_kv(model)
-    # 8 query heads, 2 KV heads. Folded reads the 2-head cache; expanded reads all 8.
-    assert shapes[-1] == (((2, 4), 2) if kind == "folded" else ((8, 1), 8))
+    # Folded reads the KV-head cache with each head's query group as positions; expanded reads
+    # one cache head per query head.
+    heads, kv = model.config.num_attention_heads, model.config.num_key_value_heads
+    assert shapes[-1] == (((kv, heads // kv), kv) if kind == "folded" else ((heads, 1), heads))
     assert torch.allclose(got, expected, atol=1e-4)
 
 
+@MODELS
 @pytest.mark.parametrize("kind", ["static", "folded", "expanded"])
-def test_generate_gives_the_tokens_of_transformers(kind, device):
-    model, ids = tiny(mixtral_config(), device, torch.float32), prompts(device)
+def test_generate_gives_the_tokens_of_transformers(kind, config, device):
+    model, ids = tiny(config(), device, torch.float32), prompts(device)
     expected = model.generate(ids, max_new_tokens=12, do_sample=False, eos_token_id=None)[:, ids.shape[1]:]
     # Eager: FP32 stock experts copy from the CPU, which CUDA graphs cannot capture.
     assert torch.equal(moehotspot.generate(model, ids, 12, kv_cache=kind, use_graph=False), expected)
@@ -100,6 +112,65 @@ def test_generate_stops_at_eos(device):
     for row, reference in zip(got.tolist(), free.tolist()):
         end = reference.index(eos) + 1 if eos in reference else len(reference)
         assert row[:end] == reference[:end] and not any(row[end:])
+
+
+def test_generate_with_several_eos_ids_ends_each_row_at_its_first(device):
+    """Qwen3 has two EOS ids. Rows end at the first of either; the rest is the first EOS id."""
+    model, ids = tiny(mixtral_config(), device, torch.float32), prompts(device)
+    free = moehotspot.generate(model, ids, 12, use_graph=False)
+    eos = [int(free[0, 4]), int(free[1, 2])]
+    got = moehotspot.generate(model, ids, 12, eos_token_id=eos, use_graph=False)
+    for row, reference in zip(got.tolist(), free.tolist()):
+        end = next((i + 1 for i, t in enumerate(reference) if t in eos), len(reference))
+        assert row[:end] == reference[:end] and all(t == eos[0] for t in row[end:])
+
+
+def test_generate_stops_decoding_once_every_row_has_ended(device, monkeypatch):
+    model, ids = tiny(mixtral_config(), device, torch.float32), prompts(device)
+    free = moehotspot.generate(model, ids, 40, use_graph=False)
+    eos = sorted({int(t) for t in free[:, 2]})  # every row ends by its third token
+    steps = []
+    original = moehotspot.generation.GreedyStaticRunner.decode_step
+    monkeypatch.setattr(moehotspot.generation.GreedyStaticRunner, "decode_step",
+                        lambda self: steps.append(1) or original(self))
+    got = moehotspot.generate(model, ids, 40, eos_token_id=eos, pad_token_id=0, use_graph=False)
+    assert len(steps) == 15  # checked every 16 tokens: stopped at the first check, not after 39
+    assert got.shape[1] <= 3
+    for row, reference in zip(got.tolist(), free.tolist()):
+        end = next(i + 1 for i, t in enumerate(reference) if t in eos)
+        assert row[:end] == reference[:end] and not any(row[end:])
+
+
+def test_suppress_eos_matches_min_new_tokens(device):
+    model, ids = tiny(mixtral_config(), device, torch.float32), prompts(device)
+    free = moehotspot.generate(model, ids, 10, use_graph=False)
+    eos = [int(free[0, 1]), int(free[2, 3])]  # ids greedy decoding would choose
+    expected = model.generate(ids, max_new_tokens=10, min_new_tokens=10, do_sample=False,
+                              eos_token_id=eos, pad_token_id=0)[:, ids.shape[1]:]
+    got = moehotspot.generate(model, ids, 10, eos_token_id=eos, suppress_eos=True, use_graph=False)
+    assert torch.equal(got, expected) and not torch.isin(got, torch.tensor(eos, device=device)).any()
+    with pytest.raises(ValueError, match="suppress_eos needs"):
+        moehotspot.generate(model, ids, 10, suppress_eos=True, use_graph=False)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="the claim is about GPU arithmetic")
+@MODELS
+@pytest.mark.parametrize("stock", ["grouped_mm", "batched_mm"])
+def test_patched_model_is_bitwise_stock(config, stock, device):
+    """The package's claim, on whole models: every logit and token equal to stock's.
+    Prefill of 3 x 7 = 21 rows and every decode call are within the kernels' range."""
+    model, ids = tiny(config(), device), prompts(device)
+    model.set_experts_implementation(stock)
+    with torch.nn.attention.sdpa_kernel(torch.nn.attention.SDPBackend.EFFICIENT_ATTENTION):
+        with torch.no_grad():
+            want_logits = model(ids).logits
+        want_tokens = moehotspot.generate(model, ids, 12, use_graph=False)
+        moehotspot.patch(model)
+        with torch.no_grad():
+            got_logits = model(ids).logits
+        got_tokens = moehotspot.generate(model, ids, 12, use_graph=True)
+    assert torch.equal(got_logits, want_logits)
+    assert torch.equal(got_tokens, want_tokens)
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA graphs need a GPU")

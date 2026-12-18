@@ -64,7 +64,10 @@ def main():
         ref = None
         path = os.path.join(args.tokens_dir, f"tokens_p{args.prompt_length}_b{batch}.pt") \
             if args.tokens_dir else ""
-        if path and os.path.exists(path):
+        if path and not os.path.exists(path):
+            # Rebuilding would silently swap the saved (e.g. real-text) prompts for filler ones.
+            raise SystemExit(f"--tokens-dir given but {path} is missing")
+        if path:
             saved = torch.load(path, weights_only=False)
             prompt_ids = saved["prompt_ids"].tolist()
             ref = saved["tokens"].get(args.reference_label)

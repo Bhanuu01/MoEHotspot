@@ -65,7 +65,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 import moehotspot
 from mixtral_batch_baseline import make_prompts
 from mixtral_triton_generation_benchmark import patch_all_experts, restore_experts
-from moehotspot.generation import GreedyStaticRunner
+from moehotspot.generation import GreedyStaticRunner, eos_ids
 
 STOCK_IMPLEMENTATIONS = {
     "stock-default": None,
@@ -355,7 +355,7 @@ def benchmark_one(model, tokenizer, input_ids, args, name, use_graph, override=(
             set_stock_experts(model, requested) if requested != "unknown" else "unknown"
         )
 
-    runner = GreedyStaticRunner(model, input_ids, args.new_tokens, tokenizer.eos_token_id,
+    runner = GreedyStaticRunner(model, input_ids, args.new_tokens, eos_ids(model),
                                 cache=cache)
     try:
         # Untimed warm-up: compiles Triton kernels and initializes the cache.

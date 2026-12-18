@@ -90,6 +90,12 @@ def main():
         low_cpu_mem_usage=True, local_files_only=True,
     )
     model.eval()
+    # Mixtral only: the stored layers feed the top-2, FP32-gate kernels and vLLM's fused_experts.
+    # Other models: moehotspot_stress.py and moehotspot_tune.py work from the model's config.
+    if model.config.model_type != "mixtral":
+        raise SystemExit(f"{args.model}: model type {model.config.model_type!r}, this script is for Mixtral")
+    if max(layers) >= model.config.num_hidden_layers:
+        raise SystemExit(f"--layers {args.layers}: the model has {model.config.num_hidden_layers} layers")
     print("Experts implementation:", getattr(model.config, "_experts_implementation", "?"), flush=True)
 
     captured = {}

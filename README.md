@@ -93,6 +93,8 @@ has two ways to avoid it. Neither has been run on a GPU yet.
 - Tuned on one model and one GPU. Top-8 models such as Qwen3-MoE are supported in the code and tested only on tiny
   models on a CPU; they have no measurements and no tuning.
 - Prefill is not accelerated. `moehotspot.generate` is greedy and needs prompts of equal length.
+- Calls the kernels do not take run stock's experts: more than 128 rows or 256 routes (top-8: more than 32 rows),
+  tensors that are not BF16 or not contiguous, and calls that need gradients.
 
 ## Tests
 
@@ -101,8 +103,12 @@ pip install -e ".[test]" && python -m pytest
 ```
 
 Without a GPU the real kernels run in Triton's CPU interpreter and are compared with stock bit for bit on inputs
-whose sums are exact. Six deliberately broken kernels must be caught. This checks routing, indexing, rounding and
-the combine; GPU arithmetic is checked by `moe_exact_stress.py`.
+whose sums are exact: Mixtral- and Qwen3-shaped layers (8 and 128 experts, top-2 and top-8, FP32 and BF16 gates),
+other expert counts and top-1, small tiles so every K loop runs several blocks, sizes that are not a multiple of
+any tile, both route sorts (also against `torch.sort`), and every fallback boundary (128/129 rows, 256/264
+routes). Twelve deliberately broken kernels must be caught, each by the path it breaks. On a GPU, whole patched
+models must also give stock's logits and tokens bit for bit, against both `grouped_mm` and `batched_mm`; GPU
+arithmetic on real weights is checked by `moehotspot_stress.py` and `moe_kv_exact_check.py`.
 
 ## Repository
 

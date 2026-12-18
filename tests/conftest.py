@@ -56,3 +56,12 @@ if not GPU:
 @pytest.fixture
 def device():
     return "cuda" if GPU else "cpu"
+
+
+@pytest.fixture(autouse=True)
+def restore_sdpa_attention():
+    """kv_cache installs its attention function process-wide; give every test stock's back."""
+    from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
+    stock = ALL_ATTENTION_FUNCTIONS["sdpa"]
+    yield
+    ALL_ATTENTION_FUNCTIONS["sdpa"] = stock

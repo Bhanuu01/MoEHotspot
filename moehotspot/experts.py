@@ -5,7 +5,7 @@ Transformers looks up the forward of every expert layer in a registry, next to i
 
 Calls the kernels do not cover go to stock ``grouped_mm``, so the result is always the
 stock arithmetic: more than ``MAX_ROWS`` rows (prefill, where stock is faster), more than
-256 routes, or a call that needs gradients.
+256 routes, non-BF16 or non-contiguous tensors, or a call that needs gradients.
 """
 import os
 
@@ -50,8 +50,11 @@ def _needs_grad(experts, hidden_states, top_k_weights):
 def experts_forward(self, hidden_states, top_k_index, top_k_weights):
     rows, top_k = top_k_index.shape
     on_gpu = hidden_states.is_cuda or os.environ.get("TRITON_INTERPRET") == "1"
+    # The kernels index plain contiguous tensors; anything else gets stock's arithmetic.
     if (rows == 0 or rows > MAX_ROWS or rows * top_k > kernels.MAX_FUSED_ROUTES or not on_gpu
             or hidden_states.dtype != torch.bfloat16
+            or not (hidden_states.is_contiguous() and self.gate_up_proj.is_contiguous()
+                    and self.down_proj.is_contiguous())
             or _needs_grad(self, hidden_states, top_k_weights)):
         return ALL_EXPERTS_FUNCTIONS["grouped_mm"](self, hidden_states, top_k_index, top_k_weights)
     small = rows <= kernels.SMALL_TC_MAX_ROWS and kernels.atomic_combine_is_exact(top_k, top_k_weights)

@@ -49,29 +49,143 @@ def test_output_of_a_row_does_not_depend_on_the_batch(device):
         assert same_bits(experts_forward(block.experts, x[one], ids[one], gates[one]), batch[one])
 
 
-# Deliberately broken kernels. If the comparison above accepted one of these, it would prove nothing.
+# Small tiles for every kernel path: the tiny weights then need several K blocks and several
+# column tiles, as Mixtral's and Qwen's do with the real tiles.
+SMALL_TILES = {key: "32,32,4,0" for key in (
+    "MOE_FUSED_GATE_UP_CONFIG", "MOE_FUSED_DOWN_CONFIG", "MOE_FUSED_TALL_GATE_UP_CONFIG",
+    "MOE_FUSED_TALL_DOWN_CONFIG", "MOE_SMALL_TC_FUSED_GATE_UP_CONFIG", "MOE_SMALL_TC_FUSED_DOWN_CONFIG")}
+
+
+def small_tiles(monkeypatch):
+    for key, value in SMALL_TILES.items():
+        monkeypatch.setenv(key, value)
+
+
+# hidden 72: not a multiple of any K block, so the masked last block is exercised
+@pytest.mark.parametrize("hidden", [64, 72])
+@pytest.mark.parametrize("config, rows", [
+    (mixtral_config, 1), (mixtral_config, 2), (mixtral_config, 24), (mixtral_config, 100),
+    (mixtral_config, 128), (qwen_config, 1), (qwen_config, 9), (qwen_config, 32)])
+def test_layer_with_small_tiles_equals_stock(config, rows, hidden, device, monkeypatch):
+    small_tiles(monkeypatch)
+    block = moe_block(config(hidden_size=hidden), device)
+    call = rows_for(block, rows, device)
+    assert same_bits(experts_forward(block.experts, *call), STOCK(block.experts, *call))
+
+
+@pytest.mark.parametrize("sort", ["pairs", "counting"])
+@pytest.mark.parametrize("rows", [1, 16, 17, 31, 32])
+def test_qwen_shapes_with_both_sorts_equal_stock(rows, sort, device, monkeypatch):
+    """Qwen3-30B-A3B's 128 experts and top-8 (here with small weights), at the 256-route limit."""
+    monkeypatch.setenv("MOE_ROUTE_SORT", sort)
+    block = moe_block(qwen_config(num_experts=128), device)
+    call = rows_for(block, rows, device)
+    assert same_bits(experts_forward(block.experts, *call), STOCK(block.experts, *call))
+
+
+@pytest.mark.parametrize("config, rows", [
+    (lambda: qwen_config(num_experts=12), 3), (lambda: qwen_config(num_experts=12), 32),
+    (lambda: mixtral_config(num_local_experts=6), 5), (lambda: mixtral_config(num_local_experts=6), 100),
+    (lambda: mixtral_config(num_experts_per_tok=1), 1), (lambda: mixtral_config(num_experts_per_tok=1), 50)],
+    ids=["12 experts r3", "12 experts r32", "6 experts r5", "6 experts r100", "top-1 r1", "top-1 r50"])
+def test_other_expert_counts_and_top_k_equal_stock(config, rows, device):
+    """Expert counts that are not a power of two (the route sort pads them), and top-1."""
+    block = moe_block(config(), device)
+    call = rows_for(block, rows, device)
+    assert same_bits(experts_forward(block.experts, *call), STOCK(block.experts, *call))
+
+
+@pytest.mark.parametrize("method", ["pairs", "counting"])
+@pytest.mark.parametrize("experts", [8, 12, 60, 128])
+@pytest.mark.parametrize("routes", [1, 16, 17, 200, 256])
+def test_route_sort_is_the_stable_sort(routes, experts, method, device):
+    g = torch.Generator().manual_seed(routes * 1000 + experts)
+    ids = torch.randint(0, experts, (routes,), generator=g)
+    ids[: routes // 3] = experts - 1  # a crowded expert, and usually some empty ones
+    order, counts, offsets = kernels.route_sort(ids.to(device), routes, experts, method=method)
+    want_counts = torch.bincount(ids, minlength=experts)
+    assert torch.equal(order.cpu().long(), torch.sort(ids, stable=True).indices)
+    assert torch.equal(counts.cpu().long(), want_counts)
+    assert torch.equal(offsets.cpu().long(), torch.cumsum(want_counts, 0) - want_counts)
+
+
+@pytest.mark.parametrize("case", [
+    # (config, rows, how the input is altered, whether the kernels must run)
+    ("mixtral", 128, None, True), ("mixtral", 129, None, False),
+    ("qwen", 32, None, True), ("qwen", 33, None, False),  # 256 and 264 routes
+    ("mixtral", 0, None, False), ("mixtral", 8, "strided input", False),
+    ("mixtral", 8, "input needs grad", False), ("mixtral", 8, "weights need grad, no_grad", True)],
+    ids=lambda case: f"{case[0]}-{case[1]}-{case[2] or 'plain'}")
+def test_dispatch_falls_back_to_stock_outside_the_kernels_range(case, device, monkeypatch):
+    name, rows, change, kernels_run = case
+    block = moe_block((mixtral_config if name == "mixtral" else qwen_config)(), device)
+    x, ids, gates = rows_for(block, rows, device)
+    calls = []
+    for fn in ("fused_small_moe", "small_tc_fused_moe"):
+        original = getattr(kernels, fn)
+        monkeypatch.setattr(kernels, fn, lambda *a, original=original: calls.append(fn) or original(*a))
+    grad = torch.no_grad() if change == "weights need grad, no_grad" else torch.enable_grad()
+    if change == "strided input":
+        x = torch.cat([x, x], 1)[:, ::2]
+        assert not x.is_contiguous()
+    if change == "input needs grad":
+        x = x.clone().requires_grad_(True)
+    if change == "weights need grad, no_grad":
+        block.experts.requires_grad_(True)
+    with grad:
+        got = experts_forward(block.experts, x, ids, gates)
+        want = STOCK(block.experts, x, ids, gates)
+    assert bool(calls) == kernels_run
+    assert same_bits(got.detach(), want.detach())
+
+
+# Deliberately broken kernels. If the comparisons above accepted one of these, they would prove
+# nothing. Each: (text in kernels.py, how often it occurs, replacement, the call that must catch it).
+MIXTRAL_24 = dict(config="mixtral", rows=24, run="fused")
 MUTATIONS = {
     "gate not rounded to BF16": (
-        "gate = acc_g.to(tl.bfloat16).to(tl.float32)", "gate = acc_g"),
+        "gate = acc_g.to(tl.bfloat16).to(tl.float32)", 1, "gate = acc_g", MIXTRAL_24),
     "SiLU not rounded to BF16": (
-        "silu_bf16 = (gate * tl.sigmoid(gate)).to(tl.bfloat16).to(tl.float32)\n        value",
-        "silu_bf16 = gate * tl.sigmoid(gate)\n        value"),
+        "silu_bf16 = (gate * tl.sigmoid(gate)).to(tl.bfloat16).to(tl.float32)\n        value", 1,
+        "silu_bf16 = gate * tl.sigmoid(gate)\n        value", MIXTRAL_24),
     "projection not rounded before the combine": (
-        "y = acc.to(tl.bfloat16).to(tl.float32) * gate[:, None]", "y = acc * gate[:, None]"),
+        "y = acc.to(tl.bfloat16).to(tl.float32) * gate[:, None]", 1, "y = acc * gate[:, None]", MIXTRAL_24),
     "gates of the two experts swapped": (
-        "gate = tl.load(Gates + route, mask", "gate = tl.load(Gates + (route ^ 1), mask"),
+        "gate = tl.load(Gates + route, mask", 1, "gate = tl.load(Gates + (route ^ 1), mask", MIXTRAL_24),
     "last K block skipped": (
-        "for k_start in range(tl.cdiv(K, BLOCK_K)):", "for k_start in range(tl.cdiv(K, BLOCK_K) - 1):"),
+        "for k_start in range(tl.cdiv(K, BLOCK_K)):", None,
+        "for k_start in range(tl.cdiv(K, BLOCK_K) - 1):", MIXTRAL_24),
     "weights of the wrong expert": (
-        "w_base = W + expert * (2 * INTER)", "w_base = W + (expert ^ 1) * (2 * INTER)"),
+        "w_base = W + expert * (2 * INTER)", None, "w_base = W + (expert ^ 1) * (2 * INTER)", MIXTRAL_24),
+    "small-tc projection not rounded (batch-1 decode)": (
+        "y = tl.sum(acc, axis=0).to(tl.bfloat16).to(tl.float32) * gate", 1, "y = tl.sum(acc, axis=0) * gate",
+        dict(config="mixtral", rows=2, run="small_tc")),
+    "token of a route off by one (Qwen)": (
+        "        token = route // TOP_K", 2, "        token = (route // TOP_K) ^ 1",
+        dict(config="qwen", rows=8, run="fused")),
+    "per-route store indexed by token (Qwen)": (
+        "tl.store(Out + route[:, None] * N + cols[None, :], acc.to(tl.bfloat16),", 1,
+        "tl.store(Out + token[:, None] * N + cols[None, :], acc.to(tl.bfloat16),",
+        dict(config="qwen", rows=8, run="fused")),
+    "tall tile grid skips each expert's first tile": (
+        "hit = (pid >= seen) & (pid < seen + nt)", 1, "hit = (pid > seen) & (pid < seen + nt)",
+        dict(config="mixtral", rows=100, run="fused")),
+    # The sorts below stay a permutation (every write in bounds) but are not stable. The layer
+    # output does not depend on that order, so the sort itself is checked against torch.sort.
+    "pairs sort reverses routes of an expert": (
+        "(r[None, :] < r[:, None])", 1, "(r[None, :] > r[:, None])", dict(sort="pairs")),
+    "counting sort reverses routes of an expert": (
+        "rank - 1 + offsets[:, None]", 1, "counts[:, None] - rank + offsets[:, None]",
+        dict(sort="counting")),
 }
 
 
 @pytest.mark.parametrize("name", MUTATIONS)
 def test_broken_kernel_is_caught(name, device, monkeypatch, tmp_path):
-    old, new = MUTATIONS[name]
+    old, count, new, case = MUTATIONS[name]
     source = inspect.getsource(kernels)
-    assert old in source, "the kernel source changed: update this mutation"
+    found = source.count(old)
+    assert found and (count is None or found == count), "the kernel source changed: update this mutation"
     # Triton compiles a kernel from its source file, so the broken copy is written to one.
     path = tmp_path / "broken_kernels.py"
     path.write_text(source.replace(old, new))
@@ -79,15 +193,23 @@ def test_broken_kernel_is_caught(name, device, monkeypatch, tmp_path):
     broken = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, "broken_kernels", broken)
     spec.loader.exec_module(broken)
-    # Small tiles: the tiny test weights then need more than one K block, as Mixtral's do.
-    for key in ("MOE_FUSED_GATE_UP_CONFIG", "MOE_FUSED_DOWN_CONFIG"):
-        monkeypatch.setenv(key, "32,32,4,0")
-    block = moe_block(mixtral_config(), device)
-    x, ids, gates = rows_for(block, 24, device)
+    small_tiles(monkeypatch)
+    if "config" not in case:  # a sort mutation: the stable-sort reference must reject it
+        g = torch.Generator().manual_seed(0)
+        ids = torch.randint(0, 8, (48,), generator=g).to(device)
+        reference = torch.sort(ids.cpu(), stable=True).indices
+        for module, want in ((kernels, True), (broken, False)):
+            order, _, _ = module.route_sort(ids, 48, 8, method=case["sort"])
+            assert torch.equal(order.cpu().long(), reference) == want
+        return
+    block = moe_block(mixtral_config() if case["config"] == "mixtral" else qwen_config(), device)
+    x, ids, gates = rows_for(block, case["rows"], device)
+    top_k = ids.shape[1]
     expected = STOCK(block.experts, x, ids, gates)
 
     def run(module):
-        out, _ = module.fused_small_moe(x, ids, gates, block.experts.gate_up_proj, block.experts.down_proj, 2)
+        fn = module.small_tc_fused_moe if case["run"] == "small_tc" else module.fused_small_moe
+        out, _ = fn(x, ids, gates, block.experts.gate_up_proj, block.experts.down_proj, top_k)
         return out.to(x.dtype)
 
     assert same_bits(run(kernels), expected)
