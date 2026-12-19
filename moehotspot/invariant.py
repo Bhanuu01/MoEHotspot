@@ -16,12 +16,16 @@ from the tensor shape, so log-probabilities and expert choices differ (log secti
   with left padding and with a static cache; grouped key/value heads are indexed, never copied.
   All dense layers and the router use a matmul with fixed tiles, and the norms are as above.
 
-Experts: ``experts_implementation`` is left as it is. Stock ``grouped_mm`` and the kernels of
-``moehotspot.patch`` use fixed tiles already. Rotary embeddings, activations and residual sums work
+Experts: on Hopper and Blackwell GPUs ``experts_implementation`` is left as it is, since stock ``grouped_mm`` and
+the kernels of ``moehotspot.patch`` use fixed tiles there. On other GPUs (A100, L40S) ``grouped_mm`` is cuBLAS and
+depends on the shape: ``"kernels"`` switches the experts to ours, and the other two modes, which rely on
+``grouped_mm``, warn that they do not make the forward invariant. Rotary embeddings, activations and residual sums work
 on each element alone. None of this is a proof; ``moe_invariant_check.py`` tests the real model.
 
 With gradients enabled the forward values are the same and the backward pass is stock's.
 """
+import warnings
+
 import torch
 import torch.nn.functional as F
 import triton
@@ -31,6 +35,8 @@ from torch.overrides import TorchFunctionMode
 from transformers.integrations.sdpa_attention import sdpa_attention_forward
 from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS, sdpa_mask
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
+
+from moehotspot import experts
 
 PROJECTIONS = ("q_proj", "k_proj", "v_proj", "o_proj")
 
@@ -290,6 +296,14 @@ def patch_invariant(model, mode="kernels"):
         if getattr(module, "bias", None) is not None:
             raise ValueError("projection biases are not supported")
     unpatch_invariant(model)
+    if experts.stock_depends_on_rows(modules[0][1].weight.device):
+        if mode == "kernels":
+            previous = model.get_experts_implementation()
+            if experts.NAME not in previous.values():
+                experts.patch(model)
+                model._moehotspot_experts = model.__dict__.pop("_moehotspot_previous")  # undone by unpatch_invariant only
+        else:
+            warnings.warn(f"mode {mode!r} relies on PyTorch's grouped_mm, which depends on the shape on this GPU; use mode='kernels'")
     name = attention_name(mode)
     ALL_ATTENTION_FUNCTIONS.register(name, attention_function)
     ALL_MASK_ATTENTION_FUNCTIONS.register(name, sdpa_mask)
@@ -306,6 +320,9 @@ def patch_invariant(model, mode="kernels"):
 
 
 def unpatch_invariant(model):
+    previous = model.__dict__.pop("_moehotspot_experts", None)
+    if previous is not None:
+        model.set_experts_implementation(previous)
     previous = model.__dict__.pop("_moehotspot_attention", None)
     if previous is not None:
         model.set_attn_implementation(previous)

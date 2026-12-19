@@ -131,11 +131,34 @@ Written before the run. A difference is a result: the tile sizes and stock's own
 |---|---|---|
 | All checks | | |
 
-First run (2026-12-19, jobs 27170417 and 27170420, commit 7122f09; still running when this was written): the stress test
-failed on both. L40S: the expert kernel needed 120 KiB of shared memory, the limit is 99; the number of pipeline stages is
-now fitted to the GPU. A100: every real decode call differs from stock's `grouped_mm`. The package tests pass on both, as
-their sums are exact and so cannot show another order of additions. Next: `jobs/run_other_gpu_diagnosis.sbatch` compares
-the matmuls by shape, tile and order of additions, and repeats the stress test on the L40S.
+First run (2026-12-19, jobs 27170417 and 27170420, commit 7122f09) and diagnosis (27171178, 27171179, commit cadc0ab):
+
+- **Cause.** PyTorch's `grouped_mm` has its own kernel for capability 9.0 and 10.x only (`GroupedBlas.cpp`, v2.15.0). On an
+  A100 and an L40S it calls cuBLAS once per expert: its bits equal `bmm` and `F.linear` at all 44 shapes tried. cuBLAS picks
+  its algorithm from the shape, so stock has no single set of bits there, and no kernel with fixed tiles can equal it.
+  Our tiles all give the same bits as each other on both GPUs.
+- **L40S, stress test.** In the kernels' range 2,802 of 7,168 cases differ from `grouped_mm`, 190 of the 192 real calls
+  among them; 0 of 6,976 differ from `batched_mm`.
+- **L40S, stock's error.** At 12 of the 44 shapes its mean error against FP64 is 1.54-1.62 times that of our kernel (A100: 1 shape, 1.60).
+- **L40S, breakdown.** One pass against decoding: mean log-prob difference 0.0234, 6.83% changed choices (H200: 0.0037 and 0.85%,
+  on its own samples). With everything but the experts switched, 0.87x of the difference remains; with the experts too, none.
+  On the H200 the norms alone closed it.
+- **`kernels` mode** left the experts to stock, so on the L40S 0 of 64 sequences were equal.
+- The expert kernel needed 120 KiB of shared memory, an L40S has 99; its pipeline stages are now fitted to the GPU.
+
+Change: on such GPUs our kernels take every number of rows, in pieces, and `patch_invariant` switches to them. Second run,
+`jobs/run_other_gpu_invariant.sbatch`, written before it ran:
+
+| Item | Choice |
+|---|---|
+| Claim | Not equality with stock, which is impossible there, but one set of bits for a token in any company |
+| Checks | Package tests; every row of a call against the same row alone, ours and stock's; the equality suites of `kernels` mode in batches of 16 and 64 and at 2,050 tokens; the stock control |
+| Sequences | The 64 the L40S sampled in the first run, on both GPUs |
+| Passed if | Ours: 0 differing rows and every suite equal. The control must differ |
+
+| Needed | L40S | A100 |
+|---|---|---|
+| All checks | | |
 
 ## Step 8. Qwen3's router ties
 

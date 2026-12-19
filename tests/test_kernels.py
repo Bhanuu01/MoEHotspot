@@ -8,8 +8,8 @@ import torch
 from helpers import mixtral_config, moe_block, olmoe_config, qwen_config, rows_for, same_bits
 from transformers.integrations.moe import ALL_EXPERTS_FUNCTIONS
 
-from moehotspot import kernels
-from moehotspot.experts import experts_forward
+from moehotspot import experts, kernels
+from moehotspot.experts import experts_forward, stock_depends_on_rows
 
 STOCK = ALL_EXPERTS_FUNCTIONS["grouped_mm"]
 ROWS = [1, 2, 3, 4, 7, 16, 17, 32, 33, 64, 65, 100, 128]
@@ -74,16 +74,42 @@ def test_layer_with_small_tiles_equals_stock(config, rows, hidden, device, monke
     assert same_bits(experts_forward(block.experts, *call), STOCK(block.experts, *call))
 
 
+def exactly_rounded(experts, x, ids, gates):
+    """Stock's steps with the two products in FP64. moe_block's sums are exact in FP32, so this is the one right answer."""
+    rows, top_k = ids.shape
+    flat, routed = ids.reshape(-1), x.repeat_interleave(top_k, 0)
+
+    def product(inputs, weights):
+        out = torch.empty(len(flat), weights.shape[1], dtype=x.dtype, device=x.device)
+        for e in flat.unique().tolist():
+            out[flat == e] = (inputs[flat == e].double() @ weights[e].double().T).float().to(x.dtype)
+        return out
+
+    out = product(experts._apply_gate(product(routed, experts.gate_up_proj)), experts.down_proj)
+    return (out * gates.reshape(-1, 1)).view(rows, top_k, -1).sum(1).to(x.dtype)
+
+
+def check_exact(block, rows, device):
+    call = rows_for(block, rows, device)
+    expected = exactly_rounded(block.experts, *call)
+    assert same_bits(experts_forward(block.experts, *call), expected)
+    if not stock_depends_on_rows(call[0].device):  # on an L40S stock misses the exact result for many rows
+        assert same_bits(STOCK(block.experts, *call), expected)
+
+
+@pytest.mark.parametrize("config, rows", [(mixtral_config, 1), (mixtral_config, 100), (olmoe_config, 9)])
+def test_layer_is_exactly_rounded(config, rows, device):
+    check_exact(moe_block(config(), device), rows, device)
+
+
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="the default tiles loop only over real sizes, slow in the interpreter")
 @pytest.mark.parametrize("config, rows", [(mixtral_config, 1), (mixtral_config, 2), (mixtral_config, 24), (mixtral_config, 128),
                                           (olmoe_config, 1), (olmoe_config, 9), (olmoe_config, 32)])
-def test_layer_of_real_size_with_the_default_tiles_equals_stock(config, rows, device):
+def test_layer_of_real_size_with_the_default_tiles_is_exactly_rounded(config, rows, device):
     """OLMoE's hidden and expert sizes. With the tiny ones the default tiles never loop over K and need no buffers,
     which hid that they did not fit an L40S's shared memory (checklist step 7). The sums here are exact, so another
     order of additions, as on an A100, shows only in moehotspot_stress.py."""
-    block = moe_block(config(hidden_size=2048, intermediate_size=1024), device)
-    call = rows_for(block, rows, device)
-    assert same_bits(experts_forward(block.experts, *call), STOCK(block.experts, *call))
+    check_exact(moe_block(config(hidden_size=2048, intermediate_size=1024), device), rows, device)
 
 
 @pytest.mark.parametrize("limit, fewer", [(232448, False), (166912, False), (101376, True)], ids=["h200", "a100", "l40s"])
@@ -126,6 +152,34 @@ def test_other_expert_counts_and_top_k_equal_stock(config, rows, device):
     block = moe_block(config(), device)
     call = rows_for(block, rows, device)
     assert same_bits(experts_forward(block.experts, *call), STOCK(block.experts, *call))
+
+
+@pytest.mark.parametrize("capability, depends", [((8, 0), True), ((8, 9), True), ((9, 0), False), ((10, 0), False), ((12, 0), True)])
+def test_gpus_whose_stock_experts_depend_on_the_rows(capability, depends, monkeypatch):
+    monkeypatch.setattr(torch.cuda, "get_device_capability", lambda device=None: capability)
+    assert stock_depends_on_rows(torch.device("cuda:0")) == depends and not stock_depends_on_rows(torch.device("cpu"))
+
+
+@pytest.mark.parametrize("config, rows", [(mixtral_config, 1), (mixtral_config, 130), (mixtral_config, 300), (olmoe_config, 33), (olmoe_config, 70)])
+def test_where_stock_depends_on_the_rows_the_kernels_take_every_size(config, rows, device, monkeypatch):
+    """As on an A100: never stock, however many rows, and the gradients of stock's formula."""
+    block = moe_block(config(), device)
+    x, ids, gates = rows_for(block, rows, device)
+    expected = STOCK(block.experts, x, ids, gates)
+    monkeypatch.setattr(experts, "stock_depends_on_rows", lambda device: True)
+    calls = []
+    monkeypatch.setitem(ALL_EXPERTS_FUNCTIONS._global_mapping, "grouped_mm", lambda *a: calls.append(1) or STOCK(*a))
+    assert same_bits(experts_forward(block.experts, x, ids, gates), expected) and not calls
+
+    def gradients(forward):
+        inputs = [x.clone().requires_grad_(), gates.clone().requires_grad_()]
+        weights = [block.experts.gate_up_proj.requires_grad_(), block.experts.down_proj.requires_grad_()]
+        out = forward(block.experts, inputs[0], ids, inputs[1])
+        return out, torch.autograd.grad(out, inputs + weights, torch.ones_like(out))
+
+    (out, ours), (_, stock) = gradients(experts_forward), gradients(STOCK)
+    assert same_bits(out.detach(), expected) and calls == [1]  # stock ran once, for the backward pass
+    assert all(torch.equal(a, b) for a, b in zip(ours, stock))
 
 
 @pytest.mark.parametrize("method", ["pairs", "counting"])

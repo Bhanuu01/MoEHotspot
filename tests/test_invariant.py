@@ -265,6 +265,25 @@ def test_unpatch_restores_stock(device):
     assert not any("forward" in m.__dict__ for m in model.modules())
 
 
+def test_where_stock_experts_depend_on_the_rows_ours_are_used(device, monkeypatch):
+    """As on an A100: mode "kernels" brings its own experts and takes them away again; the others say that they cannot."""
+    import moehotspot
+    from moehotspot import experts
+    monkeypatch.setattr(experts, "stock_depends_on_rows", lambda device: True)
+    model = AutoModelForCausalLM.from_config(mixtral_config()).to(device, torch.bfloat16).eval()
+    before = model.get_experts_implementation()
+    invariant.patch_invariant(model)
+    assert experts.NAME in model.get_experts_implementation().values()
+    moehotspot.unpatch(moehotspot.patch(model))  # e.g. a sampler switching its own experts on and off
+    assert experts.NAME in model.get_experts_implementation().values()
+    invariant.unpatch_invariant(model)
+    assert model.get_experts_implementation() == before
+    for mode in ("minimal", "grouped"):
+        with pytest.warns(UserWarning, match="depends on the shape"):
+            invariant.patch_invariant(model, mode)
+        assert model.get_experts_implementation() == before
+
+
 def test_refuses_models_it_cannot_make_invariant(device):
     make = lambda config, dtype: AutoModelForCausalLM.from_config(config).to(device, dtype)
     with pytest.raises(ValueError, match="bfloat16"):

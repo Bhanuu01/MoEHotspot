@@ -12,6 +12,8 @@ Parts:
   C. real calls: prefill and the first decode step of real prompts, all layers
   A. every row count 1..--max-rows on every layer, rotating input kind and routing
   B. --full-layers: every row count x every input kind x every routing
+  D. --full-layers: each row of a call against the same row alone, ours and, for comparison, stock's. On GPUs where
+     stock's own bits depend on the number of rows (A100, L40S) this is the property that can hold, not A-C.
 Rows the kernels do not take (more than 256 routes or 128 rows) go to stock inside
 experts_forward and are trivially equal, so they are counted separately ("stock range").
 
@@ -104,6 +106,7 @@ def main():
     ap.add_argument("--full-layers", default="first,middle,last")
     ap.add_argument("--real-batches", default="1,2,3,8,16,32,64")
     ap.add_argument("--real-text", default="", help="GSM8K test.jsonl for the real calls")
+    ap.add_argument("--parts", default="ABCD", help="D alone for a GPU on which stock is no reference")
     ap.add_argument("--json", required=True)
     args = ap.parse_args()
     t0 = time.time()
@@ -167,7 +170,8 @@ def main():
             for i, calls in seen.items():
                 for h, ids, gates, sout in calls:
                     kind = "decode" if h.shape[0] == b else "prefill"
-                    check("C real calls", i, h, ids, gates, sout, f"real b{b} {kind}")
+                    if "C" in args.parts:
+                        check("C real calls", i, h, ids, gates, sout, f"real b{b} {kind}")
                     top_k, gate_dtype = ids.shape[1], gates.dtype
                     if i == 0 and kind == "decode":
                         scale = float(h.float().std())
@@ -178,7 +182,26 @@ def main():
         stats.update(top_k=top_k, gate_dtype=str(gate_dtype), experts=experts, layers=n)
 
         g = torch.Generator(device="cuda").manual_seed(1234)
-        for impl in ("grouped_mm", "batched_mm"):
+        if "D" in args.parts:
+            stock = ALL_EXPERTS_FUNCTIONS["grouped_mm"]
+            alone = {"ours": [0, 0], "stock": [0, 0]}  # rows compared, rows that differ
+            for i in sorted(full_layers):
+                for kind in KINDS:
+                    for number, rows in enumerate((2, 9, 17, 32, 33, 100, 300)):
+                        x = make_input(kind, rows, layers[i].gate_up_proj.shape[2], scale, g)
+                        ids, gates = make_routes(ROUTINGS[number % len(ROUTINGS)], rows, experts, top_k, g, gate_dtype)
+                        for name, run in (("ours", experts_forward), ("stock", stock)):
+                            together = run(layers[i], x, ids, gates)
+                            single = torch.cat([run(layers[i], x[r:r + 1], ids[r:r + 1], gates[r:r + 1]) for r in range(rows)])
+                            same = (together.view(torch.int16) == single.view(torch.int16)) | (together.isnan() & single.isnan())
+                            alone[name][0] += rows
+                            alone[name][1] += int((~same.all(-1)).sum())
+                print(f"D layer {i} done, {time.time() - t0:.0f} s", flush=True)
+            stats["alone"] = alone
+            print("D rows that differ from the same row alone: " + ", ".join(f"{k} {v[1]} of {v[0]}" for k, v in alone.items()), flush=True)
+            if alone["ours"][1]:
+                stats["mismatches"].append({"part": "D", "rows": alone["ours"][1]})
+        for impl in ("grouped_mm", "batched_mm") if "A" in args.parts or "B" in args.parts else ():
             stock = ALL_EXPERTS_FUNCTIONS[impl]
             max_rows = args.max_rows if impl == "grouped_mm" else min(32, args.max_rows)
             for i, module in enumerate(layers):
