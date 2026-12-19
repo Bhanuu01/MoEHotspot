@@ -32,5 +32,6 @@ into `results/<name>_<jobid>/`. The log section that used each script names it.
 - `run_scale.sbatch`: step 11, sampler against trainer over more than a million tokens of one model.
 - `run_sampler.sbatch`: step 12, `moehotspot.sample` against vLLM's two modes on one model.
 - `run_stock_recorded.sbatch`: step 14, on an H200 stock recorded in a CUDA graph with either of its expert methods against ours, three models.
+- `run_grpo_harder.sbatch`: step 15, stock and invariant training at learning rates 3e-6 and 1e-5, one seed per job.
 - `run_package_check.sbatch`: the GPU tests on one GPU type after a change of the kernels; on an H200 the stress test too.
 - `archive/`: scripts of experiments whose results are archived or superseded (sections 84-101; see `archive/README.md`).

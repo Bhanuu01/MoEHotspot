@@ -376,3 +376,30 @@ Result (log section 151): one number changes. On Qwen3 at batch 1 the recorded `
 so the kernels' gain there is **1.20x, not 1.26x**. At the other 12 points `grouped_mm` is the faster stock and the gain is as before within
 0.02: OLMoE 1.30-1.39x, Qwen3 1.26-1.31x at batch 2-16, Mixtral 1.50-1.60x. The expectation was too pessimistic: about 1.1x on OLMoE and
 1.03x on Qwen3 at batch 1.
+
+## Step 15. The training run again, harder: higher learning rates
+
+Approved by the owner on 2026-12-19: three jobs, at most 6.5 GPU hours. Written before any run; the result is reported whichever way it goes.
+
+Question: steps 4 and 6 found no effect of the mismatch at learning rate 1e-6. Does stock's training break, and the invariant one not,
+when training is pushed harder? Published runs that show an effect use higher rates (TBIK: 1e-5 on GSM8K), longer answers or more steps.
+
+| Item | Choice |
+|---|---|
+| Arms | `stock` and `invariant`, nothing else |
+| Objective | `likelihood`: one update per batch, no importance ratio, so nothing hides the mismatch (the form VeXact and Unimatch used) |
+| Learning rates | 3e-6 and 1e-5. The runs of step 4 at 1e-6, same seeds and settings, are shown next to them |
+| Seeds | 0, 1, 2. No seed, rate or step is added after looking at results |
+| Everything else | As in step 4: OLMoE, GSM8K, 16 questions x 8 samples, 256 new tokens, 200 steps, greedy accuracy on all 1,319 test questions every 20 steps, one H200 |
+| Collapse | The final accuracy is 10 points or more below the run's own best evaluation, or the run stopped on a gradient that is not finite. A stopped run counts with its last evaluation |
+| Signal at a rate | `stock` collapses in 2 or 3 of 3 seeds and `invariant` in none; or no run of either arm collapses, and `invariant` minus `stock` after the last step is at least 3 points on average and above 0 in every seed. The same rule with the arms exchanged counts against us |
+| No evidence | `invariant` collapses in 2 or 3 seeds and `stock` in at least one: the rate is too high for both |
+| What a signal allows | A confirmation run with five new seeds, 3 to 7, at that rate only. Two rates with three seeds are a search, so a signal here is not yet a claim |
+| Gate | The tests of the training code first; `invariant` stops if one log-prob differs at any step |
+| What to expect | Not predicted at 1e-5. At 3e-6 probably no difference |
+| Cost | Step 4 took 0.43 GPU hours per run, so about 5.2 for 12 runs; three jobs (one per seed), each limited to 2:10, at most 6.5 in total |
+| Not shown | Answers above 256 tokens and more than 200 steps, where published collapses happened; larger models; separate sampler and trainer software |
+
+| Needed | 3e-6 | 1e-5 |
+|---|---|---|
+| `stock` and `invariant`, 3 seeds | open | open |
