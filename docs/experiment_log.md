@@ -4313,3 +4313,26 @@ On the same 64 sequences for all three (the L40S's samples, all 128 positions, l
 **Result with the change**, `kernels` mode, both GPUs: every row of a call equals the same row alone (0 of 11,832 differ), and output and router logits are equal in every bit between one pass and decoding, alone, in batches of 16 and 64, shuffled, with a static cache, with the prefill in two parts (64 of 64 each), and at about 2,050 tokens (8 of 8). The stock control differs in every sequence. 294 package tests pass on all three GPU types.
 
 **Limits.** One small model. Equality with stock is an H200 result (the same PyTorch kernel serves Blackwell data-center GPUs; not tested). No speed on these GPUs; taking large calls in pieces probably makes prefill slower than stock's. The sampler and trainer are assumed to run on the same GPU type; bits across types were not compared.
+
+## 145. Jobs 27170618-27170622: the training run again with the clipped objective (2026-12-19)
+
+Section 141 found no effect of the mismatch on training, but its loss never used the sampler's log-probs. Here the loss is GRPO's clipped ratio p_now / p_old (1 +- 0.2) with 4 updates per batch. OLMoE-1B-7B-0924-Instruct, 4 arms x 5 seeds x 200 steps, commit a3f24c1, design written before the run in `docs/results_checklist.md`, step 6. One H200 per seed, 1:52-1:54 each, 9.4 GPU hours, mean GPU use 86%. All 20 runs finished; none was restarted, dropped or added. The first pilot (27170205) failed in a test of mine that recorded stock's FP32 experts in a CUDA graph; the second (27170617) passed. Tables and figure: `results/grpo_clipped/grpo.{md,json,png}`.
+
+**Primary result: no measurable difference.** Greedy accuracy on 1,319 held-out questions after the last step, minus `stock`, seeds and questions resampled, 98.3% intervals for three comparisons:
+
+| arm | p_old | after training, mean | minus `stock`, points | each seed |
+|---|---|---|---|---|
+| `stock` | recomputed by the trainer | 52.01% (+6.97 from 45.03%) | | |
+| `direct` | the sampler's, inexact | 52.93% (+7.90) | +0.92 [-0.99, +2.84] | +1.21 / +0.99 / +1.52 / +0.23 / +0.68 |
+| `invariant` | the sampler's, bit-equal | 52.13% (+8.01 from 44.12%) | +0.12 [-1.93, +2.21] | -0.91 / +0.15 / +1.59 / -0.08 / -0.15 |
+| `replay` | recomputed, sampler's expert choices (R3) | 53.34% (+8.31) | +1.33 [-1.05, +3.78] | +3.11 / +0.38 / +0.00 / +2.88 / +0.30 |
+
+Secondary: `invariant` minus `direct` -0.80 [-2.46, +0.88] (95%). A t interval over the five seeds, computed separately from the raw logs, also contains 0 in all four comparisons.
+
+- **Exact log-probs did not improve training here.** `direct` uses the same shortcut with inexact ones and did no worse, so this run also does not show that exactness is what makes the recomputation unnecessary. Differences of 2 to 4 points in favour of an arm are not excluded.
+- **Nothing collapsed.** The lowest accuracy at any evaluation after step 0 is 47.46%.
+- **Why, probably.** Before any update 0.94% of tokens in `direct` are outside the clip range because of the mismatch. The policy's own movement puts 1.3-1.6% outside at the later updates of each batch, in every arm but `replay` (0.2-0.4%, as fixed expert choices also remove the changes caused by the updates). The mismatch is no larger than what the objective handles anyway.
+- **The mismatch was there.** `stock`: mean gap 0.0091, largest 7.5, 27.8% of tokens equal, 4.19% of expert choices changed. `replay`: 0.0039 and 34.1%. `invariant`: gap exactly 0 in all 1,000 steps, 4,134,476 tokens checked (the first part of every batch, the whole batch every 20 steps).
+- **Cost.** `invariant` takes 5.22 s per step against 6.02 (0.85-0.88x in each seed): sampling 2.44 against 3.06 s, no recomputation (0.43 s), training pass 1.96 against 1.72 s. `direct` saves the recomputation too: 0.93-0.95x. So about half of the saving over `stock` needs no exactness, only the shortcut.
+
+**Limits.** One small model, one task, 128 answers per batch, learning rate 1e-6, 800 updates. Sampler and trainer share one process and one GPU; the published collapses had separate software and much larger models. On GPUs where stock's mismatch is larger (section 144) nothing was trained.

@@ -1,0 +1,20 @@
+{
+ "model": "/scratch/sa9876/models/OLMoE-1B-7B-0924-Instruct",
+ "train": "logs/gsm8k_train.jsonl",
+ "test": "logs/gsm8k_test.jsonl",
+ "objective": "clipped",
+ "arm": "replay",
+ "seed": 0,
+ "questions": 16,
+ "group": 8,
+ "new_tokens": 256,
+ "micro_batch": 8,
+ "lr": 1e-06,
+ "cap": 2.0,
+ "parts": 4,
+ "clip": 0.2,
+ "check_every": 20,
+ "eval_every": 20,
+ "eval_questions": 1319,
+ "eval_batch": 128
+}

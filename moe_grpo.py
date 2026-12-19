@@ -408,7 +408,7 @@ def train_step(model, routes, optimiser, task, args, step, eos):
             gap = (trainer[part] - sampler[part])[valid[part]]
             ratio = gap.double().exp()
             line = {"gap_mean": float(gap.abs().mean()), "gap_max": float(gap.abs().max()),
-                    "equal": float((gap == 0).float().mean()), "kl": float(-gap.mean()), "ratio_max": float(ratio.max()),
+                    "equal": float((gap == 0).double().mean()), "kl": float(-gap.mean()), "ratio_max": float(ratio.max()),
                     "ratio_min": float(ratio.min()), "outside": float(((ratio - 1).abs() > args.clip).double().mean()),
                     "flips": flips / (part.stop - part.start), "compared": len(gap)}
             if args.arm == "invariant":

@@ -111,9 +111,11 @@ unnecessary? Written before any run; the result is reported whichever way it goe
 
 | Needed | State |
 |---|---|
-| Tests of the objective, the arms, the checks, resuming and the report | |
-| Pilot: GPU tests, 4 arms x 20 steps, time and memory | |
-| Full run: 4 arms x 5 seeds x 200 steps | |
+| Tests of the objective, the arms, the checks, resuming and the report | 69 passed on the GPU |
+| Pilot: GPU tests, 4 arms x 20 steps, time and memory | Passed (27170617); 130 GiB, 2.0 h per seed expected |
+| Full run: 4 arms x 5 seeds x 200 steps | Done (27170618-27170622), every gate passed |
+
+Result (section 145): no measurable difference, as expected. `invariant` minus `stock` +0.12 points [-1.93, +2.21].
 
 ## Step 7. Another GPU type
 
