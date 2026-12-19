@@ -27,6 +27,9 @@ name is the Slurm job id. Every number in `docs/experiment_log.md` is computed f
 | `grpo_pilot_27110034/` | 140 | GRPO pilot on OLMoE: 20 steps of two arms, for time, memory and evaluation noise | superseded by 141 |
 | `grpo_olmoe/` | 141 | GRPO on OLMoE, 4 arms x 5 seeds x 200 steps: per-step logs, table and figure (`grpo.md`) | **final** |
 | `fair_27138100/` | 142 | SonicMoE and vLLM's CuteDSL kernel, both tuned, against ours: per layer, whole model, proof of tuning (`fair.md`) | **final** |
+| `router_ties/` | 143 | Qwen3's expert choices from BF16 and from FP32 router logits: changed choices, log-prob gap, accuracy (`ties.md`) | **final** |
+| `other_gpu/` | 144 | OLMoE on an A100 and an L40S, with the H200 for comparison: equality suites, stock control, stress test, matmuls by shape | **final** |
+| `grpo_clipped/` | 145 | GRPO on OLMoE with the clipped objective, 4 arms x 5 seeds x 200 steps: per-step logs, table and figure (`grpo.md`) | **final** |
 | `fused_tune_26360965/` | 94 | launch-config sweep of the fused kernels (source of the tuned configs) | report |
 | `bigbatch_26365263/` | 96 | batch 32-128 gates, per-layer vs vLLM, end to end | report (per-layer at 33-128 superseded by 104) |
 | `rows_26364746/` | 96, 97 | per-layer sweep 1-2048 rows incl. vLLM; cost-model fits | report |
