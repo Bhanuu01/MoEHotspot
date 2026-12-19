@@ -63,12 +63,13 @@ def linear_kernel(X, W, Out, M, N: tl.constexpr, K: tl.constexpr,
 def attention_kernel(Q, Key, Value, Out, First, End, SCALE,
                      stride_qb, stride_qh, stride_ql, stride_kb, stride_kh, stride_kl,
                      LQ, HEADS: tl.constexpr, GROUPS: tl.constexpr, D: tl.constexpr, BLOCK_D: tl.constexpr,
-                     BLOCK_Q: tl.constexpr, BLOCK_KV: tl.constexpr):
+                     BLOCK_Q: tl.constexpr, BLOCK_KV: tl.constexpr, GUARD: tl.constexpr):
     """Attention of query rows over keys [First[batch], End[batch, row]). Out is [B, LQ, HEADS, D].
 
     Keys come in blocks of BLOCK_KV counted from First, so the blocks of a row depend only on its
     own key range. A block past a row's end adds zeros and multiplies by exp(0) = 1, so sharing a
-    tile with a longer row changes nothing.
+    tile with a longer row should change nothing. With GUARD such a block leaves the row's numbers
+    alone instead (see ``needs_guard``).
     """
     batch = tl.program_id(1) // HEADS
     head = tl.program_id(1) % HEADS
@@ -95,9 +96,15 @@ def attention_kernel(Q, Key, Value, Out, First, End, SCALE,
         decay = tl.where(peak == float("-inf"), 0.0, tl.exp(peak - new_peak))
         value = tl.load(Value + kv_base + kv[:, None] * stride_kl + ds[None, :],
                         mask=(kv[:, None] < last) & (ds[None, :] < D), other=0)
-        total = total * decay + tl.sum(weight, axis=1)
-        acc = acc * decay[:, None] + tl.dot(weight.to(value.dtype), value)
-        peak = new_peak
+        if GUARD:
+            more = start < end
+            total = tl.where(more, total * decay + tl.sum(weight, axis=1), total)
+            acc = tl.where(more[:, None], acc * decay[:, None] + tl.dot(weight.to(value.dtype), value), acc)
+            peak = tl.where(more, new_peak, peak)
+        else:
+            total = total * decay + tl.sum(weight, axis=1)
+            acc = acc * decay[:, None] + tl.dot(weight.to(value.dtype), value)
+            peak = new_peak
     out = tl.where(total[:, None] > 0, acc / total[:, None], 0.0)
     tl.store(Out + ((batch * LQ + rows[:, None]) * HEADS + head) * D + ds[None, :], out.to(Out.dtype.element_ty),
              mask=in_rows[:, None] & (ds[None, :] < D))
@@ -146,7 +153,13 @@ def rms_norm(x, weight, eps):
     return out
 
 
-def attention(query, key, value, first, end, scale, block_q=64, block_kv=64):
+def needs_guard(device):
+    """Whether attention must skip blocks past a row's end. Without it the B200 gave 16 of 64 sequences other bits in a padded
+    batch, while the A100, L40S and H200 pass (log section 146). Those three keep the kernel that was measured on them."""
+    return device.type == "cuda" and torch.cuda.get_device_capability(device)[0] not in (8, 9)
+
+
+def attention(query, key, value, first, end, scale, block_q=64, block_kv=64, guard=None):
     """query [B, H, LQ, D], key/value [B, H/groups, LK, D]. Returns [B, LQ, H, D]."""
     batch, heads, length, dim = query.shape
     if not (query.stride(3) == key.stride(3) == value.stride(3) == 1 and key.stride() == value.stride()):
@@ -155,7 +168,8 @@ def attention(query, key, value, first, end, scale, block_q=64, block_kv=64):
     out = torch.empty((batch, length, heads, dim), dtype=query.dtype, device=query.device)
     attention_kernel[(triton.cdiv(length, block_q), batch * heads)](
         query, key, value, out, first, end, scale, *query.stride()[:3], *key.stride()[:3],
-        length, heads, heads // key.shape[1], dim, _power_of_two(dim, 16), block_q, block_kv)
+        length, heads, heads // key.shape[1], dim, _power_of_two(dim, 16), block_q, block_kv,
+        needs_guard(query.device) if guard is None else guard)
     return out
 
 

@@ -175,6 +175,29 @@ def test_broken_attention_kernels_are_caught(name, attention_case, device, monke
         check_attention(*attention_case, device)
 
 
+def test_the_guard_keeps_finished_rows_and_every_bit(attention_case, device, monkeypatch, tmp_path):
+    """A block past a row's end is made to change the row's sum, as seen on the B200: only the guarded kernel may pass."""
+    q, k, v, first, end = attention_case
+    assert same_bits(*(invariant.attention(q, k, v, first, end, 0.25, guard=g, **SMALL) for g in (False, True)))
+    monkeypatch.setattr(invariant, "needs_guard", lambda device: True)
+    check_attention(*attention_case, device)
+    old = "        value = tl.load(Value"
+    source = inspect.getsource(invariant.attention_kernel.fn)
+    assert source.count(old) == 1
+    faulty = source.replace(old, "        weight = tl.where((start < end)[:, None], weight, 0.05)\n" + old)
+    monkeypatch.setattr(invariant, "attention_kernel", kernel_from_source(faulty, tmp_path))
+    check_attention(*attention_case, device)
+    monkeypatch.setattr(invariant, "needs_guard", lambda device: False)
+    with pytest.raises(AssertionError):
+        check_attention(*attention_case, device)
+
+
+@pytest.mark.parametrize("capability, guard", [((8, 0), False), ((8, 9), False), ((9, 0), False), ((10, 0), True), ((12, 0), True)])
+def test_which_gpus_get_the_guard(capability, guard, monkeypatch):
+    monkeypatch.setattr(torch.cuda, "get_device_capability", lambda device=None: capability)
+    assert invariant.needs_guard(torch.device("cuda", 0)) is guard and not invariant.needs_guard(torch.device("cpu"))
+
+
 # ---------------------------------------------------------------- whole models
 def tiny(config, device, mode="kernels", **changes):
     torch.manual_seed(0)

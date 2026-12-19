@@ -22,7 +22,7 @@ def write_run(folder, arm, seed, right, gap=0.01, lr=1e-6, steps=STEPS, clipped=
     numbers = dict.fromkeys(("reward", "equal", "flips", "grad_norm", "length", "useful_groups", "sample_s", "train_s",
                              "update_s"), 0.5)
     if clipped:  # share of clipped tokens at the first and the second update
-        updates = [{"clipped": c, "same": float(i == 0), "signal": i == 0} for i, c in enumerate(clipped)]
+        updates = [{"clipped": c, "same": float(i == 0), "signal": i == 0, "kl": c / 10} for i, c in enumerate(clipped)]
         numbers.update(outside=clipped[0], recompute_s=0.25, checked=100, updates=updates)
     lines = [{"step": 0, "accuracy": 0.0, "questions": QUESTIONS, "right": [0] * QUESTIONS}]
     lines += [{"step": i, "gap_mean": gap, "gap_max": gap, **numbers} for i in range(steps)]
@@ -65,6 +65,9 @@ def test_the_clipped_objective_adds_its_table_and_the_secondary_comparison(tmp_p
     assert data["per_update"]["direct"] == {"outside": pytest.approx(0.01), "clipped": pytest.approx([0.01, 0.03]), "same_first": 1.0,
                                             "no_signal": 0.5, "recompute_s": 0.25, "checked": 900}
     assert "| direct | 1.000% | 1.000% / 3.000% | 100.00% | 50.0% | 0.25 | 1.75 | 900 |" in text and "Secondary" in text
+    # rounding alone is the direct arm's first update, one real update the invariant arm's second
+    assert "| no update: rounding only | 9 | 0.001 | 0.001 | 0.50 | 100.0% | 1.00% |" in text
+    assert "| 1 update | 9 | 0.002 | 0.002 | 1.00 | 0.0% | 2.00% |" in text and data["noise"]["noise_at_least_one_update"] == 0.0
 
 
 def test_the_interval_covers_the_truth_and_counts_the_spread_between_seeds():

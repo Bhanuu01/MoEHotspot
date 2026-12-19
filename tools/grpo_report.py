@@ -103,6 +103,18 @@ def per_update(runs, arm):
             "no_signal": float(np.mean([not u["signal"] for one in updates for u in one]))}
 
 
+def noise(runs):
+    """The mismatch before any update (`direct`) next to the change real updates make (`invariant`, which has no mismatch)."""
+    seeds = sorted(s for a, s in runs if a == "direct" and ("invariant", s) in runs)
+    pick = lambda arm, i: [step["updates"][i] for s in seeds for step in runs[arm, s]["steps"]]
+    parts = len(runs["invariant", seeds[0]]["steps"][0]["updates"])
+    sets = [("no update: rounding only", pick("direct", 0))] + [(f"{i} update{'s' * (i > 1)}", pick("invariant", i)) for i in range(1, parts)]
+    rows = [{"change": name, "steps": len(found), **{k: float(np.mean([u[k] for u in found])) for k in ("kl", "same", "clipped")},
+             "kl_median": float(np.median([u["kl"] for u in found]))} for name, found in sets]
+    larger = float(np.mean([a["kl"] >= b["kl"] for a, b in zip(sets[0][1], sets[1][1])])) if parts > 1 else None
+    return {"rows": rows, "noise_at_least_one_update": larger}
+
+
 def report(runs, config):
     result, points = compare(runs), lambda x: f"{100 * x:+.2f}"
     count, steps = runs[next(iter(runs))]["evals"][-1]["questions"], len(next(iter(runs.values()))["steps"])
@@ -144,6 +156,15 @@ def report(runs, config):
                        f"{100 * u['same_first']:.2f}%", f"{100 * u['no_signal']:.1f}%", f"{u['recompute_s']:.2f}",
                        f"{sum(each[arm][k] for k in ('sample_s', 'train_s', 'update_s')) + u['recompute_s']:.2f}",
                        f"{u['checked']:,}"] for arm, u in data["per_update"].items()])
+        if "direct" in result and "invariant" in result and config["parts"] > 1:
+            data["noise"] = n = noise(runs)
+            first = n["rows"][1]["kl"]
+            out += ["How large the mismatch is: p_now against the sampler's log-probs, rounding alone (`direct`, before its first update) "
+                    "and real updates alone (`invariant`).", ""]
+            out += table(["change since sampling", "steps", "KL, mean", "KL, median", "KL / one update", "ratio exactly 1", "tokens clipped"],
+                         [[r["change"], r["steps"], f"{r['kl']:.3g}", f"{r['kl_median']:.3g}", f"{r['kl'] / first:.2f}", f"{100 * r['same']:.1f}%",
+                           f"{100 * r['clipped']:.2f}%"] for r in n["rows"]])
+            out += [f"In {100 * n['noise_at_least_one_update']:.1f}% of the steps rounding changed the probabilities at least as much (KL) as one update.", ""]
     return "\n".join(out), data
 
 

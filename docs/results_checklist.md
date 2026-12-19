@@ -233,3 +233,53 @@ same bits? A sampler and a trainer on different GPUs would need the second.
 | OLMoE on B200 | |
 | Qwen3 on A100 | |
 | Bits across five GPU types | |
+
+B200, first run (27189669): **failed.** The 294 tests and the stress test pass (0 mismatches against stock), and decoding
+equals one pass in every bit, but with misaligned rows it does not: 48 of 64 sequences in a padded one-pass batch, 45 of 64
+after a prompt split in two, 3 of 8 at about 2,050 tokens. H200, A100 and L40S pass the same suites. What the failing cases
+share: a tile of 64 query rows is not lined up with the 64-key blocks, so a shorter row gets one more block in which it sees
+nothing. Change: on GPUs other than capability 8 and 9 such a block now leaves the row's numbers alone (`needs_guard`); the
+other GPUs keep the kernel that was measured. This is a reading of the failures, not a proven cause: the rerun decides.
+
+## Step 11. Exactness at scale
+
+Question: are sampler and trainer still equal in every bit over a million tokens per model, while sequences join and leave the
+sampler's batch? The suites so far used 64 sequences per model and fixed batches; a rare wrong case could have been missed.
+
+| Item | Choice |
+|---|---|
+| Script | `moe_exact_scale.py`, one job per model on an H200 |
+| Sampler | Continuous batching, up to 128 sequences, temperature 1, up to 512 new tokens, prompts up to 1,024; both patches, so the expert kernels run as well |
+| Trainer | The finished sequences in shuffled padded batches, one pass, the invariant forward with stock's experts |
+| Texts | GSM8K test questions, HumanEval functions (164, so prompts repeat with other samples), CNN/DailyMail articles; at least 350,000 sampled tokens of each. One extra round of 32 prompts of about 3,900 tokens (OLMoE) or 8,000 tokens (Mixtral, Qwen3) |
+| Compared | Every sampled token: FP32 log-prob and a 64-bit hash of all output logits. Every position, prompt included: a 64-bit hash of the router logits of all layers |
+| Passes if | No difference anywhere. A single difference is a failure and is reported as one |
+| Control | Stock on both sides over 10,000 tokens must show differences |
+| Not shown | Other GPU types, several GPUs, quantized weights |
+
+| Needed | OLMoE | Mixtral | Qwen3 |
+|---|---|---|---|
+| Control | | | |
+| At least 1.05 million tokens, long round included | | | |
+
+## Step 12. The exact sampler against vLLM
+
+Question: what does sampling with exact log-probs cost next to vLLM, the sampler most RL code uses, and next to vLLM's own
+batch-invariant mode? And does either vLLM mode agree with one forward pass, its own or the trainer's?
+
+| Item | Choice |
+|---|---|
+| Ours | `moehotspot.sample` (new in the package, was inside `moe_grpo.py`): padded batch, static cache, CUDA graph; with the invariant forward and the expert kernels, and with stock's arithmetic on the same loop |
+| vLLM | 0.35.0, default and `VLLM_BATCH_INVARIANT=1`, prefix cache off, up to 128 sequences |
+| Models, GPU | Mixtral-8x7B, Qwen3-30B-A3B, OLMoE on an H200 |
+| Fixed runs | GSM8K prompts, 256 new tokens at temperature 1, ends ignored, batch 1, 16, 64, 128; log-probs returned (vLLM also without). Ours includes recording the graph in every call |
+| Rollouts | 256 sequences (128 prompts, two samples each), up to 512 tokens, ending by themselves. vLLM refills free places, ours waits for the longest of each 128: a real disadvantage, so it is measured |
+| Repeats | 3 processes in turn, 3 timed calls each after one warm-up |
+| Agreement | Log-probs of the rollouts against one pass: Transformers stock, Transformers invariant, and vLLM's own (`prompt_logprobs`) |
+| What to expect | vLLM's default is faster (it was for greedy decoding). Ours equals the invariant one pass in every bit. Whether vLLM's batch-invariant mode equals its own one pass on these models is not known to us; it would be a fair point for vLLM |
+| Not shown | Several GPUs, serving with arrivals, other samplers (top-p, top-k) |
+
+| Needed | OLMoE | Mixtral | Qwen3 |
+|---|---|---|---|
+| Speed, 3 processes | | | |
+| Agreement | | | |

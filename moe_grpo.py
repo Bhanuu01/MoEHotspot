@@ -43,6 +43,8 @@ import time
 import torch
 import torch.nn.functional as F
 
+from moehotspot import sampling
+
 ARMS = {"likelihood": ("stock", "corrected", "invariant", "replay"), "clipped": ("stock", "direct", "invariant", "replay")}
 INSTRUCTION = "\nThink step by step. End your answer with one line: #### <number>"
 
@@ -116,107 +118,37 @@ class Routes:
 
 
 # ---------------------------------------------------------------- sampler and trainer
-def token_logps(logits, tokens):
-    """The one definition of a token's log-prob, for the sampler and the trainer."""
-    return F.log_softmax(logits.float(), -1).gather(-1, tokens[..., None])[..., 0]
+token_logps = sampling.token_logprobs  # the one definition of a token's log-prob, for the sampler and the trainer
 
 
-WARMUP, CHECK_EVERY = 2, 16  # steps before the CUDA graph is captured; steps between checks for the end
-
-
-@torch.no_grad()
 def sample(model, routes, prompts, steps, eos, generator=None, use_graph=None):
-    """Decode token by token from left-padded prompts: temperature 1, or greedy without a generator.
+    """``moehotspot.sample`` at temperature 1, or greedy without a generator, with the expert choices recorded.
 
-    On a GPU the decode step is replayed from a CUDA graph (``use_graph``), so the GPU does not wait for
-    the CPU; the arithmetic is the same. Returns tensors on the model's device: ids and mask [B, P], tokens, logp and
-    valid [B, T] (valid: up to and including the first EOS) and routes, one [B, P + T - 1, k] per layer.
+    Returns tensors on the model's device: ids and mask [B, P], tokens, logp and valid [B, T] (valid: up to and
+    including the first EOS) and routes, one [B, P + T - 1, k] per layer.
     """
-    from transformers import StaticCache
-    device, batch = model.device, len(prompts)
-    use_graph = device.type == "cuda" if use_graph is None else use_graph
-    width = max(len(p) for p in prompts)
-    ids = torch.zeros(batch, width, dtype=torch.long)
-    mask = torch.zeros(batch, width, dtype=torch.long)
-    for row, p in enumerate(prompts):
-        ids[row, width - len(p):], mask[row, width - len(p):] = p, 1
-    ids, mask = ids.to(device), mask.to(device)
-    eos = torch.tensor(sorted(eos), device=device)
-    cache = StaticCache(config=model.config, max_cache_len=width + steps)
-    # Everything a decode step reads or writes keeps its place in memory, as a CUDA graph needs.
-    tokens = torch.zeros(batch, steps, dtype=torch.long, device=device)
-    logps = torch.zeros(batch, steps, device=device)
-    valid = torch.zeros(batch, steps, dtype=torch.bool, device=device)
-    done = torch.zeros(batch, dtype=torch.bool, device=device)
-    feed, positions = torch.zeros(batch, 1, dtype=torch.long, device=device), mask.sum(1, keepdim=True)
-    column, place = (torch.tensor([i], device=device) for i in (0, width))
-    seen = torch.zeros(batch, 1, 1, width + steps, dtype=torch.bool, device=device)
-    seen[:, 0, 0, :width] = mask.bool()
+    batch, width, used = len(prompts), max(len(p) for p in prompts), []
+    place = torch.tensor([width], device=model.device)
 
-    with routes.record() as chosen:
-        logits = model(input_ids=ids, attention_mask=mask, position_ids=(mask.cumsum(1) - 1).clamp_min(0),
-                       past_key_values=cache, use_cache=True, logits_to_keep=1).logits[:, -1]
-    k = chosen[0][0].shape[-1]
-    used = [torch.zeros(batch, width + steps, k, dtype=torch.long, device=device) for _ in chosen]
-    for mine, theirs in zip(used, chosen):
-        mine[:, :width] = theirs[0].view(batch, width, k)
-    noise = None if generator is None else torch.empty(logits.shape, device=device)
-
-    def take(logits):
-        """Choose the token of this column and write it down."""
-        score = F.log_softmax(logits.float(), -1)
-        if noise is not None:
-            score = score - torch.log(-torch.log(noise.clamp(1e-20, 1 - 1e-7)))
-        token = torch.where(done, 0, score.argmax(-1))
-        for all_steps, now in ((tokens, token), (logps, token_logps(logits, token)), (valid, ~done)):
-            all_steps.index_copy_(1, column, now[:, None])
-        done.logical_or_((token[:, None] == eos).any(1))  # isin may sort, which a graph cannot record
-        feed.copy_(token[:, None])
-        column.add_(1)
-
-    def decode():
-        seen.index_fill_(3, place, True)
+    def forward(**inputs):
         with routes.record() as chosen:
-            # A new view of the mask each time: the invariant attention keeps what it derives from a mask on it.
-            logits = model(input_ids=feed, attention_mask=seen.view(seen.shape), position_ids=positions,
-                           past_key_values=cache, use_cache=True, logits_to_keep=1).logits[:, -1]
-        for mine, theirs in zip(used, chosen):
-            mine.index_copy_(1, place, theirs[0].view(batch, 1, k))
-        positions.add_(1)
-        place.add_(1)
-        take(logits)
+            out = model(**inputs)
+        if not used:  # the prompts
+            k = chosen[0][0].shape[-1]
+            used.extend(torch.zeros(batch, width + steps, k, dtype=torch.long, device=model.device) for _ in chosen)
+            for mine, theirs in zip(used, chosen):
+                mine[:, :width] = theirs[0].view(batch, width, k)
+        else:  # one decode step; a CUDA graph replays this too
+            for mine, theirs in zip(used, chosen):
+                mine.index_copy_(1, place, theirs[0].view(batch, 1, -1))
+            place.add_(1)
+        return out
 
-    def draw():
-        if noise is not None:
-            noise.uniform_(generator=generator)
-
-    draw()
-    take(logits)
-    graph, side = None, torch.cuda.Stream() if use_graph else None
-    for t in range(1, steps):
-        if t % CHECK_EVERY == 0 and bool(done.all()):
-            break
-        draw()
-        if not use_graph:
-            decode()
-        elif t <= WARMUP:
-            side.wait_stream(torch.cuda.current_stream())
-            with torch.cuda.stream(side):
-                decode()
-            torch.cuda.current_stream().wait_stream(side)
-        else:
-            if graph is None:  # capturing runs nothing
-                graph = torch.cuda.CUDAGraph()
-                with torch.cuda.graph(graph):
-                    decode()
-            graph.replay()
-    count = int(valid.sum(1).max())
-    if graph is not None:  # the trainer needs the graph's and the cache's memory
-        torch.cuda.synchronize()
-        del graph, cache
-        torch.cuda.empty_cache()
-    return {"ids": ids, "mask": mask, "tokens": tokens[:, :count], "logp": logps[:, :count], "valid": valid[:, :count],
-            "ended": done, "routes": [layer[:, :width + count - 1] for layer in used]}
+    made = sampling.sample(model, prompts, steps, eos, temperature=0.0 if generator is None else 1.0, generator=generator,
+                           use_graph=use_graph, forward=forward)
+    count = made["tokens"].shape[1]
+    return {"ids": made["prompt_ids"], "mask": made["prompt_mask"], "tokens": made["tokens"], "logp": made["logprobs"],
+            "valid": made["valid"], "ended": made["ended"], "routes": [layer[:, :width + count - 1] for layer in used]}
 
 
 def score(model, routes, batch, rows, replay=False):

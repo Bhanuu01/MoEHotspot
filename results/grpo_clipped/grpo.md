@@ -32,3 +32,14 @@ Ratios. Outside: p_trainer / p_sampler out of the clip range before any update. 
 | invariant | 0.000% | 0.000% / 1.420% / 1.507% / 1.606% | 100.00% | 8.0% | 0.00 | 5.22 | 4,134,476 |
 | replay | 0.123% | 0.000% / 0.212% / 0.293% / 0.414% | 100.00% | 8.8% | 0.44 | 6.09 | 0 |
 
+How large the mismatch is: p_now against the sampler's log-probs, rounding alone (`direct`, before its first update) and real updates alone (`invariant`).
+
+| change since sampling | steps | KL, mean | KL, median | KL / one update | ratio exactly 1 | tokens clipped |
+| --- | --- | --- | --- | --- | --- | --- |
+| no update: rounding only | 1000 | 0.000999 | 0.00092 | 0.60 | 24.2% | 0.94% |
+| 1 update | 1000 | 0.00167 | 0.00151 | 1.00 | 17.2% | 1.42% |
+| 2 updates | 1000 | 0.00188 | 0.0016 | 1.13 | 17.0% | 1.51% |
+| 3 updates | 1000 | 0.00208 | 0.0018 | 1.25 | 16.7% | 1.61% |
+
+In 31.5% of the steps rounding changed the probabilities at least as much (KL) as one update.
+
