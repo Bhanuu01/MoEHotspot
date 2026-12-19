@@ -10,8 +10,10 @@ Subcommands
   accuracy  Error of each replaced operation against FP64 on the model's own inputs, next to stock's.
   tune      Tile sizes: which ones give the same bits, and their time.
   speed     One-pass time by length, and decode time per token from a CUDA graph, against stock.
+  bits      One pass of every sequence, stock and invariant, saved to compare GPU types (tools/gpu_bits_report.py).
 """
 import argparse
+import hashlib
 import json
 import statistics
 import time
@@ -168,6 +170,29 @@ def long_sequences(prompts, n, length):
     if any(len(w) != length + i - 2 for i, w in enumerate(windows)):
         raise ValueError(f"{len(pool)} prompt tokens are too few for {n} sequences of about {length}")
     return [w.cuda() if torch.cuda.is_available() else w for w in windows]
+
+
+def fingerprint(sequence, logits, router):
+    """What another GPU must reproduce: a hash of all output logits, the router logits, each next token's log-prob."""
+    raw = logits.contiguous().cpu()
+    chosen = F.log_softmax(logits, -1).gather(-1, sequence[-len(logits):, None].to(logits.device))[:, 0]
+    return {"logits_sha256": hashlib.sha256(raw.numpy().tobytes()).hexdigest(), "router": router.cpu(), "logp": chosen.cpu()}
+
+
+def cmd_bits(args):
+    model = load(args)
+    prompts = [torch.tensor(p) for p in torch.load(args.prompts, weights_only=False)["prompt_ids"]][:args.n]
+    tokens = torch.load(args.gen, weights_only=False)["gen"][("stock", 1, "sample", 0, 128)]["tokens"][:args.n]
+    sequences = [torch.cat([p, t[:args.steps]]).to(model.device) for p, t in zip(prompts, tokens)]
+    recorder, saved = Recorder(model), {}
+    with pinned_attention():
+        for mode in ("stock", "kernels"):
+            if mode != "stock":
+                invariant.patch_invariant(model, mode)
+            saved[mode] = [fingerprint(s, *run(model, recorder, [s], args.steps, [len(s) - 1])[0]) for s in sequences]
+    torch.save({"model": args.model, "env": environment(), "top_k": model.config.num_experts_per_tok,
+                "tokens": [s.cpu() for s in sequences], "forwards": saved}, args.out)
+    print(f"saved {len(sequences)} sequences, stock and kernels, to {args.out}")
 
 
 def cmd_exact(args):
@@ -404,7 +429,7 @@ def cmd_speed(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    commands = {"exact": cmd_exact, "accuracy": cmd_accuracy, "tune": cmd_tune, "speed": cmd_speed}
+    commands = {"exact": cmd_exact, "accuracy": cmd_accuracy, "tune": cmd_tune, "speed": cmd_speed, "bits": cmd_bits}
     for name in commands:
         p = sub.add_parser(name)
         p.add_argument("--model", required=True)
@@ -419,7 +444,10 @@ def main():
             p.add_argument("--control", action="store_true", help="run on stock: differences must be found")
         if name in ("accuracy", "tune"):
             p.add_argument("--length", type=int, default=1024)
-        if name in ("exact", "speed"):
+        if name == "bits":
+            p.add_argument("--gen", required=True, help="the same sequences on every GPU")
+            p.add_argument("--n", type=int, default=64)
+        if name in ("exact", "speed", "bits"):
             p.add_argument("--steps", type=int, default=64)
         if name == "speed":
             p.add_argument("--lengths", type=int, nargs="+", default=[256, 1024, 4096, 8192])

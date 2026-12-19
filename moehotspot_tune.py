@@ -4,7 +4,8 @@ The defaults were tuned on Mixtral (hidden 4096, intermediate 14336, 8 experts, 
 with other shapes, such as Qwen3-30B-A3B (hidden 2048, intermediate 768, 128 experts, top-8),
 may want other tiles. Launch settings never change the order of additions, but every candidate
 is still checked: its output must be bitwise equal to stock grouped_mm on every call, or it is
-dropped.
+dropped. On GPUs where stock's bits depend on the number of rows (A100, L40S) the reference is our
+default setting.
 
 Inputs are the model's own decode calls: real prompts, the first decode step, captured at
 several layers. Each candidate is timed inside a CUDA graph, summed over the row counts.
@@ -57,7 +58,7 @@ def main():
 
     from mixtral_batch_baseline import make_prompts
     from moehotspot import kernels
-    from moehotspot.experts import experts_forward, expert_modules
+    from moehotspot.experts import experts_forward, expert_modules, stock_depends_on_rows
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
@@ -97,7 +98,9 @@ def main():
     for handle in handles:
         handle.remove()
     calls = []
-    stock = ALL_EXPERTS_FUNCTIONS["grouped_mm"]
+    own = stock_depends_on_rows(model.device)
+    stock = experts_forward if own else ALL_EXPERTS_FUNCTIONS["grouped_mm"]
+    print(f"reference: {'our default setting' if own else 'stock grouped_mm'}", flush=True)
     with torch.inference_mode():
         for i in picked:
             h, top, gates = captured[i]
@@ -122,7 +125,7 @@ def main():
                 for i, r, call, expected in calls:
                     got = experts_forward(layers[i], *call)
                     if not torch.equal(got.view(torch.int16), expected.view(torch.int16)):
-                        return None, "differs from stock"
+                        return None, "differs from the reference"
                     total += time_graph(lambda: experts_forward(layers[i], *call))
         except Exception as error:  # e.g. out of shared memory for this tile
             torch.cuda.synchronize()
@@ -150,7 +153,7 @@ def main():
         dropped = sum(1 for r in results if r["stage"] == stage and r["status"] != "exact")
         print(f"{stage}: best {best[stage][1] or 'default'} ({base / best[stage][0]:.3f}x the default), "
               f"{dropped} candidates dropped", flush=True)
-    if any(r["status"] == "differs from stock" for r in results):
+    if any(r["status"] == "differs from the reference" for r in results):
         print("WARNING: some launch settings changed the output bits", flush=True)
     with open(args.output_csv, "w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=["stage", "setting", "total_us", "status"])

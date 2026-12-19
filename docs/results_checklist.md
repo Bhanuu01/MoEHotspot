@@ -187,3 +187,49 @@ does it cost accuracy, since it changes which experts run? Written before the ru
 
 Result (section 143): the expectation was wrong. 14.58% changed choices become 12.50%, not about 6%, and the log-prob
 difference is 0.90x [0.80, 1.02]. Not adopted.
+
+Steps 9-13 were approved together by the owner on 2026-12-19. Each design below was written before its first run.
+
+## Step 9. OLMoE's full setup, on the H200 and on older GPUs
+
+Question: how fast is the whole setup on the third model, and is it any faster on GPUs where stock's decode step cannot be
+recorded in a CUDA graph? So far OLMoE was timed only with the graph on both sides, untuned, at batch 1, 16 and 64.
+
+| Item | Choice |
+|---|---|
+| GPUs | H200; A100 and L40S (no speed was measured there before) |
+| Tuning | `moehotspot_tune.py` on each GPU, rows 1-32. On the A100 and L40S a setting must equal our default setting, as stock has no single set of bits |
+| Gate | With the tuned setting: stress test (H200 against stock, the others each row against itself alone) and the `kernels` equality suites. If it fails nothing is timed |
+| Our static-cache loop | `stock-default`, `stock-grouped_mm`, the same with the graph, ours without and with the graph; prompt 128 at batch 1-128, 512 at 1, 8, 32, 128, 2,048 at 1, 8, 32 |
+| Ordinary `generate()` | As shipped, with `grouped_mm`, after `patch()`, `moehotspot.generate`; prompt 128, batch 1-128 |
+| vLLM | The engine on the same token ids, H200 only |
+| Repeats | 3 processes, GSM8K text, 64 new tokens, greedy; time to the first token is reported too |
+| Compared with | The fastest stock setting at each point |
+| Not used | The folded KV cache: OLMoE has as many key/value heads as query heads, so there is no copy to avoid. SonicMoE |
+| What to expect | H200: faster at small batches, at batch 64 and above only the graph helps, since our kernels hand over above 32 rows. A100 and L40S: not predicted; the first token is probably slower, as our kernels take the whole prompt in pieces |
+
+| Needed | H200 | A100 | L40S |
+|---|---|---|---|
+| Gate with the tuned setting | | | |
+| Loop and `generate()`, 3 processes | | | |
+| vLLM, 3 processes | | not run | not run |
+
+## Step 10. More GPU types, and bits across GPU types
+
+Question: does the equality of one pass and decoding hold on the GPU types not tested yet, and do two GPU types compute the
+same bits? A sampler and a trainer on different GPUs would need the second.
+
+| Item | Choice |
+|---|---|
+| OLMoE on H100 and B200 | Package tests, stress test against stock, `kernels` suites at batch 16 and 64 and at about 2,050 tokens, stock control |
+| Qwen3-30B-A3B on an A100 | `kernels` suites at batch 16 and 64 and at about 2,050 tokens, stock control |
+| Across GPUs | The same 64 OLMoE sequences in one pass on H200, H100, B200, A100, L40S; all output logits (SHA-256 of their bits), router logits and the tokens' log-probs, stock and invariant (`moe_invariant_check.py bits`, `tools/gpu_bits_report.py`). Qwen3 on H200 and A100 |
+| What to expect | H100: as H200 (both 9.0). B200: PyTorch's fixed-tile kernel exists there too, so equality with stock is likely. Across types: not predicted. Our tiles are the same everywhere, but the hardware's BF16 multiply-add units and their rounding inside a tile may differ |
+| Not shown | Speed on H100 and B200; Mixtral on other GPUs (it needs about 100 GB) |
+
+| Needed | State |
+|---|---|
+| OLMoE on H100 | |
+| OLMoE on B200 | |
+| Qwen3 on A100 | |
+| Bits across five GPU types | |
