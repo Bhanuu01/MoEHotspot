@@ -42,6 +42,7 @@ step stress.json python moehotspot_stress.py --model $M --real-text $T --json $O
 step exact_kernels.json python moe_invariant_check.py exact --model $M --prompts logs/gsm8k_prompts_olmoe.pt \
   --gen logs/consistency_olmoe_l40s_7122f09/gen.pt --mode kernels --out $OUT/exact_kernels.json
 grep -E "^D rows|^TOTAL|^exact" $OUT/stress.log; grep INVARIANT $OUT/exact_kernels.log
+grep -q "exact for all cases: True" $OUT/stress.log && grep -q "every suite: True" $OUT/exact_kernels.log || FAIL=1
 [ $FAIL = 0 ] || { echo "### gate failed: no timing"; exit 1; }
 POINTS=("128 1,2,4,8,16,32,64,96,128" "512 1,8,32,128" "2048 1,8,32")
 for R in 1 2 3; do
