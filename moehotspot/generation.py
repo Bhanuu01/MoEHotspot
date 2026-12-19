@@ -5,6 +5,7 @@ import time
 import torch
 from transformers import DynamicCache, StaticCache
 
+from .experts import decode_can_be_recorded
 from .kv_cache import (
     disable_folded_kv, enable_folded_kv, install_expanded_kv_attention, make_expanded_static_cache,
 )
@@ -201,7 +202,7 @@ def generate(model, input_ids, max_new_tokens=64, eos_token_id=None, pad_token_i
     if suppress_eos and eos is None:
         raise ValueError("suppress_eos needs eos_token_id")
     if use_graph is None:
-        use_graph = input_ids.is_cuda and max_new_tokens > WARMUP_STEPS + 1
+        use_graph = input_ids.is_cuda and max_new_tokens > WARMUP_STEPS + 1 and decode_can_be_recorded(model, len(input_ids))
     runner = GreedyStaticRunner(model, input_ids, max_new_tokens, eos if suppress_eos else None,
                                 cache=kv_cache)
     stop_ids = None if suppress_eos or eos is None else torch.tensor(eos, device=input_ids.device)

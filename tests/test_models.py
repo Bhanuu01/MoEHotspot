@@ -173,6 +173,32 @@ def test_patched_model_is_bitwise_stock(config, stock, device):
     assert torch.equal(got_tokens, want_tokens)
 
 
+def test_a_decode_step_that_goes_to_stock_is_not_recorded_where_stock_cannot_be(device, monkeypatch):
+    """Stock's grouped_mm on an A100 or L40S copies from the CPU while a graph is recorded, which is an error."""
+    model = tiny(mixtral_config(), device)
+    can = lambda batch: experts.decode_can_be_recorded(model, batch)
+    monkeypatch.setattr(experts, "stock_depends_on_rows", lambda device: False)
+    assert can(1) and can(1000) and moehotspot.patch(model) and can(1000)  # an H200
+    moehotspot.unpatch(model)
+    monkeypatch.setattr(experts, "stock_depends_on_rows", lambda device: True)
+    monkeypatch.setattr(experts, "max_rows", lambda device: 64)
+    model.set_experts_implementation("grouped_mm")
+    assert not can(1)
+    moehotspot.patch(model)
+    assert can(64) and not can(65)
+    moehotspot.patch_invariant(model)
+    assert can(65)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA graphs need a GPU")
+def test_batches_above_the_row_limit_run_on_every_gpu(device):
+    """130 sequences: the decode step is stock's, with a graph where it can be recorded and without one elsewhere."""
+    model, ids = moehotspot.patch(tiny(mixtral_config(), device)), prompts(device, batch=130)
+    with torch.nn.attention.sdpa_kernel(torch.nn.attention.SDPBackend.EFFICIENT_ATTENTION):
+        assert torch.equal(moehotspot.generate(model, ids, 12), moehotspot.generate(model, ids, 12, use_graph=False))
+    assert moehotspot.sample(model, ids.tolist(), 6)["tokens"].shape == (130, 6)
+
+
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA graphs need a GPU")
 @pytest.mark.parametrize("kind", ["static", "folded", "expanded"])
 def test_graph_replay_gives_the_tokens_of_eager_decode(kind, device):

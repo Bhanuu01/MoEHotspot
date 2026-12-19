@@ -64,7 +64,7 @@ def test_time_per_token_excludes_the_first_token(device, monkeypatch):
 def test_implementation_labels():
     assert [cache_kind(x) for x in ("a", "a+graph", "a+graph+xkv", "a+fkv", "a+dyn")] == [
         "static", "static", "expanded", "folded", "dynamic"]
-    for bad in ("stock-default+xkv+fkv", "stock-default+graph+dyn", "stock-default+foo"):
+    for bad in ("stock-default+xkv+fkv", "stock-default+graph+dyn", "stock-default+foo", "stock-switched"):
         with pytest.raises(ValueError):
             parse_implementations(bad)
 
@@ -74,6 +74,27 @@ def test_moehotspot_is_a_graph_benchmark_implementation():
     assert (name, graph, cache_kind(label), override) == ("moehotspot", True, "folded", (None, None))
     with pytest.raises(ValueError, match="only applies"):
         parse_implementations("moehotspot@grouped+graph")
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA graphs need a GPU")
+def test_stock_as_generate_runs_it_can_be_recorded_on_every_gpu(device, monkeypatch):
+    """The prompt (3 x 7 rows) by grouped_mm, decoding (3 rows) by batched_mm, and a graph of that."""
+    import types
+
+    import mixtral_cuda_graph_decode_benchmark as loop
+    from transformers.integrations.moe import ALL_EXPERTS_FUNCTIONS
+    seen = set()
+    for kind in ("grouped_mm", "batched_mm"):
+        run = ALL_EXPERTS_FUNCTIONS[kind]
+        monkeypatch.setitem(ALL_EXPERTS_FUNCTIONS._global_mapping, kind,
+                            lambda module, x, *rest, kind=kind, run=run: seen.add((kind, len(x))) or run(module, x, *rest))
+    model, ids = tiny(mixtral_config(), device), prompts(device)
+    args = types.SimpleNamespace(execution=None, adaptive_threshold=None, default_experts="grouped_mm", new_tokens=8, repeats=2, energy=False)
+    before = model.get_experts_implementation()
+    with torch.inference_mode(), torch.nn.attention.sdpa_kernel(torch.nn.attention.SDPBackend.EFFICIENT_ATTENTION):
+        got = loop.benchmark_one(model, None, ids, args, "stock-switched", True)
+    assert got["tokens"].shape == (3, 8) and got["capture_ms"] > 0 and seen == {("grouped_mm", 21), ("batched_mm", 3)}
+    model.set_experts_implementation(before)
 
 
 @pytest.mark.parametrize("routing", ["random", "skewed", "one-set", "round-robin"])

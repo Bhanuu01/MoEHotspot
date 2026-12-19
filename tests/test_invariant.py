@@ -320,6 +320,18 @@ def test_where_stock_experts_depend_on_the_rows_ours_are_used(device, monkeypatc
     assert experts.NAME in model.get_experts_implementation().values()
     invariant.unpatch_invariant(model)
     assert model.get_experts_implementation() == before
+    every_size = lambda: [hasattr(m, experts.EVERY_SIZE) for m in experts.expert_modules(model)]
+    assert every_size() == [False, False]
+    # In any order the kernels stay for as long as one of the two patches needs them, at every size while the invariant one does.
+    for steps in ("patch patch_invariant unpatch unpatch_invariant", "patch patch_invariant unpatch_invariant unpatch",
+                  "patch_invariant patch unpatch_invariant unpatch", "patch_invariant patch unpatch unpatch_invariant"):
+        on = set()
+        for step in steps.split():
+            getattr(moehotspot, step)(model)
+            on = on | {step} if step.startswith("patch") else on - {step[2:]}
+            assert (experts.NAME in model.get_experts_implementation().values()) == bool(on), (steps, step)
+            assert every_size() == ["patch_invariant" in on] * 2, (steps, step)
+        assert model.get_experts_implementation() == before
     for mode in ("minimal", "grouped"):
         with pytest.warns(UserWarning, match="depends on the shape"):
             invariant.patch_invariant(model, mode)

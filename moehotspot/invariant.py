@@ -319,10 +319,12 @@ def patch_invariant(model, mode="kernels"):
     unpatch_invariant(model)
     if experts.stock_depends_on_rows(modules[0][1].weight.device):
         if mode == "kernels":
-            previous = model.get_experts_implementation()
-            if experts.NAME not in previous.values():
-                experts.patch(model)
-                model._moehotspot_experts = model.__dict__.pop("_moehotspot_previous")  # undone by unpatch_invariant only
+            patched = experts.NAME in model.get_experts_implementation().values()
+            experts.patch(model)
+            for module in experts.expert_modules(model):
+                setattr(module, experts.EVERY_SIZE, True)
+            if not patched:
+                experts.unpatch(model)  # the kernels stay, until unpatch_invariant
         else:
             warnings.warn(f"mode {mode!r} relies on PyTorch's grouped_mm, which depends on the shape on this GPU; use mode='kernels'")
     name = attention_name(mode)
@@ -341,6 +343,8 @@ def patch_invariant(model, mode="kernels"):
 
 
 def unpatch_invariant(model):
+    for module in experts.expert_modules(model):
+        module.__dict__.pop(experts.EVERY_SIZE, None)
     previous = model.__dict__.pop("_moehotspot_experts", None)
     if previous is not None:
         model.set_experts_implementation(previous)

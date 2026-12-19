@@ -98,7 +98,7 @@ def main():
     from transformers.integrations.moe import ALL_EXPERTS_FUNCTIONS
 
     from mixtral_batch_baseline import make_prompts
-    from moehotspot.experts import experts_forward, expert_modules, unsupported_reason
+    from moehotspot.experts import EVERY_SIZE, experts_forward, expert_modules, stock_depends_on_rows, unsupported_reason
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
@@ -114,6 +114,9 @@ def main():
     model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.bfloat16, device_map={"": 0},
                                                  low_cpu_mem_usage=True, local_files_only=True).eval()
     layers = expert_modules(model)
+    if stock_depends_on_rows(model.device):  # as patch_invariant has them there: part D tests every size
+        for module in layers:
+            setattr(module, EVERY_SIZE, True)
     reasons = {unsupported_reason(m) for m in layers} - {None}
     if reasons:
         raise SystemExit(f"model not supported: {reasons}")

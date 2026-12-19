@@ -19,6 +19,9 @@ capture decode):
 * ``stock-grouped_mm`` Transformers' grouped_mm experts implementation, a
                        stronger and graph-safe stock baseline on H200.
 * ``stock-batched_mm`` Transformers' batched_mm experts implementation.
+* ``stock-switched``   as ``model.generate()`` runs stock: grouped_mm for the prompt, batched_mm for
+                       decoding. With ``+graph`` only. The stock that can be recorded on GPUs older
+                       than Hopper, where grouped_mm copies from the CPU.
 * ``moehotspot``       ``moehotspot.patch(model)``: the package as a user gets it, for any
                        supported model (Qwen3-MoE too). No @execution settings.
 * ``triton``           MoEHotspot Triton experts with the selected execution,
@@ -72,6 +75,7 @@ STOCK_IMPLEMENTATIONS = {
     "stock-eager": "eager",
     "stock-grouped_mm": "grouped_mm",
     "stock-batched_mm": "batched_mm",
+    "stock-switched": "grouped_mm",
     "stock-sonicmoe": "sonicmoe",
 }
 
@@ -242,6 +246,8 @@ def parse_implementations(text):
                 "stock-eager synchronizes with the host (nonzero/where) and cannot "
                 "be captured; use stock-grouped_mm+graph as the graph-safe stock baseline"
             )
+        if name == "stock-switched" and "graph" not in flags:
+            raise ValueError("stock-switched would switch the experts in every step; use +graph, or generate() itself")
         parsed.append((name, "graph" in flags, item, (execution, threshold)))
     if not parsed:
         raise ValueError("No implementations given")
@@ -357,6 +363,14 @@ def benchmark_one(model, tokenizer, input_ids, args, name, use_graph, override=(
 
     runner = GreedyStaticRunner(model, input_ids, args.new_tokens, eos_ids(model),
                                 cache=cache)
+    if name == "stock-switched":
+        one_step = runner.decode_step
+
+        def switched_step():
+            with model._optimize_model_for_decode():
+                one_step()
+        runner.decode_step = switched_step
+        experts_impl = "grouped_mm, batched_mm for decoding"
     try:
         # Untimed warm-up: compiles Triton kernels and initializes the cache.
         runner.run()

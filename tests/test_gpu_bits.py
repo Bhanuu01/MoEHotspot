@@ -54,6 +54,22 @@ def test_each_planted_difference_is_found():
     assert r["kernels"]["experts_changed"] == pytest.approx(1 / (4 * LAYERS * (STEPS - 1)))
 
 
+def test_same_bits_accepts_changed_stock_and_refuses_a_changed_invariant_forward(tmp_path, monkeypatch, capsys):
+    import same_bits
+    before, after, broken = a_file(), a_file(), a_file()
+    after["forwards"]["stock"][0]["logits_sha256"] = broken["forwards"]["kernels"][0]["logits_sha256"] = "other"
+    for name, f in (("before", before), ("after", after), ("broken", broken)):
+        torch.save(f, tmp_path / name)
+    run = lambda name: monkeypatch.setattr(sys, "argv", ["x", str(tmp_path / "before"), str(tmp_path / name), "--out", str(tmp_path / f"{name}.txt")])
+    run("after")
+    same_bits.main()
+    assert "stock: 3 of 4" in capsys.readouterr().out and "invariant: 4 of 4" in (tmp_path / "after.txt").read_text()
+    run("broken")
+    with pytest.raises(SystemExit, match="bits changed"):
+        same_bits.main()
+    assert not (tmp_path / "broken.txt").exists()
+
+
 def test_other_sequences_are_refused():
     with pytest.raises(SystemExit, match="other sequences"):
         report({"x": a_file(0), "y": a_file(1)})

@@ -13,7 +13,7 @@ import os
 import re
 import statistics
 
-LOOP_STOCK = ("stock-default", "stock-grouped_mm", "stock-grouped_mm+graph")
+LOOP_STOCK = ("stock-default", "stock-grouped_mm", "stock-grouped_mm+graph", "stock-switched+graph")
 LOOP_OURS = ("moehotspot", "moehotspot+graph")
 GENERATE_STOCK = ("generate", "generate+grouped")
 GENERATE_OURS = ("generate+moehotspot", "moehotspot")
@@ -73,7 +73,7 @@ def main():
     args = ap.parse_args()
     lines, data = [], {}
     for name, folder in (f.split("=", 1) for f in args.folders):
-        loop, gen, vllm = read(folder, "loop_p*_r*.csv", "ttft_ms"), read(folder, "generate_r*.csv", "first_token_ms"), read(folder, "vllm_p*_r*.csv", "ttft_ms")
+        loop, gen, vllm = read(folder, "loop*_p*_r*.csv", "ttft_ms"), read(folder, "generate_r*.csv", "first_token_ms"), read(folder, "vllm_p*_r*.csv", "ttft_ms")
         lines += [f"## {name}: {open(os.path.join(folder, 'gpu.txt')).read().strip()}", ""]
         data[name] = {}
         for key, table, title, stock, ours, column, v in (

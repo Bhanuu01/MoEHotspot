@@ -308,3 +308,28 @@ batch-invariant mode? And does either vLLM mode agree with one forward pass, its
 | vLLM batch-invariant with Transformers' stock one pass | 1.57% equal | 46.86% | 59.09% |
 
 Log section 149. The fair point for vLLM holds: its batch-invariant mode is consistent with itself on all three models.
+
+## Step 13. The prompt goes to stock on the A100 and L40S
+
+Approved by the owner on 2026-12-19, after step 9 showed first tokens of up to 11.6x (A100) and 17.2x (L40S) stock's time. Design
+written before the runs.
+
+Question: does `patch()` alone lose its slow prompt when it hands large calls to stock, and is a whole run then never slower than stock?
+
+| Item | Choice |
+|---|---|
+| Change | `patch()` alone, on GPUs where stock's bits depend on the rows: calls above a row limit go to stock, as they always did on the H200. `patch_invariant` still takes every size, because equality needs it |
+| Row limit | 128 on the A100, 64 on the L40S. Read off step 9's numbers: ours decodes 1.95x faster at batch 128 on the A100; on the L40S it is 0.95x at batch 64 and 0.68x at 96. Chosen on the same model and text as this test, so it is a check and not independent evidence for the limit |
+| Graph | A decode step that goes to stock cannot be recorded there, so `generate` and `sample` leave the CUDA graph out for such a batch |
+| Gate | Package tests on the GPU; with the tuned setting of step 9 the stress test (each row against itself alone, every size) and the `kernels` equality suites. If one fails nothing is timed |
+| Regression | The invariant forward's bits must equal those saved in step 9 on the same GPU type |
+| Timing | As step 9 (points, text, 64 new tokens, greedy, 3 processes), stock timed again in the same processes |
+| One more stock setting | `stock-switched+graph`, batch 1-16: the prompt by `grouped_mm`, decoding by `batched_mm`, as `generate()` does, but recorded. Step 9 tried to record `grouped_mm` only. If this works, stock has a graph on these GPUs after all, and step 9's loop ratios at small batches were against too weak an opponent |
+| Passes if | Time to the first token is at most 1.05x stock's wherever the prompt is above the limit, and `moehotspot.generate` needs at most 1.05x the time of the fastest stock `generate()` for all 64 tokens at every batch |
+| What to expect, from step 9 | All 64 tokens at batch 128: about 1.8x faster on the A100. L40S: about 1.7x at batch 16 and 32, level from 64 |
+| Not shown | Other models on these GPUs; scoring time with `patch_invariant`, which this change does not touch |
+
+| Needed | A100 | L40S |
+|---|---|---|
+| Gate and regression | open | open |
+| Loop and `generate()`, 3 processes | open | open |

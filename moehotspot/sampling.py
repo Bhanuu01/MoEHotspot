@@ -13,6 +13,8 @@ import torch
 import torch.nn.functional as F
 from transformers import StaticCache
 
+from .experts import decode_can_be_recorded
+
 WARMUP = 2  # decode steps before one is recorded in a CUDA graph
 CHECK_EVERY = 16  # steps between two checks whether every sequence has ended
 
@@ -37,8 +39,8 @@ def _left_pad(prompts, device):
 def sample(model, prompts, max_new_tokens, eos_token_id=None, temperature=1.0, generator=None, use_graph=None, forward=None):
     """Sample up to ``max_new_tokens`` for each prompt (token ids of any length), decoding token by token.
 
-    ``temperature`` 0 is greedy. On a GPU the decode step is replayed from a CUDA graph (``use_graph``); the arithmetic is
-    the same. ``forward`` is called in place of the model, with the model's arguments.
+    ``temperature`` 0 is greedy. On a GPU the decode step is replayed from a CUDA graph where it can be recorded
+    (``use_graph``); the arithmetic is the same. ``forward`` is called in place of the model, with the model's arguments.
 
     Returns tensors on the model's device: ``prompt_ids`` and ``prompt_mask`` [B, P] (left-padded), ``tokens``, ``logprobs``
     and ``valid`` [B, T] (valid: up to and including the first end-of-sequence id), ``ended`` [B] and the ``temperature``.
@@ -46,7 +48,7 @@ def sample(model, prompts, max_new_tokens, eos_token_id=None, temperature=1.0, g
     if not len(prompts) or min(len(p) for p in prompts) < 1 or max_new_tokens < 1 or temperature < 0:
         raise ValueError("need prompts of at least one token, max_new_tokens >= 1 and temperature >= 0")
     device, batch, forward = model.device, len(prompts), forward or model
-    use_graph = device.type == "cuda" if use_graph is None else use_graph
+    use_graph = device.type == "cuda" and decode_can_be_recorded(model, batch) if use_graph is None else use_graph
     ids, mask = _left_pad(prompts, device)
     width, total = ids.shape[1], ids.shape[1] + max_new_tokens
     eos = [] if eos_token_id is None else [eos_token_id] if isinstance(eos_token_id, int) else sorted(eos_token_id)

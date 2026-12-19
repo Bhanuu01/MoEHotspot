@@ -161,12 +161,13 @@ def test_gpus_whose_stock_experts_depend_on_the_rows(capability, depends, monkey
 
 
 @pytest.mark.parametrize("config, rows", [(mixtral_config, 1), (mixtral_config, 130), (mixtral_config, 300), (olmoe_config, 33), (olmoe_config, 70)])
-def test_where_stock_depends_on_the_rows_the_kernels_take_every_size(config, rows, device, monkeypatch):
-    """As on an A100: never stock, however many rows, and the gradients of stock's formula."""
+def test_for_the_invariant_forward_the_kernels_take_every_size(config, rows, device, monkeypatch):
+    """As on an A100 after patch_invariant: never stock, however many rows, and the gradients of stock's formula."""
     block = moe_block(config(), device)
     x, ids, gates = rows_for(block, rows, device)
     expected = STOCK(block.experts, x, ids, gates)
     monkeypatch.setattr(experts, "stock_depends_on_rows", lambda device: True)
+    setattr(block.experts, experts.EVERY_SIZE, True)
     calls = []
     monkeypatch.setitem(ALL_EXPERTS_FUNCTIONS._global_mapping, "grouped_mm", lambda *a: calls.append(1) or STOCK(*a))
     assert same_bits(experts_forward(block.experts, x, ids, gates), expected) and not calls
@@ -180,6 +181,29 @@ def test_where_stock_depends_on_the_rows_the_kernels_take_every_size(config, row
     (out, ours), (_, stock) = gradients(experts_forward), gradients(STOCK)
     assert same_bits(out.detach(), expected) and calls == [1]  # stock ran once, for the backward pass
     assert all(torch.equal(a, b) for a, b in zip(ours, stock))
+
+
+@pytest.mark.parametrize("config, rows, limit, kernels_run", [
+    (mixtral_config, 128, 128, True), (mixtral_config, 129, 128, False), (olmoe_config, 70, 128, True), (olmoe_config, 129, 128, False),
+    (olmoe_config, 64, 64, True), (olmoe_config, 65, 64, False)])
+def test_where_stock_depends_on_the_rows_patch_alone_leaves_large_calls_to_stock(config, rows, limit, kernels_run, device, monkeypatch):
+    """As on an A100 or L40S: the kernels up to the limit, in pieces beyond 256 routes; the prompt and training go to stock."""
+    block = moe_block(config(), device)
+    x, ids, gates = rows_for(block, rows, device)
+    expected, calls = STOCK(block.experts, x, ids, gates), []
+    monkeypatch.setattr(experts, "stock_depends_on_rows", lambda device: True)
+    monkeypatch.setattr(experts, "max_rows", lambda device: limit)
+    monkeypatch.setitem(ALL_EXPERTS_FUNCTIONS._global_mapping, "grouped_mm", lambda *a: calls.append(1) or STOCK(*a))
+    assert same_bits(experts_forward(block.experts, x, ids, gates), expected) and calls == [1] * (not kernels_run)
+    calls.clear()
+    assert same_bits(experts_forward(block.experts, x.clone().requires_grad_(), ids, gates).detach(), expected) and calls == [1]
+
+
+def test_row_limit_of_each_gpu(monkeypatch):
+    for capability, limit in (((8, 0), 128), ((8, 9), 64), ((9, 0), 128), ((10, 0), 128)):
+        monkeypatch.setattr(torch.cuda, "get_device_capability", lambda device=None: capability)
+        assert experts.max_rows(torch.device("cuda:0")) == limit
+    assert experts.max_rows(torch.device("cpu")) == 128
 
 
 @pytest.mark.parametrize("method", ["pairs", "counting"])
