@@ -1,0 +1,2280 @@
+{
+ "model": "/scratch/sa9876/models/Mixtral-8x7B-Instruct-v0.1",
+ "environment": "transformers",
+ "rows": [
+  {
+   "batch": 1,
+   "layer": 0,
+   "routes": 2,
+   "experts_hit": 2,
+   "implementation": "grouped_mm",
+   "us": 343.81517870672815,
+   "captures_us": [
+    343.3175251401704,
+    343.9569802119814,
+    343.81517870672815
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 1,
+   "layer": 0,
+   "routes": 2,
+   "experts_hit": 2,
+   "implementation": "sonicmoe",
+   "us": 407.41886138916016,
+   "captures_us": [
+    406.1996841430664,
+    407.71839141845703,
+    407.41886138916016
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003646000744263246
+  },
+  {
+   "batch": 1,
+   "layer": 0,
+   "routes": 2,
+   "experts_hit": 2,
+   "implementation": "moehotspot",
+   "us": 173.80896858547047,
+   "captures_us": [
+    173.7068507982337,
+    173.85293711786684,
+    173.80896858547047
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 2,
+   "layer": 0,
+   "routes": 4,
+   "experts_hit": 3,
+   "implementation": "grouped_mm",
+   "us": 495.74168135480187,
+   "captures_us": [
+    474.0015211559477,
+    495.74168135480187,
+    495.9359983118569
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 2,
+   "layer": 0,
+   "routes": 4,
+   "experts_hit": 3,
+   "implementation": "sonicmoe",
+   "us": 581.9382803780692,
+   "captures_us": [
+    581.7480904715402,
+    582.7730451311384,
+    581.9382803780692
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0035465537095432163
+  },
+  {
+   "batch": 2,
+   "layer": 0,
+   "routes": 4,
+   "experts_hit": 3,
+   "implementation": "moehotspot",
+   "us": 256.6498487423628,
+   "captures_us": [
+    256.6498487423628,
+    256.8812248034355,
+    256.4988747621194
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 4,
+   "layer": 0,
+   "routes": 8,
+   "experts_hit": 5,
+   "implementation": "grouped_mm",
+   "us": 726.7085484095982,
+   "captures_us": [
+    722.9748453412737,
+    727.6000295366559,
+    726.7085484095982
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 4,
+   "layer": 0,
+   "routes": 8,
+   "experts_hit": 5,
+   "implementation": "sonicmoe",
+   "us": 710.7630104854189,
+   "captures_us": [
+    710.409953676421,
+    715.9514591611666,
+    710.7630104854189
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003690261529108355
+  },
+  {
+   "batch": 4,
+   "layer": 0,
+   "routes": 8,
+   "experts_hit": 5,
+   "implementation": "moehotspot",
+   "us": 408.20767928142936,
+   "captures_us": [
+    408.47151620047435,
+    408.20767928142936,
+    407.61535021723535
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 8,
+   "layer": 0,
+   "routes": 16,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1131.7312240600586,
+   "captures_us": [
+    1119.1503524780273,
+    1133.2464218139648,
+    1131.7312240600586
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 8,
+   "layer": 0,
+   "routes": 16,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1059.6367835998535,
+   "captures_us": [
+    1059.6367835998535,
+    1050.9552001953125,
+    1065.4512405395508
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004019460812976541
+  },
+  {
+   "batch": 8,
+   "layer": 0,
+   "routes": 16,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 638.0118708456715,
+   "captures_us": [
+    638.0118708456715,
+    638.9037716773248,
+    637.5380158424377
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 16,
+   "layer": 0,
+   "routes": 32,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1120.1760292053223,
+   "captures_us": [
+    1120.1312065124512,
+    1121.2847709655762,
+    1120.1760292053223
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 16,
+   "layer": 0,
+   "routes": 32,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1215.6288146972656,
+   "captures_us": [
+    1202.899169921875,
+    1216.316795349121,
+    1215.6288146972656
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004048173320708223
+  },
+  {
+   "batch": 16,
+   "layer": 0,
+   "routes": 32,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 640.6750082969666,
+   "captures_us": [
+    641.0210132598877,
+    640.6750082969666,
+    640.1739716529846
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 32,
+   "layer": 0,
+   "routes": 64,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1099.4463920593262,
+   "captures_us": [
+    1099.7488021850586,
+    1098.6607551574707,
+    1099.4463920593262
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 32,
+   "layer": 0,
+   "routes": 64,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1085.6304168701172,
+   "captures_us": [
+    1085.6304168701172,
+    1080.2528381347656,
+    1124.0336418151855
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004034634456450092
+  },
+  {
+   "batch": 32,
+   "layer": 0,
+   "routes": 64,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 647.6882811515562,
+   "captures_us": [
+    647.6882811515562,
+    647.9019657258065,
+    646.2451565650201
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 48,
+   "layer": 0,
+   "routes": 96,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1059.4415664672852,
+   "captures_us": [
+    1067.8256034851074,
+    1059.4415664672852,
+    1059.4160079956055
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 48,
+   "layer": 0,
+   "routes": 96,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1183.0016136169434,
+   "captures_us": [
+    1176.5680313110352,
+    1183.0016136169434,
+    1192.1648025512695
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004129204987609915
+  },
+  {
+   "batch": 48,
+   "layer": 0,
+   "routes": 96,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 689.5900594777074,
+   "captures_us": [
+    689.532707477438,
+    689.5900594777074,
+    697.267214457194
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 64,
+   "layer": 0,
+   "routes": 128,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1101.2127876281738,
+   "captures_us": [
+    1107.7631950378418,
+    1097.3759651184082,
+    1101.2127876281738
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 64,
+   "layer": 0,
+   "routes": 128,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1162.5328063964844,
+   "captures_us": [
+    1157.0575714111328,
+    1162.5328063964844,
+    1167.4991607666016
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004002946935952837
+  },
+  {
+   "batch": 64,
+   "layer": 0,
+   "routes": 128,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 695.3015163027006,
+   "captures_us": [
+    695.3015163027006,
+    693.9895235258957,
+    697.4613189697266
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 96,
+   "layer": 0,
+   "routes": 192,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1054.8352241516113,
+   "captures_us": [
+    1081.8191528320312,
+    1051.1407852172852,
+    1054.8352241516113
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 96,
+   "layer": 0,
+   "routes": 192,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1111.2048149108887,
+   "captures_us": [
+    1098.8335609436035,
+    1111.2048149108887,
+    1136.030387878418
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003933237539590016
+  },
+  {
+   "batch": 96,
+   "layer": 0,
+   "routes": 192,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 700.7543018886021,
+   "captures_us": [
+    700.7543018886021,
+    697.4708951752762,
+    702.7381261189779
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 128,
+   "layer": 0,
+   "routes": 256,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1082.804775238037,
+   "captures_us": [
+    1085.05277633667,
+    1076.0191917419434,
+    1082.804775238037
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 128,
+   "layer": 0,
+   "routes": 256,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1197.5104331970215,
+   "captures_us": [
+    1188.6431694030762,
+    1197.5104331970215,
+    1210.1840019226074
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003952633150660151
+  },
+  {
+   "batch": 128,
+   "layer": 0,
+   "routes": 256,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 701.7015259841393,
+   "captures_us": [
+    701.7015259841393,
+    701.1134048988079,
+    730.4714838663738
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 1,
+   "layer": 15,
+   "routes": 2,
+   "experts_hit": 2,
+   "implementation": "grouped_mm",
+   "us": 353.22610955489307,
+   "captures_us": [
+    351.07368335389253,
+    353.22610955489307,
+    353.53938320226837
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 1,
+   "layer": 15,
+   "routes": 2,
+   "experts_hit": 2,
+   "implementation": "sonicmoe",
+   "us": 409.64508056640625,
+   "captures_us": [
+    409.27018924635286,
+    409.64702684052133,
+    409.64508056640625
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0052821279003376605
+  },
+  {
+   "batch": 1,
+   "layer": 15,
+   "routes": 2,
+   "experts_hit": 2,
+   "implementation": "moehotspot",
+   "us": 175.06189513624759,
+   "captures_us": [
+    175.06189513624759,
+    175.18597318415055,
+    175.0492631343373
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 2,
+   "layer": 15,
+   "routes": 4,
+   "experts_hit": 4,
+   "implementation": "grouped_mm",
+   "us": 608.5430492054332,
+   "captures_us": [
+    608.5430492054332,
+    608.5236289284446,
+    608.9299519856771
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 2,
+   "layer": 15,
+   "routes": 4,
+   "experts_hit": 4,
+   "implementation": "sonicmoe",
+   "us": 736.0342570713589,
+   "captures_us": [
+    736.0342570713589,
+    737.1279852730887,
+    734.1143063136509
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004651080435749439
+  },
+  {
+   "batch": 2,
+   "layer": 15,
+   "routes": 4,
+   "experts_hit": 4,
+   "implementation": "moehotspot",
+   "us": 326.69368866951237,
+   "captures_us": [
+    326.6534190024099,
+    326.69368866951237,
+    326.8438769925025
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 4,
+   "layer": 15,
+   "routes": 8,
+   "experts_hit": 6,
+   "implementation": "grouped_mm",
+   "us": 869.235494862432,
+   "captures_us": [
+    869.235494862432,
+    871.564533399499,
+    868.7387549358866
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 4,
+   "layer": 15,
+   "routes": 8,
+   "experts_hit": 6,
+   "implementation": "sonicmoe",
+   "us": 897.0253985861073,
+   "captures_us": [
+    895.6855276356572,
+    897.1130536950153,
+    897.0253985861073
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004706272552096482
+  },
+  {
+   "batch": 4,
+   "layer": 15,
+   "routes": 8,
+   "experts_hit": 6,
+   "implementation": "moehotspot",
+   "us": 485.2971798036156,
+   "captures_us": [
+    485.2971798036156,
+    485.5625338670684,
+    485.0742703392392
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 8,
+   "layer": 15,
+   "routes": 16,
+   "experts_hit": 7,
+   "implementation": "grouped_mm",
+   "us": 996.0304441906158,
+   "captures_us": [
+    996.0304441906158,
+    997.3882039388021,
+    995.4163687569754
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 8,
+   "layer": 15,
+   "routes": 16,
+   "experts_hit": 7,
+   "implementation": "sonicmoe",
+   "us": 1051.814365386963,
+   "captures_us": [
+    1051.7840385437012,
+    1056.7520141601562,
+    1051.814365386963
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.005025893719479212
+  },
+  {
+   "batch": 8,
+   "layer": 15,
+   "routes": 16,
+   "experts_hit": 7,
+   "implementation": "moehotspot",
+   "us": 564.1048749287924,
+   "captures_us": [
+    564.5368893941244,
+    564.1048749287924,
+    563.7724664476183
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 16,
+   "layer": 15,
+   "routes": 32,
+   "experts_hit": 7,
+   "implementation": "grouped_mm",
+   "us": 1031.9519996643066,
+   "captures_us": [
+    1031.9519996643066,
+    1032.4352264404297,
+    1031.886386871338
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 16,
+   "layer": 15,
+   "routes": 32,
+   "experts_hit": 7,
+   "implementation": "sonicmoe",
+   "us": 1038.4896278381348,
+   "captures_us": [
+    1033.180809020996,
+    1038.491153717041,
+    1038.4896278381348
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.005045794413738912
+  },
+  {
+   "batch": 16,
+   "layer": 15,
+   "routes": 32,
+   "experts_hit": 7,
+   "implementation": "moehotspot",
+   "us": 567.164421081543,
+   "captures_us": [
+    567.164421081543,
+    567.5419398716518,
+    566.6284561157227
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 32,
+   "layer": 15,
+   "routes": 64,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1103.5264015197754,
+   "captures_us": [
+    1103.5264015197754,
+    1104.3295860290527,
+    1102.5952339172363
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 32,
+   "layer": 15,
+   "routes": 64,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1209.8591804504395,
+   "captures_us": [
+    1206.5423965454102,
+    1214.5487785339355,
+    1209.8591804504395
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004818740556586234
+  },
+  {
+   "batch": 32,
+   "layer": 15,
+   "routes": 64,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 648.3065697454638,
+   "captures_us": [
+    648.3065697454638,
+    649.4792199903919,
+    647.4756425426851
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 48,
+   "layer": 15,
+   "routes": 96,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1051.211166381836,
+   "captures_us": [
+    1050.592041015625,
+    1051.211166381836,
+    1051.4752388000488
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 48,
+   "layer": 15,
+   "routes": 96,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1169.0383911132812,
+   "captures_us": [
+    1169.0383911132812,
+    1217.4927711486816,
+    1167.4528121948242
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004903785580249056
+  },
+  {
+   "batch": 48,
+   "layer": 15,
+   "routes": 96,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 693.3219515044113,
+   "captures_us": [
+    693.3219515044113,
+    704.7874586922782,
+    688.5119756062825
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 64,
+   "layer": 15,
+   "routes": 128,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1034.000015258789,
+   "captures_us": [
+    1034.828758239746,
+    1034.000015258789,
+    1033.1472396850586
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 64,
+   "layer": 15,
+   "routes": 128,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1214.7024154663086,
+   "captures_us": [
+    1207.2848320007324,
+    1220.9744453430176,
+    1214.7024154663086
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004883018705663287
+  },
+  {
+   "batch": 64,
+   "layer": 15,
+   "routes": 128,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 702.0259067930025,
+   "captures_us": [
+    704.1843019682785,
+    702.0259067930025,
+    693.2245254516602
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 96,
+   "layer": 15,
+   "routes": 192,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1080.5120468139648,
+   "captures_us": [
+    1078.8399696350098,
+    1081.4543724060059,
+    1080.5120468139648
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 96,
+   "layer": 15,
+   "routes": 192,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1268.5728073120117,
+   "captures_us": [
+    1268.5728073120117,
+    1283.3359718322754,
+    1257.744026184082
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004850266274333253
+  },
+  {
+   "batch": 96,
+   "layer": 15,
+   "routes": 192,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 702.3514714734308,
+   "captures_us": [
+    704.9511876599543,
+    702.3514714734308,
+    696.6517130533855
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 128,
+   "layer": 15,
+   "routes": 256,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1073.748779296875,
+   "captures_us": [
+    1072.4623680114746,
+    1073.748779296875,
+    1075.271987915039
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 128,
+   "layer": 15,
+   "routes": 256,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1183.3680152893066,
+   "captures_us": [
+    1183.3680152893066,
+    1217.3312187194824,
+    1178.2832145690918
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004774137359278432
+  },
+  {
+   "batch": 128,
+   "layer": 15,
+   "routes": 256,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 707.1912042025862,
+   "captures_us": [
+    711.3611357552664,
+    707.1912042025862,
+    702.5235932448815
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 1,
+   "layer": 31,
+   "routes": 2,
+   "experts_hit": 2,
+   "implementation": "grouped_mm",
+   "us": 352.31944970917283,
+   "captures_us": [
+    351.7945272880688,
+    353.0408290394565,
+    352.31944970917283
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 1,
+   "layer": 31,
+   "routes": 2,
+   "experts_hit": 2,
+   "implementation": "sonicmoe",
+   "us": 413.5176989496971,
+   "captures_us": [
+    413.1905302709463,
+    414.70235707808513,
+    413.5176989496971
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0028989035303116357
+  },
+  {
+   "batch": 1,
+   "layer": 31,
+   "routes": 2,
+   "experts_hit": 2,
+   "implementation": "moehotspot",
+   "us": 173.64702639372453,
+   "captures_us": [
+    173.6464624819548,
+    173.64702639372453,
+    173.70907327403194
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 2,
+   "layer": 31,
+   "routes": 4,
+   "experts_hit": 4,
+   "implementation": "grouped_mm",
+   "us": 608.6535598292495,
+   "captures_us": [
+    608.2967122395834,
+    608.6535598292495,
+    609.5699541496508
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 2,
+   "layer": 31,
+   "routes": 4,
+   "experts_hit": 4,
+   "implementation": "sonicmoe",
+   "us": 742.2601205331308,
+   "captures_us": [
+    739.1051539668331,
+    742.2601205331308,
+    747.0921410454644
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0014834712097834687
+  },
+  {
+   "batch": 2,
+   "layer": 31,
+   "routes": 4,
+   "experts_hit": 4,
+   "implementation": "moehotspot",
+   "us": 328.61428182633193,
+   "captures_us": [
+    328.753830956631,
+    328.61428182633193,
+    328.5508077652728
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 4,
+   "layer": 31,
+   "routes": 8,
+   "experts_hit": 7,
+   "implementation": "grouped_mm",
+   "us": 999.1503715515137,
+   "captures_us": [
+    999.1503715515137,
+    1000.1199722290039,
+    998.9551544189453
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 4,
+   "layer": 31,
+   "routes": 8,
+   "experts_hit": 7,
+   "implementation": "sonicmoe",
+   "us": 1020.0609479631697,
+   "captures_us": [
+    1021.2571280343192,
+    1019.2274366106307,
+    1020.0609479631697
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0016321638258919183
+  },
+  {
+   "batch": 4,
+   "layer": 31,
+   "routes": 8,
+   "experts_hit": 7,
+   "implementation": "moehotspot",
+   "us": 560.8320236206055,
+   "captures_us": [
+    561.1004299587674,
+    560.8320236206055,
+    560.2880054050021
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 8,
+   "layer": 31,
+   "routes": 16,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1117.8784370422363,
+   "captures_us": [
+    1117.8784370422363,
+    1119.3023681640625,
+    1117.3312187194824
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 8,
+   "layer": 31,
+   "routes": 16,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1191.3647651672363,
+   "captures_us": [
+    1188.2415771484375,
+    1201.6096115112305,
+    1191.3647651672363
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0022814020453407868
+  },
+  {
+   "batch": 8,
+   "layer": 31,
+   "routes": 16,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 638.17298412323,
+   "captures_us": [
+    638.17298412323,
+    638.9274597167969,
+    638.0860209465027
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 16,
+   "layer": 31,
+   "routes": 32,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1111.3568305969238,
+   "captures_us": [
+    1110.4255676269531,
+    1112.1472358703613,
+    1111.3568305969238
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 16,
+   "layer": 31,
+   "routes": 32,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1205.2207946777344,
+   "captures_us": [
+    1205.2207946777344,
+    1207.8736305236816,
+    1204.5023918151855
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.002515994654132157
+  },
+  {
+   "batch": 16,
+   "layer": 31,
+   "routes": 32,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 641.4689094789567,
+   "captures_us": [
+    641.5979323848602,
+    641.4689094789567,
+    641.2100195884705
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 32,
+   "layer": 31,
+   "routes": 64,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1068.1584358215332,
+   "captures_us": [
+    1068.609619140625,
+    1068.1584358215332,
+    1068.1455612182617
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 32,
+   "layer": 31,
+   "routes": 64,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1104.9488067626953,
+   "captures_us": [
+    1104.9488067626953,
+    1146.1456298828125,
+    1085.8847618103027
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0028525256521951658
+  },
+  {
+   "batch": 32,
+   "layer": 31,
+   "routes": 64,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 648.4355926513672,
+   "captures_us": [
+    648.4355926513672,
+    648.7071129583544,
+    646.461917508033
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 48,
+   "layer": 31,
+   "routes": 96,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1033.847999572754,
+   "captures_us": [
+    1035.313606262207,
+    1033.5647583007812,
+    1033.847999572754
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 48,
+   "layer": 31,
+   "routes": 96,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1166.1343574523926,
+   "captures_us": [
+    1166.1343574523926,
+    1201.039981842041,
+    1165.3087615966797
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0031883091482203104
+  },
+  {
+   "batch": 48,
+   "layer": 31,
+   "routes": 96,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 694.15283203125,
+   "captures_us": [
+    694.15283203125,
+    695.5994573132746,
+    684.0853373209635
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 64,
+   "layer": 31,
+   "routes": 128,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1064.0447616577148,
+   "captures_us": [
+    1064.0447616577148,
+    1064.2687797546387,
+    1063.5807991027832
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 64,
+   "layer": 31,
+   "routes": 128,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1250.062370300293,
+   "captures_us": [
+    1250.062370300293,
+    1257.926368713379,
+    1242.4256324768066
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0034471971698662035
+  },
+  {
+   "batch": 64,
+   "layer": 31,
+   "routes": 128,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 697.4565571752088,
+   "captures_us": [
+    698.379056207065,
+    697.4565571752088,
+    691.0666783650717
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 96,
+   "layer": 31,
+   "routes": 192,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1077.177619934082,
+   "captures_us": [
+    1074.7376441955566,
+    1077.9328346252441,
+    1077.177619934082
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 96,
+   "layer": 31,
+   "routes": 192,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1203.2608032226562,
+   "captures_us": [
+    1180.7168006896973,
+    1211.3856315612793,
+    1203.2608032226562
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003249086716808965
+  },
+  {
+   "batch": 96,
+   "layer": 31,
+   "routes": 192,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 702.89657855856,
+   "captures_us": [
+    708.7554250444684,
+    702.89657855856,
+    694.9749628702799
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 128,
+   "layer": 31,
+   "routes": 256,
+   "experts_hit": 8,
+   "implementation": "grouped_mm",
+   "us": 1082.0591926574707,
+   "captures_us": [
+    1077.939224243164,
+    1082.0591926574707,
+    1083.3248138427734
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  },
+  {
+   "batch": 128,
+   "layer": 31,
+   "routes": 256,
+   "experts_hit": 8,
+   "implementation": "sonicmoe",
+   "us": 1212.292766571045,
+   "captures_us": [
+    1175.9632110595703,
+    1221.0063934326172,
+    1212.292766571045
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003580851013193014
+  },
+  {
+   "batch": 128,
+   "layer": 31,
+   "routes": 256,
+   "experts_hit": 8,
+   "implementation": "moehotspot",
+   "us": 707.0940609635978,
+   "captures_us": [
+    714.6103041512625,
+    707.0940609635978,
+    699.3205388387044
+   ],
+   "equal_to_stock": true,
+   "relative_error": 0.0
+  }
+ ],
+ "sonicmoe_best": [
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([2, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([2, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=160, tile_k=None, num_warps=None, pingpong=True, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([4, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([4, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=208, tile_k=None, num_warps=None, pingpong=True, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([8, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([16, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([16, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([32, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([32, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([64, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([64, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([96, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([96, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([128, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([128, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([192, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([192, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=128, tile_k=None, num_warps=None, pingpong=True, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([256, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([256, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=128, tile_k=None, num_warps=None, pingpong=True, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([1, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([2, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([2])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=224, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([2, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([4, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([4])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=192, tile_k=None, num_warps=None, pingpong=True, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([4, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([8])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=224, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([8, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([16, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([16])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([16, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([32, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([32])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([32, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([64, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([64])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([48, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([96, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([96])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([64, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([128, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([128])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([96, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([192, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([192])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([128, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([256, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([256])",
+    "[1]",
+    "torch.int32"
+   ],
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)"
+  }
+ ],
+ "sonicmoe_records": [
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([4, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([4, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 22,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=208, tile_k=None, num_warps=None, pingpong=True, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.11204591751098633,
+   "slowest_ms": 0.42563854217529296
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([1, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([2, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([2])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 9,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=224, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.28416879653930666,
+   "slowest_ms": 0.7297779083251953
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([4, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([8])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 9,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=224, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.5281103897094727,
+   "slowest_ms": 1.2902874755859375
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([48, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([96, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([96])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 9,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.9240531158447266,
+   "slowest_ms": 2.5168572998046876
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([64, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([128, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([128])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 9,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.8787430572509766,
+   "slowest_ms": 2.2925547790527343
+  },
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([128, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([128, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 22,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.25526128768920897,
+   "slowest_ms": 0.9704255676269531
+  },
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([32, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([32, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 22,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.23101327896118165,
+   "slowest_ms": 0.9398097229003907
+  },
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([256, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([256, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 22,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=128, tile_k=None, num_warps=None, pingpong=True, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.2516856002807617,
+   "slowest_ms": 0.9180702209472656
+  },
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([2, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([2, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 22,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=160, tile_k=None, num_warps=None, pingpong=True, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.09091216087341308,
+   "slowest_ms": 0.26308048248291016
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([16, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([32, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([32])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 9,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.7584127807617187,
+   "slowest_ms": 1.8164840698242188
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([2, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([4, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([4])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 9,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=192, tile_k=None, num_warps=None, pingpong=True, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.3558214569091797,
+   "slowest_ms": 0.8577689361572266
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([128, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([256, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([256])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 9,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.9310072326660156,
+   "slowest_ms": 2.6154937744140625
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([8, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([16, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([16])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 9,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.8355149078369141,
+   "slowest_ms": 1.9378024291992189
+  },
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([96, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([96, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 22,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.25241920471191404,
+   "slowest_ms": 0.9717240142822265
+  },
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([192, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([192, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 22,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=128, tile_k=None, num_warps=None, pingpong=True, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.25035776138305665,
+   "slowest_ms": 0.9640889739990235
+  },
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([16, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([16, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 22,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.25056512832641603,
+   "slowest_ms": 1.0271408081054687
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([96, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([192, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([192])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 9,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.9133245086669922,
+   "slowest_ms": 2.43354736328125
+  },
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([8, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 22,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.1668364715576172,
+   "slowest_ms": 0.6858631896972657
+  },
+  {
+   "kernel": "gemm_tuned",
+   "key": [
+    "False",
+    "torch.Size([64, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 14336, 4096])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([64, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 22,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=1, cluster_n=2, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.25266639709472655,
+   "slowest_ms": 1.0150057220458983
+  },
+  {
+   "kernel": "gemm_gated_tuned",
+   "key": [
+    "swiglu",
+    "False",
+    "torch.Size([32, 4096])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([8, 4096, 28672])",
+    "[2, 1, 2]",
+    "torch.bfloat16",
+    "torch.Size([64, 14336])",
+    "[2, 1]",
+    "torch.bfloat16",
+    "torch.Size([9])",
+    "[1]",
+    "torch.int32",
+    "torch.Size([64])",
+    "[1]",
+    "torch.int32"
+   ],
+   "candidates": 9,
+   "failed": 0,
+   "best": "config: GemmConfig(tile_m=128, tile_n=256, tile_k=None, num_warps=None, pingpong=False, is_dynamic_persistent=False, cluster_m=2, cluster_n=1, cluster_k=1, swap_ab=False, max_swizzle_size=8, device_capacity=9, use_tma_gather=False)",
+   "best_ms": 0.8355168151855469,
+   "slowest_ms": 2.0494090270996095
+  }
+ ]
+}

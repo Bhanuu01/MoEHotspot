@@ -95,7 +95,8 @@ def decode_table(folder, pattern):
                     float(row["tpot_ms"]) if row["status"] == "ok" else None)
     if not values:
         return []
-    lines = [f"Median of {count} processes, ms per output token after the first:", "",
+    source = f"Median of {count} processes" if count > 1 else "One process"
+    lines = [f"{source}, ms per output token after the first:", "",
              "| batch | " + " | ".join(order) + " |", "|" + "---|" * (len(order) + 1)]
     for batch in sorted({b for b, _ in values}):
         cells = []

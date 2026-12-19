@@ -4182,3 +4182,46 @@ GRPO on OLMoE-1B-7B-0924-Instruct, 4 arms x 5 seeds x 200 steps, commit 599d254,
 - **Cost: the invariant arm is faster.** 4.65 s per step against 5.09 s, 0.90-0.92x in each of the five seeds (per token 0.94x: its answers were slightly shorter). Sampling 2.5 against 3.1 s, scoring and backward 2.0 against 1.7 s. The pilot's 20 steps had shown the opposite (5.8 against 5.4 s); its first steps were slow.
 
 **The odd run, kept in the result.** `corrected`, seed 4 ended at 43.75% after 51.4% twenty steps before. Looked at after the primary analysis: the sampled answers of steps 190-199 have 10.6 lines against 6.1 in `stock` on the same questions. The solution is there and right, followed by repeated "#### / The answer is:". The training reward hardly shows it (0.731 against 0.754). Greedy decoding probably repeats this until the token limit, and an answer without an end counts as wrong; the evaluation does not store its texts, so this last step is inferred. One of five runs does not show that the correction causes it. Without that seed the arm would be +0.68 points over `stock` on the other four (not part of the plan).
+
+## 142. Job 27138100: SonicMoE and vLLM's CuteDSL kernel, both tuned (2026-12-18)
+
+Sections 130, 132 and 133 ran both without their tuning. Commit 3c90252, `jobs/queue15/`, H200 node gh116, 22:01-00:02. Plan written before the run: `docs/results_checklist.md`, step 5. Results: `results/fair_27138100/`, tables in `fair.md` (`tools/fair_report.py`).
+
+**Why they were untuned.**
+- SonicMoE: the `kernels` package loads it under a generated module name that exists only in the loading process. Its tuner compiles candidates in worker processes that import it by that name: `ModuleNotFoundError`, `BrokenProcessPool`, 21-22 of 22 candidates counted as infinitely slow, and that outcome cached on disk. Reproduced without a GPU. `tools/sonicmoe_shim.py` writes an importable module of that name; `tools/sonicmoe_env.sh` also sets the GPU type for the workers and an empty cache.
+- CuteDSL: our per-layer benchmark called the kernel outside FlashInfer's tuning context. The vLLM engine's runs were tuned all along.
+
+**Proof of tuning.** SonicMoE: 56 tunings over the whole job, 0 of 868 candidates failed (`sonicmoe_tuning.txt`). CuteDSL: 702 of 702 lookups found a tuned setting, both with the engine's stored settings and with those tuned for our exact row counts; the two agree closely and the faster counts for vLLM. Untuned, CuteDSL takes 1.15-1.35x its tuned time.
+
+**One expert layer** (3 layers, 3 processes; time of the other / ours, range over layers):
+
+| batch | Mixtral: SonicMoE | vLLM Triton | vLLM CuteDSL | Qwen3: SonicMoE | vLLM Triton | vLLM CuteDSL |
+|---|---|---|---|---|---|---|
+| 1 | 2.32-2.38 | 1.05-1.07 | 1.02-1.03 | 2.59-2.62 | 0.78-0.79 | 0.78-0.79 |
+| 8 | 1.66-1.82 | 1.02-1.03 | 1.05-1.05 | 2.37-2.40 | 0.99-1.01 | 0.99-1.05 |
+| 32 | 1.68-1.85 | 1.06-1.06 | 1.04-1.05 | 1.64-1.71 | 0.77-0.80 | 0.78-0.81 |
+| 64 | 1.67-1.78 | 0.96-0.96 | 0.97-0.98 | 1.14-1.22 | 0.62-0.64 | 0.59-0.60 |
+| 128 | 1.64-1.67 | 0.99-1.00 | 0.97-0.97 | 1.18-1.22 | 0.60-0.60 | 0.58-0.60 |
+
+- Ours equals stock bit for bit in 162 of 162 layer calls; SonicMoE and every vLLM variant in 0 of 162.
+- On Qwen3 our kernels stop at 32 rows (256 routes); at batch 64 and 128 "ours" is stock. vLLM's kernels are also 1.28x faster at batch 1 and 32.
+
+**Whole model, our loop with the CUDA graph, folded KV cache** (3 processes, range of the paired ratios):
+
+| batch | Mixtral: stock / ours | SonicMoE / ours | Qwen3: stock / ours | SonicMoE / ours |
+|---|---|---|---|---|
+| 1 | 1.51 | 1.64-1.65 | 1.28 | 1.32-1.33 |
+| 4 | 1.57 | 1.57-1.58 | 1.32-1.33 | 1.47 |
+| 16 | 1.57 | 1.58 | 1.32 | 1.47-1.49 |
+| 32 | 1.50 | 1.57 | 1.21 | 1.30 |
+| 64 | 1.43-1.44 | 1.57 | 1.00 | 1.10-1.11 |
+| 128 | 1.38 | 1.53-1.54 | 1.00 | 1.13-1.14 |
+
+- The two measurements agree: at batch 64 on Mixtral, SonicMoE minus ours is 494 µs per layer here and 506 µs on single layers.
+- SonicMoE's first token, which is mostly prefill, comes earlier than stock's at larger batches (Mixtral, batch 128: 742 against 851 ms). Ours uses stock's prefill.
+
+**`generate()`**: with SonicMoE 55.6-57.2 ms per token on Mixtral and 89.8-91.6 on Qwen3 at every batch, about the same as untuned (52.9-56.6 and 88.2-90.3, sections 130, 133). The CPU sets this time, not the kernel. The cluster cancelled the job after 2:00 in this last step (by user 0, the cluster's side; probably its rule on low GPU use), so Mixtral has 2 processes and Qwen3 one.
+
+**Against the vLLM engine.** The Mixtral prompts are the ones of job 27023081 (token ids compared at all six batches). Ours with the folded cache takes 1.29, 1.12, 1.07, 1.11, 1.14, 1.15 times the engine's time per token at batch 1, 4, 16, 32, 64, 128. The runs are from different jobs. 32 layers of vLLM's kernel are 22.0 ms of its 25.9 ms step at batch 128, and of ours 22.6 of 29.9 ms: on Mixtral most of the engine's lead is outside the expert layer. This split does not hold for Qwen3, where our engine runs used filler text.
+
+**Limits.** One H200. SonicMoE is the version Transformers 5.22.2 loads (`kernels-community/sonic-moe`, revision `ep-support`, version 3); newer Transformers asks for version 4, not tested. Decoding only: no training, no large batches.

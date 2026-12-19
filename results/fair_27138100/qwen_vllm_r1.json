@@ -1,0 +1,1524 @@
+{
+ "model": "/scratch/sa9876/models/Qwen3-30B-A3B-Instruct-2507",
+ "environment": "vllm",
+ "rows": [
+  {
+   "batch": 1,
+   "layer": 0,
+   "routes": 8,
+   "experts_hit": 8,
+   "implementation": "vllm-triton",
+   "us": 30.261098122110173,
+   "captures_us": [
+    30.261098122110173,
+    30.056951956181475,
+    30.292522833214043
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0026304115661850286
+  },
+  {
+   "batch": 1,
+   "layer": 0,
+   "routes": 8,
+   "experts_hit": 8,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 38.5458262886588,
+   "captures_us": [
+    38.59470772930956,
+    38.5458262886588,
+    38.513632381663605
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003312679604089147
+  },
+  {
+   "batch": 1,
+   "layer": 0,
+   "routes": 8,
+   "experts_hit": 8,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 30.52310049533844,
+   "captures_us": [
+    30.647686335045524,
+    30.3594402354761,
+    30.52310049533844
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003312679604089147
+  },
+  {
+   "batch": 1,
+   "layer": 0,
+   "routes": 8,
+   "experts_hit": 8,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 30.498704626713188,
+   "captures_us": [
+    30.21246444347293,
+    30.498704626713188,
+    30.505363929999266
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003312679604089147
+  },
+  {
+   "batch": 2,
+   "layer": 0,
+   "routes": 16,
+   "experts_hit": 16,
+   "implementation": "vllm-triton",
+   "us": 47.91008553853849,
+   "captures_us": [
+    47.96894176586254,
+    47.83602990663255,
+    47.91008553853849
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.002717286098105931
+  },
+  {
+   "batch": 2,
+   "layer": 0,
+   "routes": 16,
+   "experts_hit": 16,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 57.13253955676164,
+   "captures_us": [
+    57.13253955676164,
+    57.02973514623036,
+    57.14430325273155
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0033389392928331943
+  },
+  {
+   "batch": 2,
+   "layer": 0,
+   "routes": 16,
+   "experts_hit": 16,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 49.58155161157288,
+   "captures_us": [
+    49.57941908333169,
+    49.58155161157288,
+    49.72856695001775
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0033389392928331943
+  },
+  {
+   "batch": 2,
+   "layer": 0,
+   "routes": 16,
+   "experts_hit": 16,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 49.66754577021755,
+   "captures_us": [
+    49.66754577021755,
+    49.66488555448139,
+    49.77370389462719
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0033389392928331943
+  },
+  {
+   "batch": 4,
+   "layer": 0,
+   "routes": 32,
+   "experts_hit": 30,
+   "implementation": "vllm-triton",
+   "us": 79.56787078611312,
+   "captures_us": [
+    79.56787078611312,
+    79.7623783709055,
+    79.22828674316406
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0026132658412266804
+  },
+  {
+   "batch": 4,
+   "layer": 0,
+   "routes": 32,
+   "experts_hit": 30,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 101.85599693885217,
+   "captures_us": [
+    101.9278795291216,
+    101.57276055751703,
+    101.85599693885217
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003111375318978084
+  },
+  {
+   "batch": 4,
+   "layer": 0,
+   "routes": 32,
+   "experts_hit": 30,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 83.49243933413209,
+   "captures_us": [
+    83.50212033055409,
+    83.49243933413209,
+    83.36725956251641
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003111375318978084
+  },
+  {
+   "batch": 4,
+   "layer": 0,
+   "routes": 32,
+   "experts_hit": 30,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 82.13765167992962,
+   "captures_us": [
+    82.13765167992962,
+    82.00409786760314,
+    82.16106004951413
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003111375318978084
+  },
+  {
+   "batch": 8,
+   "layer": 0,
+   "routes": 64,
+   "experts_hit": 50,
+   "implementation": "vllm-triton",
+   "us": 127.89333783663237,
+   "captures_us": [
+    127.89333783663237,
+    127.7743608523638,
+    127.95487428322816
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0027439240529943732
+  },
+  {
+   "batch": 8,
+   "layer": 0,
+   "routes": 64,
+   "experts_hit": 50,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 160.61109112155054,
+   "captures_us": [
+    160.544257010183,
+    160.61109112155054,
+    160.71613373294954
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0038217978873484873
+  },
+  {
+   "batch": 8,
+   "layer": 0,
+   "routes": 64,
+   "experts_hit": 50,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 135.31799056903034,
+   "captures_us": [
+    135.31799056903034,
+    135.30209599709025,
+    135.4013004818478
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0038217978873484873
+  },
+  {
+   "batch": 8,
+   "layer": 0,
+   "routes": 64,
+   "experts_hit": 50,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 135.3732777290604,
+   "captures_us": [
+    135.39309079955225,
+    135.3732777290604,
+    135.2724384617161
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0038217978873484873
+  },
+  {
+   "batch": 16,
+   "layer": 0,
+   "routes": 128,
+   "experts_hit": 77,
+   "implementation": "vllm-triton",
+   "us": 189.4473121279762,
+   "captures_us": [
+    189.4473121279762,
+    189.48907398042226,
+    189.43606682543484
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.002773688752675836
+  },
+  {
+   "batch": 16,
+   "layer": 0,
+   "routes": 128,
+   "experts_hit": 77,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 229.20727729797363,
+   "captures_us": [
+    229.1740768257229,
+    230.35476947652884,
+    229.20727729797363
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.00367490748980407
+  },
+  {
+   "batch": 16,
+   "layer": 0,
+   "routes": 128,
+   "experts_hit": 77,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 190.284184047154,
+   "captures_us": [
+    190.3609866187686,
+    190.284184047154,
+    190.18941606794084
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.00367490748980407
+  },
+  {
+   "batch": 16,
+   "layer": 0,
+   "routes": 128,
+   "experts_hit": 77,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 190.32320295061385,
+   "captures_us": [
+    190.32320295061385,
+    190.35642714727493,
+    190.09493873232884
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.00367490748980407
+  },
+  {
+   "batch": 32,
+   "layer": 0,
+   "routes": 256,
+   "experts_hit": 90,
+   "implementation": "vllm-triton",
+   "us": 217.3502548881199,
+   "captures_us": [
+    217.3502548881199,
+    217.46853123540464,
+    217.23651885986328
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.002721840095713836
+  },
+  {
+   "batch": 32,
+   "layer": 0,
+   "routes": 256,
+   "experts_hit": 90,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 270.47177907582875,
+   "captures_us": [
+    269.6272360311972,
+    270.5746985770561,
+    270.47177907582875
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003671940678810494
+  },
+  {
+   "batch": 32,
+   "layer": 0,
+   "routes": 256,
+   "experts_hit": 90,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 226.79346257990056,
+   "captures_us": [
+    226.79346257990056,
+    227.07453641024503,
+    226.78037123246628
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003671940678810494
+  },
+  {
+   "batch": 32,
+   "layer": 0,
+   "routes": 256,
+   "experts_hit": 90,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 222.41422865125867,
+   "captures_us": [
+    222.41422865125867,
+    222.4323484632704,
+    222.35164642333984
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003671940678810494
+  },
+  {
+   "batch": 64,
+   "layer": 0,
+   "routes": 512,
+   "experts_hit": 107,
+   "implementation": "vllm-triton",
+   "us": 272.01686034331453,
+   "captures_us": [
+    271.58226837983,
+    272.5184930337442,
+    272.01686034331453
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0027035713110226947
+  },
+  {
+   "batch": 64,
+   "layer": 0,
+   "routes": 512,
+   "experts_hit": 107,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 316.01500511169434,
+   "captures_us": [
+    316.00549817085266,
+    318.0500212169829,
+    316.01500511169434
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0036258858245307125
+  },
+  {
+   "batch": 64,
+   "layer": 0,
+   "routes": 512,
+   "experts_hit": 107,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 259.05745370047435,
+   "captures_us": [
+    259.05745370047435,
+    259.2074902026684,
+    258.9735373472556
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0036258858245307125
+  },
+  {
+   "batch": 64,
+   "layer": 0,
+   "routes": 512,
+   "experts_hit": 107,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 259.1821249429281,
+   "captures_us": [
+    259.1821249429281,
+    259.200009432706,
+    258.946051964393
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0036258858245307125
+  },
+  {
+   "batch": 128,
+   "layer": 0,
+   "routes": 1024,
+   "experts_hit": 112,
+   "implementation": "vllm-triton",
+   "us": 272.8402163531329,
+   "captures_us": [
+    272.7775058230838,
+    273.00646533704787,
+    272.8402163531329
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0026921446361195633
+  },
+  {
+   "batch": 128,
+   "layer": 0,
+   "routes": 1024,
+   "experts_hit": 112,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 337.7909342447917,
+   "captures_us": [
+    335.0399971008301,
+    337.7909342447917,
+    351.98027292887366
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0033907242561806244
+  },
+  {
+   "batch": 128,
+   "layer": 0,
+   "routes": 1024,
+   "experts_hit": 112,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 281.4828039894641,
+   "captures_us": [
+    281.6563458509848,
+    281.4828039894641,
+    281.3412840937225
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0033907242561806244
+  },
+  {
+   "batch": 128,
+   "layer": 0,
+   "routes": 1024,
+   "experts_hit": 112,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 274.0282816429661,
+   "captures_us": [
+    274.0282816429661,
+    274.12338779397203,
+    273.916923836486
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0033907242561806244
+  },
+  {
+   "batch": 1,
+   "layer": 23,
+   "routes": 8,
+   "experts_hit": 8,
+   "implementation": "vllm-triton",
+   "us": 30.202883370914815,
+   "captures_us": [
+    30.517265792870937,
+    30.202883370914815,
+    30.056309294663773
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0033777988150103036
+  },
+  {
+   "batch": 1,
+   "layer": 23,
+   "routes": 8,
+   "experts_hit": 8,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 37.85123400808072,
+   "captures_us": [
+    37.81733944696268,
+    37.85123400808072,
+    37.908797568463264
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.005139595140247525
+  },
+  {
+   "batch": 1,
+   "layer": 23,
+   "routes": 8,
+   "experts_hit": 8,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 30.41200041770935,
+   "captures_us": [
+    30.41200041770935,
+    30.461447153106356,
+    30.297311835982853
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.005139595140247525
+  },
+  {
+   "batch": 1,
+   "layer": 23,
+   "routes": 8,
+   "experts_hit": 8,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 30.412162947134807,
+   "captures_us": [
+    30.419409461903346,
+    30.361199378967285,
+    30.412162947134807
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.005139595140247525
+  },
+  {
+   "batch": 2,
+   "layer": 23,
+   "routes": 16,
+   "experts_hit": 16,
+   "implementation": "vllm-triton",
+   "us": 47.96052733186968,
+   "captures_us": [
+    47.8277183103678,
+    47.96052733186968,
+    48.067130203060536
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0033803065696052454
+  },
+  {
+   "batch": 2,
+   "layer": 23,
+   "routes": 16,
+   "experts_hit": 16,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 56.70631276389767,
+   "captures_us": [
+    56.84624379769915,
+    56.70631276389767,
+    56.68184126930675
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004948949479651017
+  },
+  {
+   "batch": 2,
+   "layer": 23,
+   "routes": 16,
+   "experts_hit": 16,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 49.76372537733633,
+   "captures_us": [
+    49.661098259222,
+    49.87163785137707,
+    49.76372537733633
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004948949479651017
+  },
+  {
+   "batch": 2,
+   "layer": 23,
+   "routes": 16,
+   "experts_hit": 16,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 49.644254016636005,
+   "captures_us": [
+    49.8504928395718,
+    49.630225155155365,
+    49.644254016636005
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004948949479651017
+  },
+  {
+   "batch": 4,
+   "layer": 23,
+   "routes": 32,
+   "experts_hit": 30,
+   "implementation": "vllm-triton",
+   "us": 79.65468594348094,
+   "captures_us": [
+    79.65468594348094,
+    79.70082233229795,
+    79.63755053858604
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0033355819017097184
+  },
+  {
+   "batch": 4,
+   "layer": 23,
+   "routes": 32,
+   "experts_hit": 30,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 101.44016559307393,
+   "captures_us": [
+    101.28714469483661,
+    101.44016559307393,
+    101.68196230518575
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004896274497385948
+  },
+  {
+   "batch": 4,
+   "layer": 23,
+   "routes": 32,
+   "experts_hit": 30,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 83.66056031818631,
+   "captures_us": [
+    83.66056031818631,
+    83.58130735509536,
+    83.66420600987688
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004896274497385948
+  },
+  {
+   "batch": 4,
+   "layer": 23,
+   "routes": 32,
+   "experts_hit": 30,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 82.28142924328563,
+   "captures_us": [
+    82.28142924328563,
+    82.25460764778106,
+    82.31767678161874
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004896274497385948
+  },
+  {
+   "batch": 8,
+   "layer": 23,
+   "routes": 64,
+   "experts_hit": 45,
+   "implementation": "vllm-triton",
+   "us": 119.8866510965738,
+   "captures_us": [
+    119.87836676907826,
+    119.8866510965738,
+    120.03624008362551
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0033545075516448254
+  },
+  {
+   "batch": 8,
+   "layer": 23,
+   "routes": 64,
+   "experts_hit": 45,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 145.6635328975037,
+   "captures_us": [
+    145.6635328975037,
+    145.30756873806027,
+    145.74282309588264
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.005097159987183364
+  },
+  {
+   "batch": 8,
+   "layer": 23,
+   "routes": 64,
+   "experts_hit": 45,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 117.24535998176127,
+   "captures_us": [
+    117.20546273624196,
+    117.24535998176127,
+    117.26493835449219
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.005097159987183364
+  },
+  {
+   "batch": 8,
+   "layer": 23,
+   "routes": 64,
+   "experts_hit": 45,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 117.14974571676815,
+   "captures_us": [
+    117.2233357149012,
+    117.14898277731503,
+    117.14974571676815
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.005097159987183364
+  },
+  {
+   "batch": 16,
+   "layer": 23,
+   "routes": 128,
+   "experts_hit": 65,
+   "implementation": "vllm-triton",
+   "us": 165.74386722785383,
+   "captures_us": [
+    165.74386722785383,
+    165.6922658284505,
+    165.8679962158203
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0033136275037989626
+  },
+  {
+   "batch": 16,
+   "layer": 23,
+   "routes": 128,
+   "experts_hit": 65,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 197.22487194703356,
+   "captures_us": [
+    197.22487194703356,
+    197.7958112660021,
+    197.18653612797803
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004972352792429444
+  },
+  {
+   "batch": 16,
+   "layer": 23,
+   "routes": 128,
+   "experts_hit": 65,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 162.86335146524073,
+   "captures_us": [
+    162.86335146524073,
+    162.79467140756,
+    162.89379150886845
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004972352792429444
+  },
+  {
+   "batch": 16,
+   "layer": 23,
+   "routes": 128,
+   "experts_hit": 65,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 162.8339503838764,
+   "captures_us": [
+    162.79284159342447,
+    162.8339503838764,
+    162.90601094563803
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004972352792429444
+  },
+  {
+   "batch": 32,
+   "layer": 23,
+   "routes": 256,
+   "experts_hit": 76,
+   "implementation": "vllm-triton",
+   "us": 186.95415960294065,
+   "captures_us": [
+    187.03163004367153,
+    186.95415960294065,
+    186.7717315103406
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0033114792433742747
+  },
+  {
+   "batch": 32,
+   "layer": 23,
+   "routes": 256,
+   "experts_hit": 76,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 228.28982093117452,
+   "captures_us": [
+    228.28982093117452,
+    229.42418065564385,
+    228.28435897827148
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004949358866151434
+  },
+  {
+   "batch": 32,
+   "layer": 23,
+   "routes": 256,
+   "experts_hit": 76,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 191.67599311241736,
+   "captures_us": [
+    191.82368425222543,
+    191.67599311241736,
+    191.61877265343298
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004949358866151434
+  },
+  {
+   "batch": 32,
+   "layer": 23,
+   "routes": 256,
+   "experts_hit": 76,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 189.95717366536456,
+   "captures_us": [
+    189.98369489397322,
+    189.95717366536456,
+    189.85143389020647
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004949358866151434
+  },
+  {
+   "batch": 64,
+   "layer": 23,
+   "routes": 512,
+   "experts_hit": 93,
+   "implementation": "vllm-triton",
+   "us": 248.73679361225646,
+   "captures_us": [
+    248.73679361225646,
+    248.8248109817505,
+    247.8415877730758
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003280201194056701
+  },
+  {
+   "batch": 64,
+   "layer": 23,
+   "routes": 512,
+   "experts_hit": 93,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 277.0941486097362,
+   "captures_us": [
+    276.96800231933594,
+    277.0941486097362,
+    277.7306282356994
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004929848878603834
+  },
+  {
+   "batch": 64,
+   "layer": 23,
+   "routes": 512,
+   "experts_hit": 93,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 233.7283644565316,
+   "captures_us": [
+    233.7283644565316,
+    233.7618539499682,
+    233.70827076046965
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004929848878603834
+  },
+  {
+   "batch": 64,
+   "layer": 23,
+   "routes": 512,
+   "experts_hit": 93,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 233.8132192922193,
+   "captures_us": [
+    233.8314499965934,
+    233.8132192922193,
+    233.7953434434048
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.004929848878603834
+  },
+  {
+   "batch": 128,
+   "layer": 23,
+   "routes": 1024,
+   "experts_hit": 103,
+   "implementation": "vllm-triton",
+   "us": 256.93455720559143,
+   "captures_us": [
+    256.93455720559143,
+    257.2660446166992,
+    256.7503513433995
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0033174978646032696
+  },
+  {
+   "batch": 128,
+   "layer": 23,
+   "routes": 1024,
+   "experts_hit": 103,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 313.38859326911694,
+   "captures_us": [
+    308.53574926202947,
+    313.38859326911694,
+    314.9449608542703
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.005008144795757655
+  },
+  {
+   "batch": 128,
+   "layer": 23,
+   "routes": 1024,
+   "experts_hit": 103,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 255.14571274383158,
+   "captures_us": [
+    255.05659851846818,
+    255.30665960067356,
+    255.14571274383158
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.005008144795757655
+  },
+  {
+   "batch": 128,
+   "layer": 23,
+   "routes": 1024,
+   "experts_hit": 103,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 257.30052361121545,
+   "captures_us": [
+    257.1380566328,
+    257.30052361121545,
+    257.3407246516301
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.005008144795757655
+  },
+  {
+   "batch": 1,
+   "layer": 47,
+   "routes": 8,
+   "experts_hit": 8,
+   "implementation": "vllm-triton",
+   "us": 30.076416988580444,
+   "captures_us": [
+    30.076416988580444,
+    30.059163884599077,
+    30.270255614663956
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.002446906021177957
+  },
+  {
+   "batch": 1,
+   "layer": 47,
+   "routes": 8,
+   "experts_hit": 8,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 38.261499255895615,
+   "captures_us": [
+    38.24006321378883,
+    38.28293830156326,
+    38.261499255895615
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0036722287758389504
+  },
+  {
+   "batch": 1,
+   "layer": 47,
+   "routes": 8,
+   "experts_hit": 8,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 30.36869814384781,
+   "captures_us": [
+    30.21961283460956,
+    30.36869814384781,
+    30.39959923897444
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0036722287758389504
+  },
+  {
+   "batch": 1,
+   "layer": 47,
+   "routes": 8,
+   "experts_hit": 8,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 30.307272977607195,
+   "captures_us": [
+    30.31987535823745,
+    30.307272977607195,
+    30.188125112782352
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0036722287758389504
+  },
+  {
+   "batch": 2,
+   "layer": 47,
+   "routes": 16,
+   "experts_hit": 15,
+   "implementation": "vllm-triton",
+   "us": 45.69117375703533,
+   "captures_us": [
+    45.63914454260538,
+    45.69117375703533,
+    45.771064045273256
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0016531178023569684
+  },
+  {
+   "batch": 2,
+   "layer": 47,
+   "routes": 16,
+   "experts_hit": 15,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 56.10797882080078,
+   "captures_us": [
+    56.075761800477984,
+    56.134490966796875,
+    56.10797882080078
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0031094475052983925
+  },
+  {
+   "batch": 2,
+   "layer": 47,
+   "routes": 16,
+   "experts_hit": 15,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 47.33851316163866,
+   "captures_us": [
+    47.59120710248231,
+    47.33851316163866,
+    47.315001487731934
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0031094475052983925
+  },
+  {
+   "batch": 2,
+   "layer": 47,
+   "routes": 16,
+   "experts_hit": 15,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 47.68548956239857,
+   "captures_us": [
+    47.68548956239857,
+    47.72725998630199,
+    47.62442676341476
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0031094475052983925
+  },
+  {
+   "batch": 4,
+   "layer": 47,
+   "routes": 32,
+   "experts_hit": 29,
+   "implementation": "vllm-triton",
+   "us": 76.83934311922422,
+   "captures_us": [
+    76.90957362549779,
+    76.83934311922422,
+    76.82902313942134
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.002435797050566794
+  },
+  {
+   "batch": 4,
+   "layer": 47,
+   "routes": 32,
+   "experts_hit": 29,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 100.18020206027562,
+   "captures_us": [
+    100.23724912392973,
+    100.09519299071039,
+    100.18020206027562
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0028943188617677447
+  },
+  {
+   "batch": 4,
+   "layer": 47,
+   "routes": 32,
+   "experts_hit": 29,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 80.34461326444679,
+   "captures_us": [
+    80.34461326444679,
+    80.37479879402439,
+    80.33703219506049
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0028943188617677447
+  },
+  {
+   "batch": 4,
+   "layer": 47,
+   "routes": 32,
+   "experts_hit": 29,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 80.19886711831036,
+   "captures_us": [
+    80.20974749978255,
+    80.19886711831036,
+    80.15844213817766
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0028943188617677447
+  },
+  {
+   "batch": 8,
+   "layer": 47,
+   "routes": 64,
+   "experts_hit": 51,
+   "implementation": "vllm-triton",
+   "us": 129.35647097500888,
+   "captures_us": [
+    129.35647097500888,
+    129.35313930759182,
+    129.41693640374518
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.002266106535436315
+  },
+  {
+   "batch": 8,
+   "layer": 47,
+   "routes": 64,
+   "experts_hit": 51,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 162.23298049554592,
+   "captures_us": [
+    162.23298049554592,
+    162.56520030944327,
+    161.95512787113344
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0034272888123964354
+  },
+  {
+   "batch": 8,
+   "layer": 47,
+   "routes": 64,
+   "experts_hit": 51,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 136.2301421492067,
+   "captures_us": [
+    136.2301421492067,
+    136.14005258638565,
+    136.40701607482075
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0034272888123964354
+  },
+  {
+   "batch": 8,
+   "layer": 47,
+   "routes": 64,
+   "experts_hit": 51,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 136.14628590694088,
+   "captures_us": [
+    136.14531739117348,
+    136.18827192750695,
+    136.14628590694088
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0034272888123964354
+  },
+  {
+   "batch": 16,
+   "layer": 47,
+   "routes": 128,
+   "experts_hit": 69,
+   "implementation": "vllm-triton",
+   "us": 174.2093956988791,
+   "captures_us": [
+    174.2093956988791,
+    174.3515843930452,
+    174.15290500806728
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0027196199483444246
+  },
+  {
+   "batch": 16,
+   "layer": 47,
+   "routes": 128,
+   "experts_hit": 69,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 210.99486100046258,
+   "captures_us": [
+    210.51184001721833,
+    211.23974448756167,
+    210.99486100046258
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0031344394605744307
+  },
+  {
+   "batch": 16,
+   "layer": 47,
+   "routes": 128,
+   "experts_hit": 69,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 176.3820141817616,
+   "captures_us": [
+    176.3820141817616,
+    176.49331557012238,
+    176.34832331564573
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0031344394605744307
+  },
+  {
+   "batch": 16,
+   "layer": 47,
+   "routes": 128,
+   "experts_hit": 69,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 176.32594150779522,
+   "captures_us": [
+    176.5204910683421,
+    176.2958660460355,
+    176.32594150779522
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0031344394605744307
+  },
+  {
+   "batch": 32,
+   "layer": 47,
+   "routes": 256,
+   "experts_hit": 82,
+   "implementation": "vllm-triton",
+   "us": 198.92831802368164,
+   "captures_us": [
+    198.71018664671644,
+    199.08544540405273,
+    198.92831802368164
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0025880382944153133
+  },
+  {
+   "batch": 32,
+   "layer": 47,
+   "routes": 256,
+   "experts_hit": 82,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 243.47181205289908,
+   "captures_us": [
+    243.00877640887006,
+    243.81463120623334,
+    243.47181205289908
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003155991140720954
+  },
+  {
+   "batch": 32,
+   "layer": 47,
+   "routes": 256,
+   "experts_hit": 82,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 202.10100424410115,
+   "captures_us": [
+    202.10100424410115,
+    202.15951553498857,
+    201.93745391537445
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003155991140720954
+  },
+  {
+   "batch": 32,
+   "layer": 47,
+   "routes": 256,
+   "experts_hit": 82,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 203.19444306042732,
+   "captures_us": [
+    203.19444306042732,
+    203.1608928333629,
+    203.3443256300323
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.003155991140720954
+  },
+  {
+   "batch": 64,
+   "layer": 47,
+   "routes": 512,
+   "experts_hit": 89,
+   "implementation": "vllm-triton",
+   "us": 240.42717807264214,
+   "captures_us": [
+    240.4449187129377,
+    240.42717807264214,
+    239.99543417067753
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.002749927582510439
+  },
+  {
+   "batch": 64,
+   "layer": 47,
+   "routes": 512,
+   "experts_hit": 89,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 270.00476218558646,
+   "captures_us": [
+    270.6521008465741,
+    270.00476218558646,
+    268.4996287027995
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.002943407228106322
+  },
+  {
+   "batch": 64,
+   "layer": 47,
+   "routes": 512,
+   "experts_hit": 89,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 228.11126708984375,
+   "captures_us": [
+    228.11126708984375,
+    228.33928194912997,
+    227.94508934020996
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.002943407228106322
+  },
+  {
+   "batch": 64,
+   "layer": 47,
+   "routes": 512,
+   "experts_hit": 89,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 228.19018363952637,
+   "captures_us": [
+    228.45380956476384,
+    228.19018363952637,
+    228.08582132512873
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.002943407228106322
+  },
+  {
+   "batch": 128,
+   "layer": 47,
+   "routes": 1024,
+   "experts_hit": 96,
+   "implementation": "vllm-triton",
+   "us": 246.26844900625724,
+   "captures_us": [
+    246.01401811764563,
+    246.28604330667636,
+    246.26844900625724
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0025594674755796978
+  },
+  {
+   "batch": 128,
+   "layer": 47,
+   "routes": 1024,
+   "experts_hit": 96,
+   "implementation": "vllm-cutedsl-untuned",
+   "us": 291.4652617081352,
+   "captures_us": [
+    291.4652617081352,
+    291.9364597486413,
+    291.0509654453823
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0029155486370427597
+  },
+  {
+   "batch": 128,
+   "layer": 47,
+   "routes": 1024,
+   "experts_hit": 96,
+   "implementation": "vllm-cutedsl-engine",
+   "us": 241.3351219820689,
+   "captures_us": [
+    241.28192304128623,
+    241.4211135312735,
+    241.3351219820689
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0029155486370427597
+  },
+  {
+   "batch": 128,
+   "layer": 47,
+   "routes": 1024,
+   "experts_hit": 96,
+   "implementation": "vllm-cutedsl-tuned",
+   "us": 238.43962805611747,
+   "captures_us": [
+    238.43962805611747,
+    238.44305674235025,
+    238.26362973167784
+   ],
+   "equal_to_stock": false,
+   "relative_error": 0.0029155486370427597
+  }
+ ],
+ "lookups": {
+  "vllm-cutedsl-engine": {
+   "hits": 312,
+   "misses": 0,
+   "chosen": {
+    "(1, 2048)": [
+     "hit",
+     "(64, ((64, 128), 1), ((64, 64), (1, 2), False))"
+    ],
+    "(2, 2048)": [
+     "hit",
+     "(64, ((64, 192), 1), ((64, 128), (1, 2), False))"
+    ],
+    "(4, 2048)": [
+     "hit",
+     "(64, ((64, 192), 1), ((64, 64), (1, 2), False))"
+    ],
+    "(8, 2048)": [
+     "hit",
+     "(64, ((64, 192), 1), ((64, 128), (1, 2), False))"
+    ],
+    "(16, 2048)": [
+     "hit",
+     "(64, ((64, 192), 1), ((64, 128), (1, 2), False))"
+    ],
+    "(32, 2048)": [
+     "hit",
+     "(64, ((64, 256), 1), ((64, 128), (1, 2), False))"
+    ],
+    "(64, 2048)": [
+     "hit",
+     "(64, ((64, 256), 1), ((64, 128), (1, 2), False))"
+    ],
+    "(128, 2048)": [
+     "hit",
+     "(64, ((64, 256), 1), ((64, 128), (1, 2), False))"
+    ]
+   }
+  },
+  "vllm-cutedsl-tuned": {
+   "hits": 312,
+   "misses": 0,
+   "chosen": {
+    "(1, 2048)": [
+     "hit",
+     "(64, ((64, 128), 1), ((64, 64), (1, 1), False))"
+    ],
+    "(2, 2048)": [
+     "hit",
+     "(64, ((64, 192), 1), ((64, 128), (1, 1), False))"
+    ],
+    "(4, 2048)": [
+     "hit",
+     "(64, ((64, 192), 1), ((64, 128), (1, 2), False))"
+    ],
+    "(8, 2048)": [
+     "hit",
+     "(64, ((64, 192), 1), ((64, 128), (1, 2), False))"
+    ],
+    "(16, 2048)": [
+     "hit",
+     "(64, ((64, 192), 1), ((64, 128), (1, 2), False))"
+    ],
+    "(32, 2048)": [
+     "hit",
+     "(64, ((64, 128), 1), ((64, 128), (1, 1), False))"
+    ],
+    "(64, 2048)": [
+     "hit",
+     "(64, ((64, 256), 1), ((64, 128), (1, 2), False))"
+    ],
+    "(128, 2048)": [
+     "hit",
+     "(64, ((64, 192), 1), ((64, 128), (1, 2), False))"
+    ]
+   }
+  }
+ }
+}

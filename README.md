@@ -29,7 +29,7 @@ moehotspot.unpatch(model)
 
 ms per output token after the first. Real text (GSM8K), prompt 128, 64 new tokens, greedy, median of 3 processes.
 "Fastest stock" is the better of the two ways stock `generate()` can run its experts. All numbers, including
-every setting where we are slower, are in [results/NUMBERS.md](results/NUMBERS.md) (sections 15-24).
+every setting where we are slower, are in [results/NUMBERS.md](results/NUMBERS.md) (sections 15-25).
 
 **Mixtral-8x7B** (8 experts, 2 per token)
 
@@ -64,17 +64,39 @@ every setting where we are slower, are in [results/NUMBERS.md](results/NUMBERS.m
 Our kernels read expert weights at 84-85% of peak memory bandwidth, stock at 42-52%. Energy per token on Mixtral:
 0.53-0.94x of stock.
 
-### Against vLLM
+### Against vLLM and SonicMoE
 
-**The vLLM engine is faster end to end at every point we measured** on Mixtral (our normal static cache takes
-1.10-2.88x its time per token on real text; the folded cache is not compared on the same loop). On Qwen (prompt
-128, filler text, batch 1-128, 3 processes each) our folded cache takes 1.78-2.21x its time per token and our
-normal static cache 1.95-3.85x. vLLM is a serving engine with its own attention and scheduler, and it does not
-reproduce stock's bits. Use MoEHotspot when you need Transformers itself.
+**The vLLM engine is faster end to end at every point we measured.** Time per token, ours / vLLM:
 
-Per expert layer, vLLM's *Triton* kernel takes 2-8% longer than ours at batch 1-32 and up to 5% less at 48-64.
-vLLM's default kernel on an H200 (CuteDSL) and SonicMoE were run only without their tuned settings, so we make
-no claim about either.
+| | our folded KV cache | our normal static cache |
+|---|---|---|
+| Mixtral, real text, prompt 128, batch 1-128 | 1.07-1.29x | 1.10-1.75x (up to 2.88x at longer prompts) |
+| Qwen3, filler text, prompt 128, batch 1-128 | 1.78-2.21x | 1.95-3.85x |
+
+vLLM is a serving engine with its own attention and scheduler, and it does not reproduce stock's bits. Use
+MoEHotspot when you need Transformers itself.
+
+**One expert layer**, the kernels alone, on the same real decode calls (µs, mean of 3 layers, 3 processes). SonicMoE
+and vLLM's CuteDSL kernel (its default on an H200) ran with their own tuning, checked for every call:
+
+| batch | Mixtral: ours | stock | SonicMoE | vLLM, better kernel | Qwen3: ours | stock | SonicMoE | vLLM, better kernel |
+|---|---|---|---|---|---|---|---|---|
+| 1 | **174** | 345 | 409 | 178 | 39 | 84 | 101 | **30** |
+| 4 | **486** | 900 | 879 | 507 | 84 | 163 | 212 | **79** |
+| 16 | **617** | 1085 | 1110 | 633 | 181 | 301 | 374 | **177** |
+| 32 | **648** | 1094 | 1155 | 677 | 258 | 361 | 434 | **201** |
+| 64 | 698 | 1067 | 1203 | **673** | 402 | 401 | 479 | **240** |
+| 128 | 706 | 1069 | 1172 | **686** | 429 | 429 | 517 | **256** |
+
+- **vLLM's kernels** are within 5% of ours on Mixtral: slower up to batch 32, faster from 48. On Qwen3 they are level
+  at batch 8 and faster elsewhere, by 1.7x at batch 64 and above, where our kernels hand over to stock.
+- **SonicMoE** takes 1.6-2.7x our time per layer up to batch 32. Decoding the whole model in the same CUDA-graph loop
+  with the folded cache it takes 1.53-1.65x our time on Mixtral and 1.10-1.49x on Qwen3. Its prefill is faster than
+  stock's at larger batches, and ours is stock's. It was designed for training,
+  which is not compared here.
+- Only ours equals stock bit for bit (162 of 162 calls here; the others 0 of 162).
+
+Tables: [results/fair_27138100/fair.md](results/fair_27138100/fair.md), log section 142.
 
 ## The same bits in one pass and in decoding
 
@@ -195,7 +217,7 @@ arithmetic on real weights is checked by `moehotspot_stress.py` and `moe_kv_exac
 | `mixtral_cuda_graph_decode_benchmark.py`, `mixtral_generate_benchmark.py` | speed and energy on our loop; speed of ordinary `generate()` |
 | `moe_exact_stress.py`, `moe_kv_exact_check.py`, `moe_batch_invariance.py` | exactness checks on the real model |
 | `moehotspot_stress.py`, `moehotspot_tune.py` | exactness stress test and launch tuning for any supported model (Qwen3-MoE) |
-| `moe_layer_capture_bench.py`, `moe_layer_vllm_bench.py`, `mixtral_vllm_e2e.py` | comparisons with vLLM, per layer and end to end |
+| `moe_layer_fair_bench.py`, `mixtral_vllm_e2e.py` | comparisons with tuned SonicMoE and vLLM, per layer and end to end (`moe_layer_capture_bench.py`, `moe_layer_vllm_bench.py`: the earlier ones) |
 | `moe_*_tune.py`, `moe_step_profile.py`, `moe_path_timing.py`, `moe_cost_model.py` | launch tuning, profiling, a descriptive fit of kernel time (it does not drive any choice) |
 | `moe_rl_*.py` | sampler vs trainer mismatch study (log section 127) |
 | `tools/` | tables and figures from the raw results |
