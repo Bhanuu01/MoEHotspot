@@ -173,6 +173,26 @@ def force_routes(module, out, routes):
     return logits, picked.to(scores.dtype), forced
 
 
+def fp32_router(model):
+    """Chooses the experts, and their weights, from FP32 router logits instead of BF16 ones.
+
+    The router's inputs and weights stay BF16; only the product is not rounded before the softmax, so that
+    two experts with the same BF16 logit are no longer told apart by their order. The weights keep stock's type.
+    """
+    gates = [m for m in model.modules() if hasattr(m, "top_k") and hasattr(m, "num_experts") and hasattr(m, "weight")]
+    assert len(gates) == model.config.num_hidden_layers, len(gates)
+    for gate in gates:
+        def forward(x, gate=gate, stock=gate.forward):
+            dtype = stock(x)[1].dtype
+            logits = F.linear(x.reshape(-1, x.shape[-1]).float(), gate.weight.float())
+            scores, ids = logits.softmax(-1).topk(gate.top_k, dim=-1)
+            if getattr(gate, "norm_topk_prob", True):  # Mixtral always normalises
+                scores = scores / scores.sum(-1, keepdim=True)
+            return logits, scores.to(dtype), ids
+        gate.forward = forward
+    return model
+
+
 @torch.inference_mode()
 def decode(ctl, prompt, tokens):
     """T2: prefill the prompt, then one token at a time."""
@@ -335,10 +355,11 @@ def rebuild(shared):
     return model.eval()
 
 
-def worker(rank, shared, setting_name, sequences, configs, arms, folder):
+def worker(rank, shared, setting_name, sequences, configs, arms, folder, router="stock"):
     """Measures every workers-th missing sequence; each is saved as soon as it is done."""
     import moe_rl_study as study
-    ctl = Controller(shared if isinstance(shared, torch.nn.Module) else rebuild(shared))
+    model = shared if isinstance(shared, torch.nn.Module) else rebuild(shared)
+    ctl = Controller(fp32_router(model) if router == "fp32" else model)
     with study.Setting(setting_name).ctx():
         for i, prompt, tokens in sequences[rank]:
             record = measure_sequence(ctl, prompt, tokens, configs, arms, seed=i)
@@ -365,7 +386,8 @@ def cmd_components(args):
     arms = [a for a in args.arms.split(",") if a]
     assert set(arms) <= set(ARMS), arms
     env = environment(model)
-    plan = {"model": args.model, "setting": args.setting, "env": env, "configs": configs, "arms": arms}
+    plan = {"model": args.model, "setting": args.setting, "env": env, "configs": configs, "arms": arms,
+            **({} if args.router == "stock" else {"router": args.router})}
     folder = args.out + ".parts"
     os.makedirs(folder, exist_ok=True)
     if os.path.exists(os.path.join(folder, "plan.pt")):
@@ -373,7 +395,7 @@ def cmd_components(args):
     torch.save(plan, os.path.join(folder, "plan.pt"))
     missing = [(i, p, tokens[i]) for i, p in enumerate(prompts) if not os.path.exists(part_path(folder, i))]
     print(f"{len(prompts) - len(missing)} of {len(prompts)} sequences were done before", flush=True)
-    rest = (args.setting, [missing[r::args.workers] for r in range(args.workers)], configs, arms, folder)
+    rest = (args.setting, [missing[r::args.workers] for r in range(args.workers)], configs, arms, folder, args.router)
     if args.workers == 1:
         worker(0, model, *rest)
     else:
@@ -389,7 +411,7 @@ def cmd_components(args):
     torch.save({"model": args.model, "setting": args.setting, "env": env, "configs": configs,
                 "tokens": tokens, "prompt_lengths": [len(p) for p in prompts], "eos": sorted(eos_ids(model) or []),
                 "sampler_logp": sampler, "t2_logp": t2_logp, "router_logits": logits, "calls": calls,
-                "results": {k: stack(v) for k, v in results.items()}, "workers": args.workers}, args.out)
+                "results": {k: stack(v) for k, v in results.items()}, "workers": args.workers, "router": args.router}, args.out)
     print("T2 log-probs equal the sampler's bit for bit:", bool(torch.equal(t2_logp, sampler)))
     print("switched calls per component:", calls)
     if EVERYTHING in results:
@@ -538,6 +560,7 @@ def main():
             p.add_argument("--only", help="comma-separated configuration names")
             p.add_argument("--arms", default=",".join(ARMS), help="comma-separated reference arms")
             p.add_argument("--workers", type=int, default=1, help="processes sharing one copy of the model")
+            p.add_argument("--router", choices=["stock", "fp32"], default="stock", help="fp32: no rounding before the top-k")
     args = ap.parse_args()
     {"components": cmd_components, "probe": cmd_probe}[args.cmd](args)
 

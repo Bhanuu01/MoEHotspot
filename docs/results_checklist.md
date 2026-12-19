@@ -130,3 +130,24 @@ Written before the run. A difference is a result: the tile sizes and stock's own
 | Needed | L40S | A100 |
 |---|---|---|
 | All checks | | |
+
+## Step 8. Qwen3's router ties
+
+Question: 11.83% of Qwen3's expert choices are ties between BF16 router logits, and 59.7% of its changed choices have a
+tie (section 137). Does choosing from FP32 logits remove most of the changed choices and of the log-prob difference, and
+does it cost accuracy, since it changes which experts run? Written before the run.
+
+| Item | Choice |
+|---|---|
+| Change | The router's product is not rounded to BF16 before the softmax and the top-k (`fp32_router`); inputs, weights and the type of the expert weights stay as they are |
+| Sequences | The 64 of section 137 with the same tokens, so both routers are paired; attention pinned |
+| Measured | Changed choices, ties, log-prob difference, tokens whose ratio is outside 0.8-1.2; what replayed choices leave; whether dense layers and norms together still close the gap |
+| Accuracy | Greedy answers to all 1,319 GSM8K test questions, up to 512 tokens. Reference for rounding alone: stock again in batches of another size |
+| What to expect | If only the changes with a tie disappear, 14.6% becomes about 6%. Forcing all choices left 0.50x of the log-prob difference, so this change alone should not get far below that |
+| Not shown | Other models (Mixtral has 0.25% ties), training with this router |
+
+| Needed | State |
+|---|---|
+| Tests | |
+| Both breakdowns, closure with everything switched 64 of 64 | |
+| Accuracy of three runs | |

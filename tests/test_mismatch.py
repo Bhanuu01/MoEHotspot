@@ -182,7 +182,8 @@ def test_workers_and_an_interrupted_run_give_the_result_of_one_process(model, tm
 
     def run(out, workers):
         args = argparse.Namespace(model="tiny", setting="default", prompts=tmp_path / "prompts.pt", gen=tmp_path / "gen.pt",
-                                  n=n, steps=steps, only=None, arms="repeat-T2", workers=workers, out=str(tmp_path / out))
+                                  n=n, steps=steps, only=None, arms="repeat-T2", workers=workers, out=str(tmp_path / out),
+                                  router="stock")
         with pytest.raises(SystemExit) as stop:
             mismatch.cmd_components(args)
         assert stop.value.code == 0  # closure
