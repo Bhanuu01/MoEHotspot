@@ -153,7 +153,8 @@ measurably.**
 | stock, sampler's expert choices replayed | 30% | 45.0% → 54.3% | +0.1 [-1.7, +1.8] | 5.08 |
 | `patch_invariant` | 100% of 14.3 million | 44.1% → 54.4% | +0.1 [-1.6, +1.9] | 4.65 |
 
-With our forward each step was 8-10% faster in every seed (6% per token; its answers were a little shorter). So exact
+With our forward each step was 8-10% faster in every seed (6% per token; its answers were a little shorter). The gain
+is in sampling (2.47 s against 3.15 s per step); the training pass is slower (1.97 s against 1.74 s). So exact
 agreement costs nothing here, and the two log-probs can be compared with `==` while training. One importance-corrected
 run lost 8 points in its last 20 steps and is included.
 Not covered: larger models, longer training, several updates per batch, a separate serving engine as sampler.
@@ -168,7 +169,7 @@ Batch-invariant forwards exist in other projects ([docs/references.md](docs/refe
 |---|---|
 | Each expert call equals stock | Mixtral: 0 of 72,640 stress cases (34.4 billion output elements) differ in any bit; Qwen: 0 of 27,840; OLMoE: 0 of 21,184. All row counts, cancellation, subnormal, Inf and NaN inputs, and real calls |
 | Whole-model decoding equals stock | With one attention backend pinned: tokens equal stock's in every Mixtral run (batch 1-128, prompt 128-8192: 36 of 36 with the normal and the folded KV cache, 27 of 27 with the expanded one, which runs out of memory in the rest); Qwen: the gate at batch 1, 8, 32 |
-| Generated tokens with default settings | Often differ from stock at larger batches, with or without our kernels, because PyTorch's default attention choice is not repeatable |
+| Generated tokens with default settings | Often differ from stock at larger batches, with or without our kernels, because PyTorch's default attention choice is not repeatable. In the runs of the tables above, `patch()` gave `generate()`'s tokens at batch 1-4 on both models; `moehotspot.generate` did on Qwen3 and did not on Mixtral at batch 1 (0 of 1 sequence, in all 3 processes) |
 
 These are tests on one GPU type and one set of versions, not a proof.
 
