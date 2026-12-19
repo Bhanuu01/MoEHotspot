@@ -348,3 +348,26 @@ Result (log section 150):
 All misses are small prompts (512 tokens at batch 1; 128 tokens at batch 1-16). Against the expectation: the A100 gains 1.63x at batch 128,
 not 1.8x; the L40S 2.12x and 1.95x at batch 16 and 32, not 1.7x, and 1.16x instead of level at 64. The added stock setting works: it
 can be recorded and is the fastest stock at batch 1-16 on the A100 and 1-2 on the L40S.
+
+## Step 14. Stock's other expert method in a CUDA graph on the H200
+
+Approved by the owner on 2026-12-19: one job, at most 1.5 GPU hours. Design written before the run.
+
+Question: is "stock with the graph", against which our kernels' own gain is quoted on the H200, the fastest stock can be? It was only
+ever recorded with `grouped_mm`. Step 13 showed on the A100 and L40S that `batched_mm`, which `generate()` uses for decoding, can be
+recorded too and is the faster one at small batches.
+
+| Item | Choice |
+|---|---|
+| Arms | `stock-grouped_mm+graph`, `stock-switched+graph` (prompt by `grouped_mm`, decoding by `batched_mm`), `moehotspot+graph`; the same loop, static KV cache and tuned settings as before |
+| Points | Prompt 128, 64 new tokens, GSM8K text, greedy. OLMoE and Qwen3 at batch 1, 2, 4, 8, 16, Mixtral at 1, 2, 4 |
+| Repeats | 3 processes per model, the models in turn, 3 timed runs in each |
+| Gate | The package's tests on the H200, which have not run there since the dispatch changed (commit 88f59de). If they fail nothing is timed |
+| Rule | At every point the fastest of the two recorded stocks counts. The kernels' gain over "stock with the graph" in README and log is replaced by the ratio to it, also where ours is slower |
+| What to expect | `batched_mm` costs 0.9 (OLMoE), 2.1 (Qwen3) and 14.6 ms (Mixtral) per sequence and step, read off shipped `generate()` at large batches. With the rest of the step taken from our own times, the gain should fall at batch 1 from 1.30x to about 1.1x on OLMoE and from 1.26x to about 1.03x on Qwen3, at batch 2 to about 1.27x and 1.14x, and stay as it is from batch 4 and on Mixtral |
+| Not affected | Every ratio to `generate()`, which records nothing, and all equality results |
+| Not shown | Longer prompts, the folded KV cache |
+
+| Needed | OLMoE | Qwen3 | Mixtral |
+|---|---|---|---|
+| Three arms, 3 processes | open | open | open |
