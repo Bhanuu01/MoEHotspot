@@ -1,0 +1,350 @@
+{
+ "speed": [
+  {
+   "what": "fixed",
+   "batch": 1,
+   "ours-stock": [
+    64.15,
+    64.06,
+    63.96
+   ],
+   "ours-invariant": [
+    80.03,
+    80.0,
+    79.93
+   ],
+   "vllm-batch-invariant": [
+    74.06,
+    74.01,
+    74.15
+   ],
+   "vllm": [
+    130.96,
+    131.05,
+    131.06
+   ]
+  },
+  {
+   "what": "fixed",
+   "batch": 16,
+   "ours-stock": [
+    363.65,
+    363.11,
+    362.87
+   ],
+   "ours-invariant": [
+    576.69,
+    576.67,
+    576.57
+   ],
+   "vllm-batch-invariant": [
+    527.61,
+    528.23,
+    528.39
+   ],
+   "vllm": [
+    680.2,
+    679.69,
+    679.53
+   ]
+  },
+  {
+   "what": "fixed",
+   "batch": 64,
+   "ours-stock": [
+    1075.15,
+    1075.12,
+    1075.92
+   ],
+   "ours-invariant": [
+    1937.22,
+    1936.29,
+    1936.25
+   ],
+   "vllm-batch-invariant": [
+    1850.14,
+    1853.1,
+    1851.84
+   ],
+   "vllm": [
+    2497.61,
+    2501.35,
+    2498.79
+   ]
+  },
+  {
+   "what": "fixed",
+   "batch": 128,
+   "ours-stock": [
+    1594.12,
+    1594.27,
+    1594.19
+   ],
+   "ours-invariant": [
+    3328.4,
+    3327.62,
+    3325.02
+   ],
+   "vllm-batch-invariant": [
+    3226.79,
+    3224.26,
+    3223.59
+   ],
+   "vllm": [
+    4551.37,
+    4547.87,
+    4547.5
+   ]
+  },
+  {
+   "what": "fixed, tokens only",
+   "batch": 1,
+   "vllm-batch-invariant": [
+    74.27,
+    74.2,
+    74.24
+   ],
+   "vllm": [
+    131.44,
+    131.43,
+    131.45
+   ]
+  },
+  {
+   "what": "fixed, tokens only",
+   "batch": 16,
+   "vllm-batch-invariant": [
+    527.6,
+    527.73,
+    527.49
+   ],
+   "vllm": [
+    681.86,
+    681.52,
+    681.44
+   ]
+  },
+  {
+   "what": "fixed, tokens only",
+   "batch": 64,
+   "vllm-batch-invariant": [
+    1852.32,
+    1856.97,
+    1853.78
+   ],
+   "vllm": [
+    2500.61,
+    2500.52,
+    2503.29
+   ]
+  },
+  {
+   "what": "fixed, tokens only",
+   "batch": 128,
+   "vllm-batch-invariant": [
+    3226.74,
+    3228.82,
+    3227.82
+   ],
+   "vllm": [
+    4557.56,
+    4561.14,
+    4559.84
+   ]
+  },
+  {
+   "what": "rollouts",
+   "batch": 128,
+   "ours-stock": [
+    564.15,
+    562.58,
+    560.47
+   ],
+   "ours-invariant": [
+    1452.09,
+    1453.08,
+    1452.54
+   ],
+   "vllm-batch-invariant": [
+    2240.13,
+    2241.3,
+    2242.15
+   ],
+   "vllm": [
+    3085.35,
+    3087.9,
+    3083.79
+   ]
+  }
+ ],
+ "agreement": [
+  {
+   "file": "ours_r1_rollouts_invariant.pt",
+   "sampler": "ours-invariant",
+   "one_pass": "one_pass_stock",
+   "tokens": 56223,
+   "equal": 0.4929121533891824,
+   "differ": 28510,
+   "gap_mean": 0.02369346353994724,
+   "gap_max": 15.750000953674316,
+   "kl": 0.006572401859334663,
+   "outside": 0.031837504224249864
+  },
+  {
+   "file": "ours_r1_rollouts_invariant.pt",
+   "sampler": "ours-invariant",
+   "one_pass": "one_pass_invariant",
+   "tokens": 56223,
+   "equal": 1.0,
+   "differ": 0,
+   "gap_mean": 0.0,
+   "gap_max": 0.0,
+   "kl": 0.0,
+   "outside": 0.0
+  },
+  {
+   "file": "ours_r1_rollouts_stock.pt",
+   "sampler": "ours-stock",
+   "one_pass": "one_pass_stock",
+   "tokens": 55992,
+   "equal": 0.4910701528789827,
+   "differ": 28496,
+   "gap_mean": 0.023015113384057297,
+   "gap_max": 13.748959072632715,
+   "kl": 0.0064186290840567775,
+   "outside": 0.030254322046006574
+  },
+  {
+   "file": "ours_r1_rollouts_stock.pt",
+   "sampler": "ours-stock",
+   "one_pass": "one_pass_invariant",
+   "tokens": 55992,
+   "equal": 0.48896270895842264,
+   "differ": 28614,
+   "gap_mean": 0.02423170977577045,
+   "gap_max": 24.964775905013084,
+   "kl": 0.007318091962069692,
+   "outside": 0.03198671238748393
+  },
+  {
+   "file": "vllm_bi_r1_rollouts.pt",
+   "sampler": "vllm-batch-invariant",
+   "one_pass": "one_pass_stock",
+   "tokens": 57116,
+   "equal": 0.46857272918271586,
+   "differ": 30353,
+   "gap_mean": 0.0257661038689559,
+   "gap_max": 17.351754553616047,
+   "kl": 0.007402551224840968,
+   "outside": 0.034823867217592265
+  },
+  {
+   "file": "vllm_bi_r1_rollouts.pt",
+   "sampler": "vllm-batch-invariant",
+   "one_pass": "one_pass_invariant",
+   "tokens": 57116,
+   "equal": 0.4697983052034456,
+   "differ": 30283,
+   "gap_mean": 0.02535815307373463,
+   "gap_max": 7.806110739707947,
+   "kl": 0.006986697673199434,
+   "outside": 0.03419357097835983
+  },
+  {
+   "file": "vllm_bi_r1_rollouts.pt",
+   "sampler": "vllm-batch-invariant",
+   "one_pass": "one_pass_own",
+   "tokens": 57116,
+   "equal": 1.0,
+   "differ": 0,
+   "gap_mean": 0.0,
+   "gap_max": 0.0,
+   "kl": 0.0,
+   "outside": 0.0
+  },
+  {
+   "file": "vllm_bi_r2_rollouts.pt",
+   "sampler": "vllm-batch-invariant",
+   "one_pass": "one_pass_own",
+   "tokens": 57116,
+   "equal": 1.0,
+   "differ": 0,
+   "gap_mean": 0.0,
+   "gap_max": 0.0,
+   "kl": 0.0,
+   "outside": 0.0
+  },
+  {
+   "file": "vllm_bi_r3_rollouts.pt",
+   "sampler": "vllm-batch-invariant",
+   "one_pass": "one_pass_own",
+   "tokens": 57116,
+   "equal": 1.0,
+   "differ": 0,
+   "gap_mean": 0.0,
+   "gap_max": 0.0,
+   "kl": 0.0,
+   "outside": 0.0
+  },
+  {
+   "file": "vllm_r1_rollouts.pt",
+   "sampler": "vllm",
+   "one_pass": "one_pass_stock",
+   "tokens": 55696,
+   "equal": 0.4802858374030451,
+   "differ": 28946,
+   "gap_mean": 0.024361959797771754,
+   "gap_max": 10.979955673217773,
+   "kl": 0.007070374140875332,
+   "outside": 0.03221057167480609
+  },
+  {
+   "file": "vllm_r1_rollouts.pt",
+   "sampler": "vllm",
+   "one_pass": "one_pass_invariant",
+   "tokens": 55696,
+   "equal": 0.48109379488652687,
+   "differ": 28901,
+   "gap_mean": 0.02432870817995333,
+   "gap_max": 15.92111025005579,
+   "kl": 0.007237574850191879,
+   "outside": 0.03177966101694915
+  },
+  {
+   "file": "vllm_r1_rollouts.pt",
+   "sampler": "vllm",
+   "one_pass": "one_pass_own",
+   "tokens": 55696,
+   "equal": 0.8242243608158575,
+   "differ": 9790,
+   "gap_mean": 0.005065222751444723,
+   "gap_max": 3.9306259974837303,
+   "kl": 0.0009449954662073462,
+   "outside": 0.005835248491812698
+  },
+  {
+   "file": "vllm_r2_rollouts.pt",
+   "sampler": "vllm",
+   "one_pass": "one_pass_own",
+   "tokens": 55655,
+   "equal": 0.7709280388105292,
+   "differ": 12749,
+   "gap_mean": 0.006564156586946567,
+   "gap_max": 13.119027972221375,
+   "kl": 0.0012586849484654476,
+   "outside": 0.007600395292426556
+  },
+  {
+   "file": "vllm_r3_rollouts.pt",
+   "sampler": "vllm",
+   "one_pass": "one_pass_own",
+   "tokens": 55696,
+   "equal": 0.8242243608158575,
+   "differ": 9790,
+   "gap_mean": 0.005065222751444723,
+   "gap_max": 3.9306259974837303,
+   "kl": 0.0009449954662073462,
+   "outside": 0.005835248491812698
+  }
+ ]
+}

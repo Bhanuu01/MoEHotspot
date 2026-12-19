@@ -211,8 +211,12 @@ recorded in a CUDA graph? So far OLMoE was timed only with the graph on both sid
 | Needed | H200 | A100 | L40S |
 |---|---|---|---|
 | Gate with the tuned setting | passed (27189226) | passed (27189227) | passed (27189228) |
-| Loop and `generate()`, 3 processes | | | |
-| vLLM, 3 processes | | not run | not run |
+| Loop and `generate()`, 3 processes | done | done; stock has no graph there | done; stock has no graph there |
+| vLLM, 3 processes | done | not run | not run |
+
+Result (log section 148): against the fastest stock `generate()`, time per token is 2.03-4.93x better on the H200, 1.92-5.31x on the
+A100, 0.63-2.23x on the L40S. The expected slow first token on A100 and L40S is there and large: up to 11.6x and 17.2x stock's time,
+so with 64 new tokens ours is slower in total at batch 128 (A100) and from batch 16 (L40S). vLLM is faster at every H200 point.
 
 ## Step 10. More GPU types, and bits across GPU types
 
@@ -296,5 +300,11 @@ batch-invariant mode? And does either vLLM mode agree with one forward pass, its
 
 | Needed | OLMoE | Mixtral | Qwen3 |
 |---|---|---|---|
-| Speed, 3 processes | | | |
-| Agreement | | | |
+| Speed, 3 processes: ours / vLLM batch-invariant, fixed lengths | 0.75-1.09x | 1.03-1.09x | 0.58-0.96x |
+| The same on rollouts | 0.43x | 0.65x | 0.44x |
+| Ours / vLLM default, fixed lengths; rollouts | 0.54-0.67x; 0.32x | 0.61-0.85x; 0.47x | 0.40-0.59x; 0.31x |
+| Agreement: ours with the invariant one pass | 36,102 of 36,102 tokens | 56,223 of 56,223 | 66,263 of 66,263 |
+| vLLM batch-invariant with its own one pass | 35,257 of 35,257 | 57,116 of 57,116 | 65,447 of 65,447 |
+| vLLM batch-invariant with Transformers' stock one pass | 1.57% equal | 46.86% | 59.09% |
+
+Log section 149. The fair point for vLLM holds: its batch-invariant mode is consistent with itself on all three models.

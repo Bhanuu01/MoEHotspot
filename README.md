@@ -9,10 +9,10 @@ faster than stock Transformers.
 
 | Question | Result |
 |---|---|
-| Can scoring and decoding give the same bits? | Yes: 64 of 64 sequences in every comparison, on Mixtral-8x7B, Qwen3-30B-A3B and OLMoE-1B-7B on an H200, and on OLMoE on an A100 and an L40S |
-| What does that cost? | Against stock on an H200, scoring takes 0.94-1.12x the time, decoding 0.63-0.98x with our expert kernels |
+| Can scoring and decoding give the same bits? | Yes: 0 of 3,698,471 sampled tokens differ, over 1.1 million each on Mixtral-8x7B, Qwen3-30B-A3B and OLMoE-1B-7B (H200). Smaller tests also pass on an H100, B200, A100 and L40S |
+| What does that cost? | Against stock on an H200, scoring takes 0.94-1.12x the time, decoding 0.63-0.98x with our expert kernels. On an A100 or L40S long inputs are much slower |
 | Does it make training better? | Not measurably: two GRPO experiments on OLMoE, 5 seeds each, +0.1 points in both. A step takes 9% and 13% less time |
-| How fast is decoding? | 1.54-2.63x the fastest stock `generate()` on Mixtral, 1.94-4.58x on Qwen3. The vLLM engine is faster than ours |
+| How fast is decoding? | On an H200 1.54-2.63x the fastest stock `generate()` on Mixtral, 1.94-4.58x on Qwen3, 2.03-4.93x on OLMoE. The vLLM engine is faster than ours |
 
 ## Use
 
@@ -31,6 +31,8 @@ moehotspot.unpatch(model)
 
 # The same bits in one pass, in decoding and in any batch
 moehotspot.patch_invariant(model)
+batch = moehotspot.sample(model, prompts, max_new_tokens=256, eos_token_id=eos)  # tokens and their log-probs
+logprobs = moehotspot.score(model, batch)        # the same log-probs from one pass, with gradients
 moehotspot.unpatch_invariant(model)
 ```
 
@@ -53,6 +55,10 @@ all bit-equal to the same model's own one-pass forward:
 
 Batches of 64 give the same result, and so do 8 sequences of about 2,050 tokens in batches of 4. The results are equal
 to each other, not to stock's; the mean error against FP64 is the same as stock's.
+
+**At scale.** A sampler that adds and removes sequences while it runs (up to 128 at once, temperature 1), against shuffled one-pass
+batches, on GSM8K, HumanEval and CNN/DailyMail: 1,241,205 (OLMoE), 1,159,141 (Mixtral) and 1,298,125 (Qwen) sampled tokens with **no
+difference** in any log-prob, output logit or router logit. With stock the logits of 97-100% of the tokens differ. Log section 147.
 
 **Size of stock's difference.** The log-prob of the most likely token, one pass against decoding one sequence at a time,
 differs by 0.025 on average and 2.9 at worst on Mixtral, 0.007 and 0.67 on Qwen, 0.002 and 0.81 on OLMoE. Decoding in
@@ -89,7 +95,18 @@ On the A100 and L40S stock's expert layer is a cause too. PyTorch's `grouped_mm`
 GPUs of capability 9 and 10. Elsewhere it calls cuBLAS once per expert, so a token's bits depend on how many tokens share
 its expert: 5,788 (A100) and 5,896 (L40S) of 11,832 rows differ from the same row computed alone, 0 on the H200 and 0 with
 our kernels on all three. There `patch_invariant` therefore uses our expert kernels as well. Log section 144,
-[results/other_gpu](results/other_gpu/). Not measured there: speed, other models, and whether bits agree across GPU types.
+[results/other_gpu](results/other_gpu/).
+
+**More GPU types.** Every comparison also gives 64 of 64 for OLMoE on an H100 and a B200 and for Qwen on an A100. The B200 first
+failed (48 of 64 in padded batches) and passes with a changed attention kernel, used only on GPUs newer than the H200; we do not
+know why the first one failed. Log section 146, [results/gpu_types](results/gpu_types/).
+
+**Across GPU types** the bits agree within two groups only: H200 and H100, also with stock, and A100 and L40S, only with
+`patch_invariant`. Other pairs, and the B200 with any of them, differ in all 64 sequences. Sampler and trainer need GPUs of one group.
+
+**The price on an A100 or L40S.** Our expert kernels take every call there, 32 tokens at a time on OLMoE, so long inputs are slow: the
+first token takes up to 11.6x (A100) and 17.2x (L40S) stock's time. Scoring with `patch_invariant` was not timed there, but uses the
+same kernels.
 
 ### What does not close the gap
 
@@ -160,6 +177,20 @@ every setting where we are slower, are in [results/NUMBERS.md](results/NUMBERS.m
 | 64 | 148.28 | 60.38 | 60.23 | 28.19 | 2.14x |
 | 128 | 280.08 | 59.95 | 60.71 | 30.85 | 1.94x |
 
+**OLMoE-1B-7B** (64 experts, 8 per token), on three GPU types. Fastest stock `generate()` / `moehotspot.generate`, per token after the
+first and for all 64 tokens with the prompt:
+
+| batch | H200, per token | all 64 | A100, per token | all 64 | L40S, per token | all 64 |
+|---|---|---|---|---|---|---|
+| 1 | 4.93x | 4.59x | 4.75x | 4.33x | 1.94x | 1.71x |
+| 4 | 3.84x | 3.64x | 3.60x | 2.92x | 2.23x | 1.65x |
+| 16 | 3.44x | 3.24x | 4.21x | 2.58x | 1.80x | 0.99x |
+| 64 | 2.15x | 2.02x | 3.39x | 1.48x | 0.99x | 0.42x |
+| 128 | 2.03x | 1.84x | 1.92x | 0.81x | 0.63x | 0.27x |
+
+Below 1 ours is slower: on the A100 and L40S the prompt costs more than decoding saves at large batches. All times:
+[results/olmoe_full](results/olmoe_full/full_setup.md), log section 148.
+
 **Where the gain comes from.** Three separate things, measured separately in our own static-cache loop:
 
 - **CUDA graph:** most of the gain at batch 1, and most of it on Qwen (60.31 to 10.60 ms at batch 1 without our
@@ -181,9 +212,24 @@ Our kernels read expert weights at 84-85% of peak memory bandwidth, stock at 42-
 |---|---|---|
 | Mixtral, real text, prompt 128, batch 1-128 | 1.07-1.29x | 1.10-1.75x (up to 2.88x at longer prompts) |
 | Qwen3, filler text, prompt 128, batch 1-128 | 1.78-2.21x | 1.95-3.85x |
+| OLMoE, real text, prompt 128-2,048, batch 1-128 | not used | 1.31-1.82x |
 
 vLLM is a serving engine with its own attention and scheduler, and it does not reproduce stock's bits. Use
 MoEHotspot when you need Transformers itself.
+
+**Sampling with exact log-probs** (temperature 1, H200). Throughput of `moehotspot.sample` with `patch_invariant` over vLLM's:
+
+| | OLMoE | Mixtral | Qwen3 |
+|---|---|---|---|
+| over vLLM's batch-invariant mode, 256 tokens each, batch 1-128 | 0.75-1.09x | 1.03-1.09x | 0.58-0.96x |
+| the same, answers that end by themselves | 0.43x | 0.65x | 0.44x |
+| over vLLM's default, 256 tokens each, batch 1-128 | 0.54-0.67x | 0.61-0.85x | 0.40-0.59x |
+| the same, answers that end by themselves | 0.32x | 0.47x | 0.31x |
+
+vLLM's batch-invariant mode also agrees with its own one pass in every token, on all three models. It does not agree with a
+Transformers trainer: 1.5%, 47% and 59% of the log-probs are equal, no more than with vLLM's default. Ours equals the Transformers
+one pass in 100%. So ours is for training inside Transformers. `moehotspot.sample` waits for the longest answer of a batch, vLLM
+refills free places. Log section 149, [results/sampler](results/sampler/).
 
 **One expert layer**, the kernels alone, on the same real decode calls (µs, mean of 3 layers, 3 processes). SonicMoE
 and vLLM's CuteDSL kernel (its default on an H200) ran with their own tuning, checked for every call:
@@ -245,13 +291,16 @@ gradients are stock's.
 
 ## Limits
 
-- Tuned and timed end to end on two models and one GPU type (H200). OLMoE runs with the same code, untuned. On the A100 and
-  L40S only equality was checked, with OLMoE. Blackwell GPUs were not tested.
+- Mixtral and Qwen3 were timed on an H200 only, OLMoE also on an A100 and L40S. On the H100 and B200 only equality was checked. The
+  million-token test ran on H200s.
+- On an A100 or L40S the prompt is much slower than stock's, also with `patch()` alone, and at batch 96 and above the L40S decodes
+  slower too.
 - Prefill is not accelerated. `moehotspot.generate` is greedy and needs prompts of equal length.
 - On an H200, calls the kernels do not take run stock's experts: more than 128 rows or 256 routes (top-8: more than 32 rows),
   tensors that are not BF16 or not contiguous, and calls that need gradients.
-- Equal bits were tested with the same GPU type and software versions on both sides only.
-- Batch-invariant forwards exist in other projects ([docs/references.md](docs/references.md)).
+- Equal bits need the same software versions and GPUs of one group on both sides (H200 and H100, or A100 and L40S).
+- A bit-equal sampler and trainer for an MoE model exists in VeXact, and batch-invariant modes in vLLM and SGLang. What we add is which
+  operations cause the mismatch, and on which GPUs: [docs/related_work.md](docs/related_work.md).
 
 ## Tests
 
@@ -273,6 +322,7 @@ arithmetic on real weights is checked by `moehotspot_stress.py` and `moe_kv_exac
 |---|---|
 | `moehotspot/` | the package: kernels, Transformers plug-in, invariant forward, CUDA-graph decoding, KV caches |
 | `moe_mismatch_components.py`, `moe_invariant_check.py`, `moe_router_ties.py` | which component causes the mismatch; equality, accuracy and cost of the invariant forward; the router-tie test |
+| `moe_exact_scale.py`, `moe_sample_bench.py`, `moe_sample_vllm.py` | sampler against trainer over a million tokens; the exact sampler against vLLM |
 | `moe_grpo.py` | the training experiments |
 | `moehotspot_stress.py`, `moehotspot_tune.py` | exactness stress test and launch tuning for any supported model |
 | `mixtral_cuda_graph_decode_benchmark.py`, `mixtral_generate_benchmark.py` | speed and energy on our loop; speed of ordinary `generate()` |
@@ -284,7 +334,7 @@ arithmetic on real weights is checked by `moehotspot_stress.py` and `moe_kv_exac
 | `results/`, `jobs/` | raw results ([index](results/README.md)) and the Slurm scripts that made them (`jobs/README.md`) |
 | [docs/experiment_log.md](docs/experiment_log.md) | full experiment log with every command and caveat; corrections in section 128 |
 | [docs/results_checklist.md](docs/results_checklist.md) | what each step had to show, written before its run |
-| [docs/references.md](docs/references.md) | related work |
+| [docs/related_work.md](docs/related_work.md), [docs/references.md](docs/references.md) | what eight related papers do and what is new here; all references |
 
 ## Reproducing
 

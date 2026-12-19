@@ -17,7 +17,8 @@ figures are left out. "-" means we found no statement about it in the paper.
 ## What is not new here
 
 - A bit-equal sampler and trainer for an MoE model on Hugging Face code: VeXact has it, with its own fused MoE kernels.
-- Batch-invariant kernels (He and Thinking Machines Lab, 2025; vLLM and SGLang have such modes).
+- Batch-invariant kernels (He and Thinking Machines Lab, 2025; vLLM and SGLang have such modes). We measured vLLM's: its decoding
+  equals its own one pass in every token on all three models, but not a Transformers trainer's (log section 149).
 - That replaying expert choices leaves part of the gap. R3's own table leaves 48% of the KL on Mixtral and 51% on
   Qwen3-30B-A3B (29% on DeepSeek-V2-Lite, 52% on Moonlight); Relax removes about 38% of the log-prob difference.
 
@@ -29,7 +30,8 @@ figures are left out. "-" means we found no statement about it in the paper.
   sequence at a time, and routing follows from them. Yu et al. say that such a causal split was outside their scope.
 - **That the cause depends on the GPU type.** On an A100 and L40S the expert layer is a third cause, because PyTorch's
   fixed-tile `grouped_mm` kernel exists only for newer GPUs.
-- **The price inside plain Transformers:** 0.94-1.12x stock's scoring time. VeXact gives no number; TBIK and SGLang report
+- **The price inside plain Transformers:** 0.94-1.12x stock's scoring time on an H200. On an A100 or L40S it was not measured and must be much higher: our expert
+  kernels take up to 11.6x and 17.2x stock's time on prompts there (log section 148). VeXact gives no number; TBIK and SGLang report
   slowdowns of 22-63% and 34%, for serving engines and other tasks, so the numbers cannot be compared directly.
 
 ## Where our result differs

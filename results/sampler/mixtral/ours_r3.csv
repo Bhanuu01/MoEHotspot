@@ -1,0 +1,11 @@
+sampler,what,batch,tokens_per_s,seconds,samples_s
+ours-stock,fixed,1,63.96,4.0024,4.0014;4.0024;4.0042
+ours-stock,fixed,16,362.87,11.2878,11.2878;11.2629;11.2905
+ours-stock,fixed,64,1075.92,15.2279,15.2279;15.2294;15.2217
+ours-stock,fixed,128,1594.19,20.5546,20.5519;20.5619;20.5546
+ours-stock,rollouts,128,560.47,100.2036,100.2036;100.4772;97.7685
+ours-invariant,fixed,1,79.93,3.2028,3.2028;3.2073;3.2027
+ours-invariant,fixed,16,576.57,7.1040,7.1054;7.0952;7.1040
+ours-invariant,fixed,64,1936.25,8.4617,8.4532;8.4738;8.4617
+ours-invariant,fixed,128,3325.02,9.8550,9.8550;9.8661;9.8430
+ours-invariant,rollouts,128,1452.54,39.5336,39.5336;40.2163;38.3823

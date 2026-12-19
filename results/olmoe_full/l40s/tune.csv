@@ -1,0 +1,217 @@
+stage,setting,total_us,status
+gate_up,"32,64,2,0",9762.768096923828,exact
+gate_up,"32,64,2,3",9764.098563194275,exact
+gate_up,"32,64,2,4",9765.626878738403,exact
+gate_up,"32,64,4,0",9754.123463630676,exact
+gate_up,"32,64,4,3",9755.132670402527,exact
+gate_up,"32,64,4,4",9761.230731010437,exact
+gate_up,"32,64,8,0",9772.416024208069,exact
+gate_up,"32,64,8,3",9772.415733337402,exact
+gate_up,"32,64,8,4",9775.516786575317,exact
+gate_up,"32,128,2,0",9291.654396057129,exact
+gate_up,"32,128,2,3",9291.007409095764,exact
+gate_up,"32,128,2,4",9263.252773284912,exact
+gate_up,"32,128,4,0",9285.276508331299,exact
+gate_up,"32,128,4,3",9284.436411857605,exact
+gate_up,"32,128,4,4",9255.028223991394,exact
+gate_up,"32,128,8,0",9293.565697669983,exact
+gate_up,"32,128,8,3",9293.464298248291,exact
+gate_up,"32,128,8,4",9264.289374351501,exact
+gate_up,"32,256,2,0",9288.28607082367,exact
+gate_up,"32,256,2,3",9287.39305973053,exact
+gate_up,"32,256,2,4",9287.554140090942,exact
+gate_up,"32,256,4,0",9271.016702651978,exact
+gate_up,"32,256,4,3",9269.938836097717,exact
+gate_up,"32,256,4,4",9270.701785087585,exact
+gate_up,"32,256,8,0",9285.050601959229,exact
+gate_up,"32,256,8,3",9285.16351222992,exact
+gate_up,"32,256,8,4",9285.36162853241,exact
+gate_up,"64,64,2,0",9850.354890823364,exact
+gate_up,"64,64,2,3",9851.314268112183,exact
+gate_up,"64,64,2,4",9778.116445541382,exact
+gate_up,"64,64,4,0",9806.814723014832,exact
+gate_up,"64,64,4,3",9809.779524803162,exact
+gate_up,"64,64,4,4",9721.969318389893,exact
+gate_up,"64,64,8,0",9808.959622383118,exact
+gate_up,"64,64,8,3",9809.796514511108,exact
+gate_up,"64,64,8,4",9727.52954006195,exact
+gate_up,"64,128,2,0",9405.719985961914,exact
+gate_up,"64,128,2,3",9405.52390575409,exact
+gate_up,"64,128,2,4",9404.649958610535,exact
+gate_up,"64,128,4,0",9359.321565628052,exact
+gate_up,"64,128,4,3",9359.236493110657,exact
+gate_up,"64,128,4,4",9359.124593734741,exact
+gate_up,"64,128,8,0",9361.667528152466,exact
+gate_up,"64,128,8,3",9361.560339927673,exact
+gate_up,"64,128,8,4",9362.55160331726,exact
+gate_up,"64,256,2,0",9432.158422470093,exact
+gate_up,"64,256,2,3",9432.102661132812,exact
+gate_up,"64,256,2,4",9432.174644470215,exact
+gate_up,"64,256,4,0",9363.952355384827,exact
+gate_up,"64,256,4,3",9363.90851020813,exact
+gate_up,"64,256,4,4",9363.42809677124,exact
+gate_up,"64,256,8,0",9271.790971755981,exact
+gate_up,"64,256,8,3",9271.802549362183,exact
+gate_up,"64,256,8,4",9272.005095481873,exact
+gate_up,"128,64,2,0",10008.225927352905,exact
+gate_up,"128,64,2,3",10008.23842048645,exact
+gate_up,"128,64,2,4",10006.970643997192,exact
+gate_up,"128,64,4,0",9967.392587661743,exact
+gate_up,"128,64,4,3",9967.44499206543,exact
+gate_up,"128,64,4,4",9967.954244613647,exact
+gate_up,"128,64,8,0",9960.67952632904,exact
+gate_up,"128,64,8,3",9960.981316566467,exact
+gate_up,"128,64,8,4",9960.978155136108,exact
+gate_up,"128,128,2,0",9498.421034812927,exact
+gate_up,"128,128,2,3",9497.675528526306,exact
+gate_up,"128,128,2,4",9498.22048664093,exact
+gate_up,"128,128,4,0",9567.578916549683,exact
+gate_up,"128,128,4,3",9567.306895256042,exact
+gate_up,"128,128,4,4",9567.603244781494,exact
+gate_up,"128,128,8,0",9428.696947097778,exact
+gate_up,"128,128,8,3",9428.286471366882,exact
+gate_up,"128,128,8,4",9428.203573226929,exact
+gate_up,"128,256,2,0",,"OutOfResources: out of resource: shared memory, Required: 139264, Hardware limit: 101376. Reduci"
+gate_up,"128,256,2,3",,"OutOfResources: out of resource: shared memory, Required: 139264, Hardware limit: 101376. Reduci"
+gate_up,"128,256,2,4",,"OutOfResources: out of resource: shared memory, Required: 139264, Hardware limit: 101376. Reduci"
+gate_up,"128,256,4,0",,"OutOfResources: out of resource: shared memory, Required: 139264, Hardware limit: 101376. Reduci"
+gate_up,"128,256,4,3",,"OutOfResources: out of resource: shared memory, Required: 139264, Hardware limit: 101376. Reduci"
+gate_up,"128,256,4,4",,"OutOfResources: out of resource: shared memory, Required: 139264, Hardware limit: 101376. Reduci"
+gate_up,"128,256,8,0",,"OutOfResources: out of resource: shared memory, Required: 139264, Hardware limit: 101376. Reduci"
+gate_up,"128,256,8,3",,"OutOfResources: out of resource: shared memory, Required: 139264, Hardware limit: 101376. Reduci"
+gate_up,"128,256,8,4",,"OutOfResources: out of resource: shared memory, Required: 139264, Hardware limit: 101376. Reduci"
+gate_up,"256,64,2,0",11002.273349761963,exact
+gate_up,"256,64,2,3",11003.913679122925,exact
+gate_up,"256,64,2,4",11002.688655853271,exact
+gate_up,"256,64,4,0",10328.284645080566,exact
+gate_up,"256,64,4,3",10328.496751785278,exact
+gate_up,"256,64,4,4",10328.389530181885,exact
+gate_up,"256,64,8,0",10112.081499099731,exact
+gate_up,"256,64,8,3",10111.030988693237,exact
+gate_up,"256,64,8,4",10111.595888137817,exact
+gate_up,"256,128,2,0",,"OutOfResources: out of resource: shared memory, Required: 135168, Hardware limit: 101376. Reduci"
+gate_up,"256,128,2,3",,"OutOfResources: out of resource: shared memory, Required: 135168, Hardware limit: 101376. Reduci"
+gate_up,"256,128,2,4",,"OutOfResources: out of resource: shared memory, Required: 135168, Hardware limit: 101376. Reduci"
+gate_up,"256,128,4,0",,"OutOfResources: out of resource: shared memory, Required: 135168, Hardware limit: 101376. Reduci"
+gate_up,"256,128,4,3",,"OutOfResources: out of resource: shared memory, Required: 135168, Hardware limit: 101376. Reduci"
+gate_up,"256,128,4,4",,"OutOfResources: out of resource: shared memory, Required: 135168, Hardware limit: 101376. Reduci"
+gate_up,"256,128,8,0",,"OutOfResources: out of resource: shared memory, Required: 135168, Hardware limit: 101376. Reduci"
+gate_up,"256,128,8,3",,"OutOfResources: out of resource: shared memory, Required: 135168, Hardware limit: 101376. Reduci"
+gate_up,"256,128,8,4",,"OutOfResources: out of resource: shared memory, Required: 135168, Hardware limit: 101376. Reduci"
+gate_up,"256,256,2,0",,"OutOfResources: out of resource: shared memory, Required: 270336, Hardware limit: 101376. Reduci"
+gate_up,"256,256,2,3",,"OutOfResources: out of resource: shared memory, Required: 270336, Hardware limit: 101376. Reduci"
+gate_up,"256,256,2,4",,"OutOfResources: out of resource: shared memory, Required: 270336, Hardware limit: 101376. Reduci"
+gate_up,"256,256,4,0",,"OutOfResources: out of resource: shared memory, Required: 270336, Hardware limit: 101376. Reduci"
+gate_up,"256,256,4,3",,"OutOfResources: out of resource: shared memory, Required: 270336, Hardware limit: 101376. Reduci"
+gate_up,"256,256,4,4",,"OutOfResources: out of resource: shared memory, Required: 270336, Hardware limit: 101376. Reduci"
+gate_up,"256,256,8,0",,"OutOfResources: out of resource: shared memory, Required: 270336, Hardware limit: 101376. Reduci"
+gate_up,"256,256,8,3",,"OutOfResources: out of resource: shared memory, Required: 270336, Hardware limit: 101376. Reduci"
+gate_up,"256,256,8,4",,"OutOfResources: out of resource: shared memory, Required: 270336, Hardware limit: 101376. Reduci"
+down,"32,64,2,0",9333.809342384338,exact
+down,"32,64,2,3",9334.099249839783,exact
+down,"32,64,2,4",9397.558388710022,exact
+down,"32,64,4,0",9331.866550445557,exact
+down,"32,64,4,3",9329.09499168396,exact
+down,"32,64,4,4",9396.55969619751,exact
+down,"32,64,8,0",9290.132145881653,exact
+down,"32,64,8,3",9286.434469223022,exact
+down,"32,64,8,4",9411.028852462769,exact
+down,"32,128,2,0",9237.751064300537,exact
+down,"32,128,2,3",9233.838047981262,exact
+down,"32,128,2,4",9231.22046470642,exact
+down,"32,128,4,0",9233.622107505798,exact
+down,"32,128,4,3",9237.678117752075,exact
+down,"32,128,4,4",9229.240956306458,exact
+down,"32,128,8,0",9239.415383338928,exact
+down,"32,128,8,3",9242.134728431702,exact
+down,"32,128,8,4",9236.738233566284,exact
+down,"32,256,2,0",9208.539967536926,exact
+down,"32,256,2,3",9206.758527755737,exact
+down,"32,256,2,4",9207.94430732727,exact
+down,"32,256,4,0",9198.201580047607,exact
+down,"32,256,4,3",9203.04856300354,exact
+down,"32,256,4,4",9204.09544467926,exact
+down,"32,256,8,0",9206.792664527893,exact
+down,"32,256,8,3",9211.152019500732,exact
+down,"32,256,8,4",9214.236226081848,exact
+down,"64,64,2,0",9407.002215385437,exact
+down,"64,64,2,3",9410.506682395935,exact
+down,"64,64,2,4",9436.090893745422,exact
+down,"64,64,4,0",9398.177170753479,exact
+down,"64,64,4,3",9398.426623344421,exact
+down,"64,64,4,4",9431.302995681763,exact
+down,"64,64,8,0",9420.733470916748,exact
+down,"64,64,8,3",9420.365114212036,exact
+down,"64,64,8,4",9441.883816719055,exact
+down,"64,128,2,0",9241.734519004822,exact
+down,"64,128,2,3",9243.687715530396,exact
+down,"64,128,2,4",9230.550088882446,exact
+down,"64,128,4,0",9241.903705596924,exact
+down,"64,128,4,3",9243.051776885986,exact
+down,"64,128,4,4",9233.066191673279,exact
+down,"64,128,8,0",9239.426641464233,exact
+down,"64,128,8,3",9240.220746994019,exact
+down,"64,128,8,4",9233.71997833252,exact
+down,"64,256,2,0",9249.92549419403,exact
+down,"64,256,2,3",9250.622062683105,exact
+down,"64,256,2,4",9249.92672920227,exact
+down,"64,256,4,0",9234.882144927979,exact
+down,"64,256,4,3",9234.967045783997,exact
+down,"64,256,4,4",9234.69596862793,exact
+down,"64,256,8,0",9238.722519874573,exact
+down,"64,256,8,3",9238.29822063446,exact
+down,"64,256,8,4",9238.951106071472,exact
+down,"128,64,2,0",9460.763220787048,exact
+down,"128,64,2,3",9458.983659744263,exact
+down,"128,64,2,4",9424.721879959106,exact
+down,"128,64,4,0",9455.71934223175,exact
+down,"128,64,4,3",9452.531523704529,exact
+down,"128,64,4,4",9420.728874206543,exact
+down,"128,64,8,0",9457.90367603302,exact
+down,"128,64,8,3",9458.118815422058,exact
+down,"128,64,8,4",9431.837801933289,exact
+down,"128,128,2,0",9262.494969367981,exact
+down,"128,128,2,3",9262.108721733093,exact
+down,"128,128,2,4",9261.824722290039,exact
+down,"128,128,4,0",9254.331765174866,exact
+down,"128,128,4,3",9254.94209766388,exact
+down,"128,128,4,4",9253.926396369934,exact
+down,"128,128,8,0",9255.616636276245,exact
+down,"128,128,8,3",9255.061793327332,exact
+down,"128,128,8,4",9255.377974510193,exact
+down,"128,256,2,0",9292.188267707825,exact
+down,"128,256,2,3",9291.641297340393,exact
+down,"128,256,2,4",9291.81022644043,exact
+down,"128,256,4,0",9253.802852630615,exact
+down,"128,256,4,3",9253.774108886719,exact
+down,"128,256,4,4",9254.117021560669,exact
+down,"128,256,8,0",9236.001205444336,exact
+down,"128,256,8,3",9235.759439468384,exact
+down,"128,256,8,4",9235.828227996826,exact
+down,"256,64,2,0",9544.774146080017,exact
+down,"256,64,2,3",9545.635900497437,exact
+down,"256,64,2,4",9545.080742835999,exact
+down,"256,64,4,0",9537.732467651367,exact
+down,"256,64,4,3",9536.363139152527,exact
+down,"256,64,4,4",9536.66877746582,exact
+down,"256,64,8,0",9544.63906288147,exact
+down,"256,64,8,3",9544.721484184265,exact
+down,"256,64,8,4",9545.157084465027,exact
+down,"256,128,2,0",9467.444787025452,exact
+down,"256,128,2,3",9467.837042808533,exact
+down,"256,128,2,4",9467.67005443573,exact
+down,"256,128,4,0",9340.322551727295,exact
+down,"256,128,4,3",9340.49542427063,exact
+down,"256,128,4,4",9340.533056259155,exact
+down,"256,128,8,0",9298.135042190552,exact
+down,"256,128,8,3",9297.77473449707,exact
+down,"256,128,8,4",9298.124418258667,exact
+down,"256,256,2,0",,"OutOfResources: out of resource: shared memory, Required: 139264, Hardware limit: 101376. Reduci"
+down,"256,256,2,3",,"OutOfResources: out of resource: shared memory, Required: 139264, Hardware limit: 101376. Reduci"
+down,"256,256,2,4",,"OutOfResources: out of resource: shared memory, Required: 139264, Hardware limit: 101376. Reduci"
+down,"256,256,4,0",,"OutOfResources: out of resource: shared memory, Required: 139264, Hardware limit: 101376. Reduci"
+down,"256,256,4,3",,"OutOfResources: out of resource: shared memory, Required: 139264, Hardware limit: 101376. Reduci"
+down,"256,256,4,4",,"OutOfResources: out of resource: shared memory, Required: 139264, Hardware limit: 101376. Reduci"
+down,"256,256,8,0",,"OutOfResources: out of resource: shared memory, Required: 139264, Hardware limit: 101376. Reduci"
+down,"256,256,8,3",,"OutOfResources: out of resource: shared memory, Required: 139264, Hardware limit: 101376. Reduci"
+down,"256,256,8,4",,"OutOfResources: out of resource: shared memory, Required: 139264, Hardware limit: 101376. Reduci"

@@ -1,0 +1,10 @@
+sampler,what,batch,tokens_per_s,seconds,samples_s
+vllm-batch-invariant,fixed,1,328.06,0.7803,0.7782;0.7834;0.7803
+vllm-batch-invariant,"fixed, tokens only",1,332.68,0.7695,0.7690;0.7717;0.7695
+vllm-batch-invariant,fixed,16,2680.25,1.5282,1.5277;1.5295;1.5282
+vllm-batch-invariant,"fixed, tokens only",16,2701.34,1.5163,1.5172;1.5163;1.5103
+vllm-batch-invariant,fixed,64,9029.33,1.8145,1.8077;1.8145;1.8178
+vllm-batch-invariant,"fixed, tokens only",64,9123.34,1.7958,1.8008;1.7908;1.7958
+vllm-batch-invariant,fixed,128,16472.70,1.9892,1.9827;1.9892;2.2050
+vllm-batch-invariant,"fixed, tokens only",128,16667.34,1.9660,1.9657;1.9660;1.9687
+vllm-batch-invariant,rollouts,128,8819.76,3.9975,4.1640;3.9221;3.9975

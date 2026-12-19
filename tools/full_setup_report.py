@@ -1,4 +1,4 @@
-"""Tables of jobs/run_olmoe_full.sbatch: time per output token and to the first token, against the fastest stock setting.
+"""Tables of jobs/run_olmoe_full.sbatch: time per output token, to the first token and in total, against the fastest stock setting.
 
 Every number is the median over the processes (files ..._r1, _r2, _r3) of each process' median; brackets give the lowest and
 highest process. "Fastest stock" is chosen at each point from all stock settings that ran.
@@ -20,7 +20,7 @@ GENERATE_OURS = ("generate+moehotspot", "moehotspot")
 
 
 def read(folder, pattern, first):
-    """{(prompt, batch): {implementation: {"tpot": [per process], "first": [...]}}}; failed rows are left out."""
+    """{(prompt, batch): {implementation: {"tpot": [per process], "first": [...], "total": [...]}}}; failed rows are left out."""
     table = {}
     for path in sorted(glob.glob(os.path.join(folder, pattern))):
         found = re.search(r"_p(\d+)_r\d+\.csv$", path)
@@ -28,9 +28,11 @@ def read(folder, pattern, first):
             if row.get("status") != "ok":
                 continue
             key = int(found[1]) if found else int(row.get("prompt_length") or 128), int(row["batch"])
-            entry = table.setdefault(key, {}).setdefault(row["implementation"], {"tpot": [], "first": []})
+            entry = table.setdefault(key, {}).setdefault(row["implementation"], {"tpot": [], "first": [], "total": []})
             entry["tpot"].append(float(row["tpot_ms"]))
             entry["first"].append(float(row[first]))
+            if row.get("total_s"):
+                entry["total"].append(float(row["total_s"]))
     return table
 
 
@@ -77,6 +79,7 @@ def main():
         for key, table, title, stock, ours, column, v in (
                 ("loop", loop, "Static-cache loop, ms per output token", LOOP_STOCK, LOOP_OURS, "tpot", vllm),
                 ("generate", gen, "`generate()`, ms per output token", GENERATE_STOCK, GENERATE_OURS, "tpot", vllm),
+                ("total", gen, "`generate()`, seconds for all 64 new tokens, the first included", GENERATE_STOCK, GENERATE_OURS, "total", None),
                 ("first_token", loop, "Static-cache loop, ms to the first token", LOOP_STOCK, LOOP_OURS, "first", vllm)):
             if table:
                 text, data[name][key] = section(table, title, stock, ours, column, v)
