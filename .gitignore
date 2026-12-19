@@ -8,6 +8,10 @@ models/
 logs/
 *.log
 
+# Raw tensors of the runs (generations, scores, router logits, saved tokens): kept on the cluster
+# and locally, not in git. The JSON, CSV, logs and tables made from them are in git.
+results/**/*.pt
+
 # Unrelated coursework kept in the same local folder
 Lab3/
 bk3170_lab_3/
