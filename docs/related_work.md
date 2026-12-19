@@ -7,7 +7,7 @@ figures are left out. "-" means we found no statement about it in the paper.
 |---|---|---|---|---|---|
 | VeXact, [2605.14220](https://arxiv.org/abs/2605.14220) | Qwen3-30B-A3B; Qwen3-1.7B, Llama-3.2-1B; H100 | one Hugging Face-based model on both sides, fixed-tile kernels for matmul, RMSNorm, attention and fused MoE | yes: its sampler and the FSDP trainer | no number ("trades performance") | MoE: validation reward 0.534, against 0.067 with vLLM, which degrades after step 280 |
 | TBIK, [2511.17826](https://arxiv.org/abs/2511.17826) | four dense models up to 32B; L40S, RTX PRO 6000, H20 | reductions that do not depend on the number of GPUs, on top of batch-invariant kernels | yes: 1 to 8 GPUs, and vLLM against FSDP | 22-63% end to end; its matmul reaches 63% of cuBLAS | GSM8K 0.73, against 0.60 with stock BF16 (Qwen3-1.7B) |
-| R3, [2510.11370](https://arxiv.org/abs/2510.11370) | Qwen3-30B-A3B, DeepSeek-V2-Lite, Mixtral, Moonlight | the trainer replays the sampler's expert choices | no | about 3% | runs without it collapse, runs with it do not |
+| R3, [2510.11370](https://arxiv.org/abs/2510.11370) | Qwen3-30B-A3B, DeepSeek-V2-Lite, Mixtral, Moonlight | the trainer replays the sampler's expert choices | no | about 3% | plain GRPO collapses without it (best score 48.8), not with it (68.1); one run each |
 | Relax, [2604.11554](https://arxiv.org/abs/2604.11554) | Qwen3-30B-A3B; H800 | a faster R3; FP16 as an option | no | +1.9% | the same reward curve with and without R3 |
 | Yu et al. (CIS), [2609.32444](https://arxiv.org/abs/2609.32444) | Qwen1.5-MoE, DeepSeek-V2-Lite, Qwen3-30B-A3B; A100 | a capped importance weight | no | +3.2% | +1.3 to +3.8 points over no correction, 3 seeds |
 | Li et al., [2610.40945](https://arxiv.org/abs/2610.40945) | dense Qwen3 to 8B | separates rounding from stale weights, corrects each | no | - | helps with stale or quantized samplers |
@@ -34,6 +34,6 @@ figures are left out. "-" means we found no statement about it in the paper.
 
 ## Where our result differs
 
-VeXact and R3 report runs that collapse without their fix. Our two GRPO experiments (OLMoE-1B-7B, 200 steps, 5 seeds) show no
+VeXact and R3 report runs that degrade or collapse without their fix. Our two GRPO experiments (OLMoE-1B-7B, 200 steps, 5 seeds) show no
 measurable effect, and Relax shows none either. Ours are shorter, on a smaller model and with sampler and trainer in the same
 library, where the mismatch is about 0.6 of one policy update. They do not contradict a collapse at larger scale.
