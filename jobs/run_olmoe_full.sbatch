@@ -40,6 +40,12 @@ step fused.env python moehotspot_tune.py --model $M --real-text $T --output-csv 
 [ -n "${TUNED:-}" ] || grep -E "^reference|best|WARNING" $OUT/fused.log | tail -4
 [ -s $OUT/fused.env ] || { echo "### no tuned setting: stop"; exit 1; }
 source $OUT/fused.env; env | grep MOE_FUSED
+if [ "${TESTS:-0}" = 1 ]; then  # with the default setting, as the tests expect
+  step tests.ok env -u MOE_FUSED_GATE_UP_CONFIG -u MOE_FUSED_DOWN_CONFIG bash -c "python -m pytest -q -p no:cacheprovider \
+    tests/test_kernels.py tests/test_models.py tests/test_invariant.py tests/test_sampling.py tests/test_benchmarks.py && echo passed > $OUT/tests.ok"
+  grep -E "^FAILED|^ERROR|passed|failed" $OUT/tests.log | cut -c1-200 | tail -15
+  [ $FAIL = 0 ] || { echo "### tests failed: stop"; exit 1; }
+fi
 # Gate with the tuned setting: timings of kernels that are not exact are worth nothing.
 PARTS=""; python -c "import torch, sys; from moehotspot.experts import stock_depends_on_rows as s; sys.exit(s(torch.device('cuda', 0)))" || PARTS="--parts D"
 step stress.json python moehotspot_stress.py --model $M --real-text $T --json $OUT/stress.json $PARTS
@@ -48,11 +54,6 @@ step exact_kernels.json python moe_invariant_check.py exact --model $M --prompts
 grep -E "^D rows|^TOTAL|^exact" $OUT/stress.log; grep INVARIANT $OUT/exact_kernels.log
 grep -q "exact for all cases: True" $OUT/stress.log && grep -q "every suite: True" $OUT/exact_kernels.log || FAIL=1
 if [ -n "${BITS:-}" ]; then step same_bits.txt python tools/same_bits.py $BITS $OUT/bits.pt --out $OUT/same_bits.txt; fi
-if [ "${TESTS:-0}" = 1 ]; then  # with the default setting, as the tests expect
-  step tests.ok env -u MOE_FUSED_GATE_UP_CONFIG -u MOE_FUSED_DOWN_CONFIG bash -c "python -m pytest -q -p no:cacheprovider \
-    tests/test_kernels.py tests/test_models.py tests/test_invariant.py tests/test_sampling.py tests/test_benchmarks.py && echo passed > $OUT/tests.ok"
-  grep -E "^FAILED|^ERROR|passed|failed" $OUT/tests.log | cut -c1-200 | tail -15
-fi
 [ $FAIL = 0 ] || { echo "### gate failed: no timing"; exit 1; }
 POINTS=("128 1,2,4,8,16,32,64,96,128" "512 1,8,32,128" "2048 1,8,32")
 for R in 1 2 3; do
