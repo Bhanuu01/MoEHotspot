@@ -171,7 +171,9 @@ Batch-invariant forwards exist in other projects ([docs/references.md](docs/refe
 | Whole-model decoding equals stock | With one attention backend pinned: tokens equal stock's in every Mixtral run (batch 1-128, prompt 128-8192: 36 of 36 with the normal and the folded KV cache, 27 of 27 with the expanded one, which runs out of memory in the rest); Qwen: the gate at batch 1, 8, 32 |
 | Generated tokens with default settings | Often differ from stock at larger batches, with or without our kernels, because PyTorch's default attention choice is not repeatable. In the runs of the tables above, `patch()` gave `generate()`'s tokens at batch 1-4 on both models; `moehotspot.generate` did on Qwen3 and did not on Mixtral at batch 1 (0 of 1 sequence, in all 3 processes) |
 
-These are tests on one GPU type and one set of versions, not a proof.
+These are tests on an H200 and one set of versions, not a proof. On an A100 or L40S nothing can equal stock: PyTorch's
+`grouped_mm` has no kernel of its own there, and a token's bits depend on how many tokens share its expert. What holds on
+those two (OLMoE) is that `patch_invariant` gives a token the same bits in one pass, in decoding and in any batch tested.
 
 ## How it works
 
@@ -193,7 +195,7 @@ each expert's output and stock's own operations do the sum.
 
 - Tuned and timed end to end on two models and one GPU type (H200). OLMoE runs with the same code, untuned.
 - Prefill is not accelerated. `moehotspot.generate` is greedy and needs prompts of equal length.
-- Calls the kernels do not take run stock's experts: more than 128 rows or 256 routes (top-8: more than 32 rows),
+- On an H200, calls the kernels do not take run stock's experts: more than 128 rows or 256 routes (top-8: more than 32 rows),
   tensors that are not BF16 or not contiguous, and calls that need gradients.
 
 ## Tests

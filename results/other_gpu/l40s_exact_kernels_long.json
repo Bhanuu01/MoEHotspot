@@ -1,0 +1,118 @@
+{
+ "model": "/scratch/sa9876/models/OLMoE-1B-7B-0924-Instruct",
+ "mode": "kernels",
+ "control": false,
+ "env": {
+  "gpu": "NVIDIA L40S",
+  "torch": "2.15.0+cu134",
+  "triton": "3.9.0",
+  "transformers": "5.22.2"
+ },
+ "steps": 32,
+ "batch": 4,
+ "lengths": [
+  2048,
+  2049,
+  2050,
+  2051,
+  2052,
+  2053,
+  2054,
+  2055
+ ],
+ "exact": true,
+ "suites": {
+  "one pass, alone, again": {
+   "sequences": 8,
+   "logits_equal": 8,
+   "router_equal": 8,
+   "positions_equal": 1.0,
+   "top1_logprob_gap_mean": 0.0,
+   "top1_logprob_gap_max": 0.0,
+   "kl_mean": 0.0
+  },
+  "decoding, alone": {
+   "sequences": 8,
+   "logits_equal": 8,
+   "router_equal": 8,
+   "positions_equal": 1.0,
+   "top1_logprob_gap_mean": 0.0,
+   "top1_logprob_gap_max": 0.0,
+   "kl_mean": 0.0
+  },
+  "decoding, batches of 4": {
+   "sequences": 8,
+   "logits_equal": 8,
+   "router_equal": 8,
+   "positions_equal": 1.0,
+   "top1_logprob_gap_mean": 0.0,
+   "top1_logprob_gap_max": 0.0,
+   "kl_mean": 0.0
+  },
+  "decoding, batches of 4, shuffled": {
+   "sequences": 8,
+   "logits_equal": 8,
+   "router_equal": 8,
+   "positions_equal": 1.0,
+   "top1_logprob_gap_mean": 0.0,
+   "top1_logprob_gap_max": 0.0,
+   "kl_mean": 0.0
+  },
+  "decoding, batches of 4, static cache": {
+   "sequences": 8,
+   "logits_equal": 8,
+   "router_equal": 8,
+   "positions_equal": 1.0,
+   "top1_logprob_gap_mean": 0.0,
+   "top1_logprob_gap_max": 0.0,
+   "kl_mean": 0.0
+  },
+  "one pass, batches of 4": {
+   "sequences": 8,
+   "logits_equal": 8,
+   "router_equal": 8,
+   "positions_equal": 1.0,
+   "top1_logprob_gap_mean": 0.0,
+   "top1_logprob_gap_max": 0.0,
+   "kl_mean": 0.0
+  },
+  "prefill in two chunks": {
+   "sequences": 8,
+   "logits_equal": 8,
+   "router_equal": 8,
+   "positions_equal": 1.0,
+   "top1_logprob_gap_mean": 0.0,
+   "top1_logprob_gap_max": 0.0,
+   "kl_mean": 0.0
+  },
+  "decoding, batches of 4, moehotspot experts": {
+   "sequences": 8,
+   "logits_equal": 8,
+   "router_equal": 8,
+   "positions_equal": 1.0,
+   "top1_logprob_gap_mean": 0.0,
+   "top1_logprob_gap_max": 0.0,
+   "kl_mean": 0.0
+  }
+ },
+ "distance": {
+  "stock one pass to stock decoding": {
+   "sequences": 8,
+   "logits_equal": 0,
+   "router_equal": 0,
+   "positions_equal": 0.0,
+   "top1_logprob_gap_mean": 0.04304473102092743,
+   "top1_logprob_gap_max": 1.2345490455627441,
+   "kl_mean": 0.009875751593330841
+  },
+  "stock one pass to this one pass": {
+   "sequences": 8,
+   "logits_equal": 0,
+   "router_equal": 0,
+   "positions_equal": 0.0,
+   "top1_logprob_gap_mean": 0.037656791508197784,
+   "top1_logprob_gap_max": 0.7444584369659424,
+   "kl_mean": 0.006971842101221325
+  }
+ }
+}

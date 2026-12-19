@@ -4270,3 +4270,46 @@ Same 64 sequences and tokens for both routers, up to the first EOS; 386,832 choi
 - **Accuracy** (greedy, all 1,319 GSM8K test questions): stock 1,245 right (94.39%), stock in batches of 96 instead of 128 1,246 (94.47%), FP32 router 1,253 (95.00%). Against stock the FP32 router wins 16 questions and loses 8 (sign test p = 0.15): no loss seen, no gain shown. Its answers differ in some token on 767 questions; another batch size alone changes 286.
 
 Decision: not adopted. Removing the differences at their source (sections 134-139) closes the gap; a finer router does not. One model, one task, no training with this router.
+
+## 144. A100 and L40S: stock's experts are a cause of the mismatch there, and the invariant forward needs ours (2026-12-19)
+
+Every earlier equality result is from an H200. OLMoE on two other GPU types, nothing tuned. Plan and second plan, each written before its run: `docs/results_checklist.md`, step 7. Results: `results/other_gpu/`.
+
+| jobs | commit | what |
+|---|---|---|
+| 27170417 (L40S), 27170420 (A100) | 7122f09 | first run; ends as FAILED, see below |
+| 27171178 (A100), 27171179 (L40S) | cadc0ab | matmuls compared by shape and tile; stress test again on the L40S |
+| 27172457 (A100), 27172458 (L40S) | f303d4e | the changed code; FAILED only for 3 tests that still expected the hand-over to stock, corrected in 1d89ed5 |
+| 27174144 (H200), 27174145 (A100), 27174146 (L40S) | b345979 | package tests; on the H200 also the stress test and the stock control |
+
+**Cause.** PyTorch's `grouped_mm` has its own kernel with fixed tiles for GPUs of capability 9.0 and 10.x only (`GroupedBlas.cpp`, v2.15.0). On an A100 (8.0) and an L40S (8.9) it calls cuBLAS once per expert; its bits equal `bmm` and `F.linear` at all 44 shapes tried. cuBLAS picks its algorithm from the shape, so a token's expert output depends on how many tokens share the expert: 5,788 (A100) and 5,896 (L40S) of 11,832 rows differ from the same row alone. On the H200 0 do. Stock therefore has no single set of bits on these GPUs, and no kernel with fixed tiles can equal it.
+
+**Against stock** (cases that differ, of those in the kernels' range):
+
+| | H200 | A100 | L40S |
+|---|---|---|---|
+| `grouped_mm` | 0 of 7,168 | 3,680 of 7,168 | 2,802 of 7,168 |
+| `batched_mm` | 0 of 6,976 | 3,484 of 6,976 | 0 of 6,976 |
+
+At 12 of the 44 shapes on the L40S, and 1 on the A100, stock's mean error against FP64 is 1.54-1.62 times that of our kernel; at the others they are equal to two decimals.
+
+**The mismatch is larger there.** Stock, one pass against decoding, 64 sequences each GPU sampled itself, up to the first EOS:
+
+| | H200 | A100 | L40S |
+|---|---|---|---|
+| mean abs log-prob difference | 0.0037 [0.0026, 0.0049] | 0.0213 [0.0195, 0.0233] | 0.0234 [0.0210, 0.0257] |
+| changed expert choices % | 0.85 [0.58, 1.15] | 5.61 [5.36, 5.87] | 6.83 [6.54, 7.13] |
+| tokens with a ratio outside 0.8-1.2 % | 0.11 | 1.95 | 2.39 |
+| left with all but the experts switched to decode arithmetic | 0 | 1.02x [0.97, 1.07] | 0.87x [0.82, 0.93] |
+| left with all but the norms switched | 1.00x | 0.21x | 0.11x |
+| left with everything switched | 0 (64 of 64 equal) | 0 (64 of 64) | 0 (64 of 64) |
+
+On the same 64 sequences for all three (the L40S's samples, all 128 positions, log-prob of the most likely token): 0.0021, 0.0159 and 0.0167; equal sequences 28, 0 and 0 of 64. On the H200 the norms alone are the cause; here almost nothing closes unless the experts are switched too, and no component alone does.
+
+**What did not work.** `kernels` mode left the experts to stock: 0 of 64 sequences equal on the L40S. The expert kernel needed 120 KiB of shared memory, an L40S has 99, so every call with real sizes failed; the tests with tiny weights need no buffers and passed. Stock's decode step cannot be recorded in a CUDA graph there (cuBLAS path copies offsets to the CPU), so the speed steps ended without numbers.
+
+**Change.** The number of pipeline stages is fitted to the GPU's shared memory. On GPUs where stock depends on the rows, our kernels take any number of rows, in pieces, with stock's gradients, and `patch_invariant` switches the experts to them; `minimal` and `grouped`, which rely on `grouped_mm`, warn. On an H200 nothing changes: 0 mismatches in the stress test.
+
+**Result with the change**, `kernels` mode, both GPUs: every row of a call equals the same row alone (0 of 11,832 differ), and output and router logits are equal in every bit between one pass and decoding, alone, in batches of 16 and 64, shuffled, with a static cache, with the prefill in two parts (64 of 64 each), and at about 2,050 tokens (8 of 8). The stock control differs in every sequence. 294 package tests pass on all three GPU types.
+
+**Limits.** One small model. Equality with stock is an H200 result (the same PyTorch kernel serves Blackwell data-center GPUs; not tested). No speed on these GPUs; taking large calls in pieces probably makes prefill slower than stock's. The sampler and trainer are assumed to run on the same GPU type; bits across types were not compared.

@@ -129,7 +129,7 @@ Written before the run. A difference is a result: the tile sizes and stock's own
 
 | Needed | L40S | A100 |
 |---|---|---|
-| All checks | | |
+| All checks | Failed, see below | Failed, see below |
 
 First run (2026-12-19, jobs 27170417 and 27170420, commit 7122f09) and diagnosis (27171178, 27171179, commit cadc0ab):
 
@@ -158,7 +158,9 @@ Change: on such GPUs our kernels take every number of rows, in pieces, and `patc
 
 | Needed | L40S | A100 |
 |---|---|---|
-| All checks | | |
+| All checks | Passed (27172458; tests again 27174146) | Passed (27172457; tests again 27174145) |
+
+H200 after the change: 0 mismatches in the stress test, 294 tests passed (27174144). Result: section 144.
 
 ## Step 8. Qwen3's router ties
 
