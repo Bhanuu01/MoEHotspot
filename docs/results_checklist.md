@@ -114,3 +114,19 @@ unnecessary? Written before any run; the result is reported whichever way it goe
 | Tests of the objective, the arms, the checks, resuming and the report | |
 | Pilot: GPU tests, 4 arms x 20 steps, time and memory | |
 | Full run: 4 arms x 5 seeds x 200 steps | |
+
+## Step 7. Another GPU type
+
+Question: every bit-equality result so far is from one GPU type. Do they hold on others, with nothing tuned for them?
+Written before the run. A difference is a result: the tile sizes and stock's own matmul may behave differently there.
+
+| Item | Choice |
+|---|---|
+| Model, GPUs | OLMoE-1B-7B-0924-Instruct, which fits all of them; L40S and A100, two architectures other than the H200's |
+| Checks | The steps of sections 139 and 2-3 above, unchanged: package tests, stress test against stock, breakdown of the mismatch with its closure check, equality suites with the stock control, FP64 error, speed |
+| Passed if | Stress test 0 differing bits; `kernels` equal in every comparison; the control finds differences |
+| Also recorded | Whether the norms alone are the cause there too, since which operation depends on the row count can change with the GPU |
+
+| Needed | L40S | A100 |
+|---|---|---|
+| All checks | | |
