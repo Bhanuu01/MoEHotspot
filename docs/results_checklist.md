@@ -90,3 +90,27 @@ whichever way it goes, and the README claims only what holds in every process an
 | SonicMoE's workers compile for the H200 | [x] on the login node: without the fix `ModuleNotFoundError`, with it a kernel in 4.8 s |
 | Gate, single layers (3 processes), our loop with the CUDA graph (3 processes) | [x] both models, job 27138100, commit 3c90252 |
 | `generate()` with tuned SonicMoE | [x] Mixtral 2 processes, Qwen 1: the cluster cancelled the job after 2:00, in this last step. Enough here: the CPU sets this time, tuned or not (section 142) |
+
+## Step 6. The training run again, with the standard clipped objective
+
+Question: step 4 found no effect, but its loss never used the sampler's log-probs and made one update per batch. Does
+the mismatch matter under the objective that RL pipelines use, and do exact log-probs make the usual recomputation
+unnecessary? Written before any run; the result is reported whichever way it goes.
+
+| Item | Choice |
+|---|---|
+| Objective | GRPO with the clipped ratio p_now / p_old, range 1 +- 0.2, the default of verl and TRL. Gradient norm clipped at 1 |
+| Updates | Each batch is split by question into 4 parts, one update on each (32 answers, 4 questions). R3 uses 8 and 4 parts, but with 2,048 answers per batch, keeping only questions with mixed rewards. With our 128 answers, 8 parts would leave 26% of updates without any signal, 4 parts 7% (from the rewards of step 4) |
+| Arms | `stock`: the trainer recomputes p_old before the first update, as verl does by default and R3 does; the baseline. `direct`: stock, p_old from the sampler, no recomputation (verl's bypass mode). `invariant`: our forward in both, p_old from the sampler. `replay`: as `stock`, with the sampler's expert choices in the recomputation and in the updates (R3). `corrected` is dropped: the ratio to the sampler in `direct` already is that correction |
+| Everything else | As in step 4: model, data, 16 questions x 8 samples, learning rate 1e-6, 200 steps (now 800 updates), 5 seeds, attention pinned, evaluation every 20 steps, all 1,319 test questions |
+| Primary result | As in step 4: greedy accuracy after the last step, each arm minus `stock`, paired by seed and question, intervals at 1 - 0.05/3 |
+| Secondary | `invariant` minus `direct` (95%), which differ only in whether the sampler's log-probs are exact. Share of tokens whose ratio is out of range, at the first update and at each one; time per step with and without the recomputation; a run that collapses is kept and reported |
+| Gate | `invariant`: sampler and trainer log-probs bit-equal on the first part of every batch, before its update changes the weights, and on the whole batch every 20 steps. Otherwise the run stops (exit 4) |
+| What to expect | Probably no difference. Before training, 0.11% of OLMoE's tokens have a trainer/sampler ratio out of range one sequence at a time (Qwen3 1.75%, Mixtral 3.75%; tokens up to the first EOS, from `components.pt`) |
+| Not shown by this design | Effects below about 2 points (the width of step 4's intervals); larger models; separate sampler and trainer software, which R3 had in the runs that collapsed |
+
+| Needed | State |
+|---|---|
+| Tests of the objective, the arms, the checks, resuming and the report | |
+| Pilot: GPU tests, 4 arms x 20 steps, time and memory | |
+| Full run: 4 arms x 5 seeds x 200 steps | |

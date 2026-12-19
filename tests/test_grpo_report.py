@@ -12,14 +12,18 @@ import grpo_report  # noqa: E402
 QUESTIONS, STEPS = 400, 3
 
 
-def write_run(folder, arm, seed, right, gap=0.01, lr=1e-6, steps=STEPS):
+def write_run(folder, arm, seed, right, gap=0.01, lr=1e-6, steps=STEPS, clipped=None):
     path = folder / f"{arm}_s{seed}"
     path.mkdir()
     (path / "config.json").write_text(json.dumps({"arm": arm, "seed": seed, "out": str(path), "lr": lr, "model": "m",
-                                                  "questions": 16, "group": 8}))
+                                                  "questions": 16, "group": 8,
+                                                  **({"objective": "clipped", "parts": 2, "clip": 0.2} if clipped else {})}))
     gap = 0.0 if arm == "invariant" else gap
     numbers = dict.fromkeys(("reward", "equal", "flips", "grad_norm", "length", "useful_groups", "sample_s", "train_s",
                              "update_s"), 0.5)
+    if clipped:  # share of clipped tokens at the first and the second update
+        updates = [{"clipped": c, "same": float(i == 0), "signal": i == 0} for i, c in enumerate(clipped)]
+        numbers.update(outside=clipped[0], recompute_s=0.25, checked=100, updates=updates)
     lines = [{"step": 0, "accuracy": 0.0, "questions": QUESTIONS, "right": [0] * QUESTIONS}]
     lines += [{"step": i, "gap_mean": gap, "gap_max": gap, **numbers} for i in range(steps)]
     lines += [{"step": steps, "accuracy": float(np.mean(right)), "questions": QUESTIONS, "right": [int(r) for r in right]}]
@@ -45,6 +49,22 @@ def test_a_planted_gain_is_found_and_equal_arms_are_not(tmp_path):
     assert data["arms"]["replay"]["against_stock"]["interval"] == (0.0, 0.0, 0.0)
     assert data["arms"]["replay"]["against_stock"]["level"] == pytest.approx(0.975)  # two arms compared
     assert "97.5%" in text and "against_stock" not in data["arms"]["stock"]
+
+
+def test_the_clipped_objective_adds_its_table_and_the_secondary_comparison(tmp_path):
+    rng = np.random.default_rng(6)
+    for seed in range(3):
+        base = answers(rng, 0.5)
+        write_run(tmp_path, "stock", seed, base, clipped=(0.0, 0.02))
+        write_run(tmp_path, "direct", seed, base & answers(rng, 0.8), clipped=(0.01, 0.03))  # 10 points fewer
+        write_run(tmp_path, "invariant", seed, base, clipped=(0.0, 0.02))
+    text, data = grpo_report.report(*grpo_report.load(tmp_path))
+    arms = data["arms"]
+    assert arms["direct"]["against_stock"]["interval"][2] < 0 < arms["invariant"]["against_direct"]["interval"][1]
+    assert arms["invariant"]["against_stock"]["interval"] == (0.0, 0.0, 0.0)
+    assert data["per_update"]["direct"] == {"outside": pytest.approx(0.01), "clipped": pytest.approx([0.01, 0.03]), "same_first": 1.0,
+                                            "no_signal": 0.5, "recompute_s": 0.25, "checked": 900}
+    assert "| direct | 1.000% | 1.000% / 3.000% | 100.00% | 50.0% | 0.25 | 1.75 | 900 |" in text and "Secondary" in text
 
 
 def test_the_interval_covers_the_truth_and_counts_the_spread_between_seeds():

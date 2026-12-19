@@ -22,4 +22,5 @@ into `results/<name>_<jobid>/`. The log section that used each script names it.
 - `queue14/`: the corrected training pilot (`10`): the tests of `moe_grpo.py` on the GPU, then 20 steps of two arms.
 - `queue15/`: SonicMoE and vLLM's CuteDSL kernel with their own tuning working: gate (`10`, stops the queue if a baseline is not tuned), single expert layers (`20`), decoding from the CUDA graph (`30`) and through `generate()` (`40`). Tables: `tools/fair_report.py`.
 - `run_grpo.sbatch`: one seed of the training experiment, four arms (`grpo.sh` runs one arm); submit once per seed from a snapshot folder.
+- `run_grpo_clipped_pilot.sbatch`, `run_grpo_clipped.sbatch`: step 6 of `docs/results_checklist.md`, the clipped objective: a pilot with the GPU tests, then one job per seed that starts only if the pilot passed.
 - `archive/`: scripts of experiments whose results are archived or superseded (sections 84-101; see `archive/README.md`).

@@ -1,7 +1,9 @@
-"""Does the sampler/trainer mismatch of an MoE model matter in training? GRPO on GSM8K, four arms.
+"""Does the sampler/trainer mismatch of an MoE model matter in training? GRPO on GSM8K, two objectives.
 
 The sampler decodes token by token, the trainer scores the same tokens in one pass, and stock's two
-paths give different log-probs and expert choices (log sections 127, 137). Arms, equal in everything else:
+paths give different log-probs and expert choices (log sections 127, 137).
+
+--objective likelihood: one update per batch, the advantage-weighted log-likelihood. Arms, equal in all else:
 
   stock       stock in both; the trainer's own log-probs, as if the samples came from its forward
   corrected   stock, each token's gradient weighted by p_trainer / p_sampler, capped (--cap)
@@ -9,14 +11,25 @@ paths give different log-probs and expert choices (log sections 127, 137). Arms,
               the run stops with exit code 4 at the first step where they do not
   replay      stock, the trainer uses the expert choices the sampler made
 
-One update per batch of samples. Advantage: the reward minus its mean over the samples of the same
+--objective clipped: the standard one. The batch is split by question into --parts, with one update on each
+part in turn; the ratio p_now / p_old is clipped to 1 +- --clip. The arms differ in where p_old comes from:
+
+  stock       the trainer scores the whole batch once more before the first update (the usual pipeline)
+  direct      stock, but the sampler's own log-probs, which saves that pass and lets the mismatch in
+  invariant   the sampler's log-probs with moehotspot.patch_invariant in both, so they are the trainer's too
+  replay      as stock, with the sampler's expert choices in that pass and in the updates (R3)
+
+The weights are the sampler's only until the first update. So the two log-probs are compared on the first
+part, in every arm, and the invariant arm also scores the whole batch every --check-every steps.
+
+Advantage: the reward minus its mean over the samples of the same
 question, divided by their standard deviation. Reward: 1 if the final number is the right one and the
 answer ended, else 0. Attention is pinned to one SDPA backend in the stock arms, because PyTorch's own
 choice does not repeat itself. Questions and sampling noise depend only on --seed and the step, so the
 arms see the same ones. The working weights are BF16; AdamW keeps FP32 weights, moments and gradients.
 
-Output folder: log.jsonl (one line per step and per evaluation), steps/NNNNN.pt (tokens, both
-log-probs, rewards), latest.pt (to resume; the same command continues the run), config.json.
+Output folder: log.jsonl (one line per step and per evaluation), steps/NNNNN.pt (tokens, the
+log-probs, rewards), evals/NNNNN.pt (the answers), latest.pt (to resume; the same command continues the run), config.json.
 
 Usage: python moe_grpo.py --model DIR --train train.jsonl --test test.jsonl --arm invariant --out DIR
 """
@@ -30,7 +43,7 @@ import time
 import torch
 import torch.nn.functional as F
 
-ARMS = ("stock", "corrected", "invariant", "replay")
+ARMS = {"likelihood": ("stock", "corrected", "invariant", "replay"), "clipped": ("stock", "direct", "invariant", "replay")}
 INSTRUCTION = "\nThink step by step. End your answer with one line: #### <number>"
 
 
@@ -240,6 +253,13 @@ def loss_of(arm, logp, sampler_logp, advantage, valid, total, cap):
     return -(advantage[:, None] * weight * logp * valid).sum() / total
 
 
+def clipped_loss(logp, old_logp, advantage, valid, total, clip):
+    """Minus the clipped surrogate of PPO and GRPO per token; ``total``: tokens of the whole part."""
+    ratio = (logp - old_logp).exp()
+    gain = torch.minimum(advantage[:, None] * ratio, advantage[:, None] * ratio.clamp(1 - clip, 1 + clip))
+    return -(gain * valid).sum() / total
+
+
 # ---------------------------------------------------------------- optimiser
 class MasterAdamW:
     """AdamW on FP32 copies of the weights; the model keeps its own type (BF16) for both passes.
@@ -329,6 +349,31 @@ def rewards_of(task, which, batch):
     return [task.reward(q, tokens[r][valid[r]].tolist(), bool(ended[r])) for r, q in enumerate(which)]
 
 
+def slices(first, last, size):
+    return [slice(a, min(a + size, last)) for a in range(first, last, size)]
+
+
+@torch.no_grad()
+def score_all(model, routes, batch, parts, args):
+    """The trainer's log-probs of the whole batch, in the same micro-batches as the updates."""
+    result = torch.zeros_like(batch["logp"])
+    for part in parts:
+        for rows in slices(part.start, part.stop, args.micro_batch):
+            logp, _, _ = score(model, routes, batch, rows, replay=args.arm == "replay")
+            result[rows, :logp.shape[1]] = logp
+    return result
+
+
+def gate(step, what, trainer, sampler, valid):
+    """The invariant arm's promise: the same bits. Returns the number of tokens compared."""
+    differ = (trainer != sampler) & valid
+    if differ.any():
+        largest = float((trainer - sampler)[valid].abs().max())
+        print(f"GATE: step {step}, {what}: the invariant arm's log-probs differ, largest {largest}", flush=True)
+        raise SystemExit(4)
+    return int(valid.sum())
+
+
 def train_step(model, routes, optimiser, task, args, step, eos):
     """Sample, score, update. Returns the log line and the raw tensors."""
     which = [q for q in questions(len(task), step, args.questions, args.seed) for _ in range(args.group)]
@@ -338,44 +383,68 @@ def train_step(model, routes, optimiser, task, args, step, eos):
     t1 = _clock()
     rewards = torch.tensor(rewards_of(task, which, batch))
     advantage = advantages(rewards, args.group).to(model.device)
-    total = int(batch["valid"].sum())
-    trainer = torch.zeros_like(batch["logp"])
-    flips = []
+    sampler, valid = batch["logp"], batch["valid"]
+    parts = slices(0, len(which), len(which) // args.parts)
+    clipped, checked = args.objective == "clipped", 0
+    if clipped and args.arm == "invariant" and step % args.check_every == 0:
+        checked = gate(step, "whole batch", score_all(model, routes, batch, parts, args), sampler, valid)
     t2 = _clock()
-    for first in range(0, len(which), args.micro_batch):
-        rows = slice(first, first + args.micro_batch)
-        logp, valid, differ = score(model, routes, batch, rows, replay=args.arm == "replay")
-        sampler = batch["logp"][rows, :logp.shape[1]]
-        loss_of(args.arm, logp, sampler, advantage[rows], valid, total, args.cap).backward()
-        trainer[rows, :logp.shape[1]] = logp.detach()
-        flips.append(differ * logp.shape[0])
+    old = score_all(model, routes, batch, parts, args) if clipped and args.arm in ("stock", "replay") else sampler
     t3 = _clock()
-    valid = batch["valid"]
-    gap = (trainer - batch["logp"])[valid]
+    trainer, line, updates, update_s = torch.zeros_like(sampler), {}, [], 0.0
+    for part in parts:
+        total, flips = int(valid[part].sum()), 0.0
+        for rows in slices(part.start, part.stop, args.micro_batch):
+            logp, real, differ = score(model, routes, batch, rows, replay=args.arm == "replay")
+            width = logp.shape[1]
+            if clipped:
+                loss = clipped_loss(logp, old[rows, :width], advantage[rows], real, total, args.clip)
+            else:
+                loss = loss_of(args.arm, logp, sampler[rows, :width], advantage[rows], real, total, args.cap)
+            loss.backward()
+            trainer[rows, :width] = logp.detach()
+            flips += differ * logp.shape[0]
+        if part.start == 0:  # the weights are still the sampler's
+            gap = (trainer[part] - sampler[part])[valid[part]]
+            ratio = gap.double().exp()
+            line = {"gap_mean": float(gap.abs().mean()), "gap_max": float(gap.abs().max()),
+                    "equal": float((gap == 0).float().mean()), "kl": float(-gap.mean()), "ratio_max": float(ratio.max()),
+                    "ratio_min": float(ratio.min()), "outside": float(((ratio - 1).abs() > args.clip).double().mean()),
+                    "flips": flips / (part.stop - part.start), "compared": len(gap)}
+            if args.arm == "invariant":
+                checked = max(checked, gate(step, "first part", trainer[part], sampler[part], valid[part]))
+        since = (trainer[part] - old[part])[valid[part]].double()
+        t4 = _clock()
+        norm = optimiser.step()
+        update_s += _clock() - t4
+        updates.append({"grad_norm": norm, "signal": bool(advantage[part].any()), "kl": float(-since.mean()),
+                        "same": float((since == 0).double().mean()),  # tokens whose ratio is exactly 1
+                        "clipped": float(((since.exp() - 1).abs() > args.clip).double().mean())})
+    t5 = _clock()
     line = {"step": step, "reward": float(rewards.mean()), "ended": float(batch["ended"].float().mean()),
-            "tokens": total, "length": total / len(which), "gap_mean": float(gap.abs().mean()),
-            "gap_max": float(gap.abs().max()), "equal": float((gap == 0).float().mean()), "kl": float(-gap.mean()),
-            "ratio_max": float(gap.max().exp()), "ratio_min": float(gap.min().exp()),
-            "flips": sum(flips) / len(which), "useful_groups": float((rewards.view(-1, args.group).std(1) > 0).float().mean())}
-    if args.arm == "invariant" and line["gap_max"] != 0:
-        print(f"GATE: step {step}: the invariant arm's log-probs differ, largest {line['gap_max']}", flush=True)
-        raise SystemExit(4)
-    line["grad_norm"] = optimiser.step()
-    t4 = _clock()
-    line.update(sample_s=t1 - t0, train_s=t3 - t2, update_s=t4 - t3)
+            "tokens": int(valid.sum()), "length": int(valid.sum()) / len(which), **line, "checked": checked,
+            "useful_groups": float((rewards.view(-1, args.group).std(1) > 0).float().mean()),
+            "grad_norm": sum(u["grad_norm"] for u in updates) / len(updates), "updates": updates,
+            "sample_s": t1 - t0, "recompute_s": t3 - t2 if old is not sampler else 0.0,
+            "train_s": t5 - t3 - update_s, "update_s": update_s}
     if torch.cuda.is_available():
         line["peak_gib"] = torch.cuda.max_memory_allocated() / 2 ** 30
-    raw = {"questions": which, "rewards": rewards, "trainer_logp": trainer.cpu(), "sampler_logp": batch["logp"].cpu(),
+    raw = {"questions": which, "rewards": rewards, "trainer_logp": trainer.cpu(), "sampler_logp": sampler.cpu(),
            "tokens": batch["tokens"].to(torch.int32).cpu(), "valid": valid.cpu()}
+    if old is not sampler:
+        raw["old_logp"] = old.cpu()
     return line, raw
 
 
-def evaluate(model, routes, task, args, eos):
-    """Greedy accuracy on the first --eval-questions test questions."""
-    count, right = min(args.eval_questions, len(task)), []
+def evaluate(model, routes, task, args, eos, step):
+    """Greedy accuracy on the first --eval-questions test questions; keeps the answers."""
+    count, right, answers = min(args.eval_questions, len(task)), [], []
     for first in range(0, count, args.eval_batch):
         which = list(range(first, min(first + args.eval_batch, count)))
-        right += rewards_of(task, which, sample(model, routes, [task.prompt(q) for q in which], args.new_tokens, eos))
+        batch = sample(model, routes, [task.prompt(q) for q in which], args.new_tokens, eos)
+        right += rewards_of(task, which, batch)
+        answers += [tokens[valid].to(torch.int32) for tokens, valid in zip(batch["tokens"].cpu(), batch["valid"].cpu())]
+    torch.save(answers, os.path.join(args.out, "evals", f"{step:05d}.pt"))
     return {"accuracy": sum(right) / count, "questions": count, "right": [int(r) for r in right]}
 
 
@@ -385,7 +454,8 @@ FREE = {"steps", "out", "checkpoint_every", "stop_after"}
 
 def train(model, task, test, args, eos):
     """The whole run; continues from latest.pt if there is one, and does nothing if the run is complete."""
-    os.makedirs(os.path.join(args.out, "steps"), exist_ok=True)
+    for folder in ("steps", "evals"):
+        os.makedirs(os.path.join(args.out, folder), exist_ok=True)
     config = {k: v for k, v in vars(args).items() if k not in FREE}
     path = os.path.join(args.out, "config.json")
     if os.path.exists(path):
@@ -410,11 +480,12 @@ def train(model, task, test, args, eos):
     def write(line):
         with open(log, "a") as f:
             f.write(json.dumps(line) + "\n")
-        print(json.dumps({k: round(v, 5) if isinstance(v, float) else v for k, v in line.items() if k != "right"}), flush=True)
+        short = {k: round(v, 5) if isinstance(v, float) else v for k, v in line.items() if k not in ("right", "updates")}
+        print(json.dumps(short), flush=True)
 
     for step in range(start, args.steps):
         if args.eval_every and step % args.eval_every == 0:
-            write({"step": step, **evaluate(model, routes, test, args, eos)})
+            write({"step": step, **evaluate(model, routes, test, args, eos, step)})
         line, raw = train_step(model, routes, optimiser, task, args, step, eos)
         torch.save(raw, os.path.join(args.out, "steps", f"{step:05d}.pt"))
         write(line)
@@ -424,7 +495,7 @@ def train(model, task, test, args, eos):
         if args.stop_after and step + 1 >= args.stop_after:
             return model  # for tests: an interrupted run
     if args.eval_every:
-        write({"step": args.steps, **evaluate(model, routes, test, args, eos)})
+        write({"step": args.steps, **evaluate(model, routes, test, args, eos, args.steps)})
     open(finished, "w").close()
     if os.path.exists(latest):  # the FP32 weights and moments, 83 GB for OLMoE
         os.remove(latest)
@@ -436,7 +507,8 @@ def arguments(argv=None):
     p.add_argument("--model", required=True)
     p.add_argument("--train", required=True)
     p.add_argument("--test", required=True)
-    p.add_argument("--arm", choices=ARMS, required=True)
+    p.add_argument("--objective", choices=ARMS, default="likelihood")
+    p.add_argument("--arm", choices=sorted({arm for arms in ARMS.values() for arm in arms}), required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--steps", type=int, default=200)
@@ -446,12 +518,20 @@ def arguments(argv=None):
     p.add_argument("--micro-batch", type=int, default=8, help="sequences per backward pass")
     p.add_argument("--lr", type=float, default=1e-6)
     p.add_argument("--cap", type=float, default=2.0, help="largest weight of the corrected arm")
+    p.add_argument("--parts", type=int, default=1, help="updates per batch, each on its own questions (clipped)")
+    p.add_argument("--clip", type=float, default=0.2, help="the ratio is clipped to 1 +- this (clipped)")
+    p.add_argument("--check-every", type=int, default=20, help="steps between checks of the whole batch (invariant)")
     p.add_argument("--eval-every", type=int, default=20)
     p.add_argument("--eval-questions", type=int, default=512)
     p.add_argument("--eval-batch", type=int, default=128)
     p.add_argument("--checkpoint-every", type=int, default=50)
     p.add_argument("--stop-after", type=int, default=0, help=argparse.SUPPRESS)
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    if args.arm not in ARMS[args.objective]:
+        p.error(f"the {args.objective} objective has the arms {', '.join(ARMS[args.objective])}")
+    if args.questions % args.parts or (args.parts > 1 and args.objective != "clipped"):
+        p.error("--parts must divide --questions and needs the clipped objective")
+    return args
 
 
 def main():

@@ -1,8 +1,9 @@
-"""Tables and figure of the training experiment (moe_grpo.py, step 4 of docs/results_checklist.md).
+"""Tables and figure of the training experiments (moe_grpo.py, steps 4 and 6 of docs/results_checklist.md).
 
 Primary result: greedy test accuracy after the last step, each arm minus `stock`, paired by seed and by question.
 The interval resamples seeds and questions together; with k arms compared, each interval is at 1 - 0.05/k.
-A handful of seeds is few for a bootstrap, so every seed's difference is printed as well.
+A handful of seeds is few for a bootstrap, so every seed's difference is printed as well. Secondary, with the
+clipped objective: `invariant` minus `direct`, which differ only in whether the sampler's log-probs are exact.
 
 Usage: python3 tools/grpo_report.py <folder with <arm>_s<seed>/>   -> <folder>/grpo.md, grpo.json, grpo.png
 """
@@ -13,7 +14,8 @@ import sys
 
 import numpy as np
 
-ARMS = ("stock", "corrected", "invariant", "replay")
+COLOURS = {"stock": "#555555", "corrected": "#c77700", "direct": "#b0413e", "invariant": "#1f6fb4", "replay": "#3a8f5c"}
+ARMS = tuple(COLOURS)
 PER_RUN = {"arm", "seed", "out"}
 
 
@@ -74,6 +76,10 @@ def compare(runs):
             d = np.stack([last[arm, s] - last["stock", s] for s in shared])
             result[arm]["against_stock"] = {"per_seed": d.mean(1).tolist(), "level": 1 - 0.05 / len(others),
                                             "interval": interval(d, 1 - 0.05 / len(others))}
+    both = [s for a, s in runs if a == "direct" and ("invariant", s) in runs]
+    if both:
+        d = np.stack([last["invariant", s] - last["direct", s] for s in both])
+        result["invariant"]["against_direct"] = {"per_seed": d.mean(1).tolist(), "level": 0.95, "interval": interval(d)}
     return result
 
 
@@ -86,12 +92,26 @@ def per_step(runs, arm):
                                     "sample_s", "train_s", "update_s")}}
 
 
+def per_update(runs, arm):
+    """What only the clipped objective has: how far the ratios are from 1."""
+    steps = [s for (a, _), r in runs.items() if a == arm for s in r["steps"]]
+    updates = [[s["updates"][i] for s in steps] for i in range(len(steps[0]["updates"]))]
+    return {"outside": float(np.mean([s["outside"] for s in steps])), "recompute_s": float(np.mean([s["recompute_s"] for s in steps])),
+            "checked": sum(s["checked"] for s in steps),
+            "clipped": [float(np.mean([u["clipped"] for u in one])) for one in updates],
+            "same_first": float(np.mean([u["same"] for u in updates[0]])),
+            "no_signal": float(np.mean([not u["signal"] for one in updates for u in one]))}
+
+
 def report(runs, config):
     result, points = compare(runs), lambda x: f"{100 * x:+.2f}"
     count, steps = runs[next(iter(runs))]["evals"][-1]["questions"], len(next(iter(runs.values()))["steps"])
+    clipped = config.get("objective") == "clipped"
     out = [f"### GRPO on {os.path.basename(config['model'])}, {steps} steps", "",
            f"{config['questions']} questions x {config['group']} samples per step, learning rate {config['lr']}, "
-           f"{count} held-out test questions, greedy.", "",
+           f"{count} held-out test questions, greedy.", *([] if not clipped else [
+               f"Clipped objective, ratio 1 +- {config['clip']}, {config['parts']} updates per batch on separate questions. "
+               "Log-prob gap, equal tokens and expert choices: first part of each batch, before any update."]), "",
            "Accuracy after the last step, in points; brackets: seeds and questions resampled.", ""]
     rows = []
     for arm, r in result.items():
@@ -103,6 +123,10 @@ def report(runs, config):
     level = next((100 * r["against_stock"]["level"] for r in result.values() if "against_stock" in r), 95)
     out += table(["arm", "seeds", "before training", "after, each seed", "gain [95%]", f"minus stock [{level:.1f}%]",
                   "minus stock, each seed"], rows)
+    if "against_direct" in result.get("invariant", {}):
+        d = result["invariant"]["against_direct"]
+        out += ["Secondary: `invariant` minus `direct` {} [{}, {}] (95%); each seed {}.".format(
+            *map(points, d["interval"]), " / ".join(map(points, d["per_seed"]))), ""]
     out += ["Per training step, mean over steps and seeds.", ""]
     each = {arm: per_step(runs, arm) for arm in result}
     out += table(["arm", "reward", "log-prob gap, mean", "largest", "tokens with equal log-prob", "expert choices changed",
@@ -110,7 +134,17 @@ def report(runs, config):
                  [[arm, f"{e['reward']:.4f}", f"{e['gap_mean']:.4g}", f"{e['gap_max']:.3g}", f"{100 * e['equal']:.2f}%",
                    f"{100 * e['flips']:.2f}%", f"{e['grad_norm']:.3g}", f"{e['length']:.0f}", f"{e['sample_s']:.1f}",
                    f"{e['train_s']:.1f}", f"{e['update_s']:.2f}", f"{e['peak_gib']:.0f}"] for arm, e in each.items()])
-    return "\n".join(out), {"config": config, "steps": steps, "arms": result, "per_step": each}
+    data = {"config": config, "steps": steps, "arms": result, "per_step": each}
+    if clipped:
+        data["per_update"] = {arm: per_update(runs, arm) for arm in result}
+        out += ["Ratios. Outside: p_trainer / p_sampler out of the clip range before any update. Clipped: p_now / p_old out of it.", ""]
+        out += table(["arm", "tokens outside", "tokens clipped, each update", "ratio exactly 1 at the first update",
+                      "updates without a signal", "recompute, s", "all, s per step", "tokens checked for equal bits"],
+                     [[arm, f"{100 * u['outside']:.3f}%", " / ".join(f"{100 * x:.3f}%" for x in u["clipped"]),
+                       f"{100 * u['same_first']:.2f}%", f"{100 * u['no_signal']:.1f}%", f"{u['recompute_s']:.2f}",
+                       f"{sum(each[arm][k] for k in ('sample_s', 'train_s', 'update_s')) + u['recompute_s']:.2f}",
+                       f"{u['checked']:,}"] for arm, u in data["per_update"].items()])
+    return "\n".join(out), data
 
 
 def figure(runs, path):
@@ -118,7 +152,7 @@ def figure(runs, path):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.8))
-    for arm, colour in zip(ARMS, ("#555555", "#c77700", "#1f6fb4", "#3a8f5c")):
+    for arm, colour in COLOURS.items():
         mine = [r for (a, _), r in sorted(runs.items()) if a == arm]
         if not mine:
             continue

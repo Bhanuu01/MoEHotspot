@@ -9,6 +9,7 @@ from helpers import mixtral_config, olmoe_config, qwen_config
 from transformers import AutoModelForCausalLM
 
 EOS = {5}
+EVERY_ARM = pytest.mark.parametrize("objective, arm", [(o, arm) for o, arms in grpo.ARMS.items() for arm in arms])
 MODELS = pytest.mark.parametrize("config", [olmoe_config, mixtral_config, qwen_config], ids=["olmoe", "mixtral", "qwen"])
 
 
@@ -32,7 +33,8 @@ class Toy:
 
 def options(out, arm, **changes):
     values = dict(model="tiny", train="", test="", arm=arm, out=str(out), seed=0, steps=3, questions=2, group=3, new_tokens=8,
-                  micro_batch=4, lr=1e-3, cap=2.0, eval_every=0, eval_questions=5, eval_batch=3, checkpoint_every=0, stop_after=0)
+                  micro_batch=4, lr=1e-3, cap=2.0, eval_every=0, eval_questions=5, eval_batch=3, checkpoint_every=0, stop_after=0,
+                  objective="likelihood", parts=1, clip=0.2, check_every=20)
     return argparse.Namespace(**{**values, **changes})
 
 
@@ -179,6 +181,92 @@ def test_weights_of_the_corrected_arm():
         assert torch.allclose(grad(arm), torch.full((1, 3), -0.5))
 
 
+def test_clipped_loss_by_hand():
+    """Outside the range the gradient is zero where the advantage pushes further out, and whole where it pushes back."""
+    ratio = torch.tensor([[1.0, 1.1, 1.5, 0.5, 1.5]])
+    logp = ratio.log().requires_grad_()
+    valid = torch.tensor([[True, True, True, True, False]])
+    for advantage, kept, value in ((2.0, [1.0, 1.1, 0, 0.5, 0], 1 + 1.1 + 1.2 + 0.5), (-2.0, [1.0, 1.1, 1.5, 0, 0], 1 + 1.1 + 1.5 + 0.8)):
+        loss = grpo.clipped_loss(logp, torch.zeros(1, 5), torch.tensor([advantage]), valid, 4, 0.2)
+        assert loss.item() == pytest.approx(-advantage * value / 4)
+        assert torch.allclose(torch.autograd.grad(loss, logp)[0], -advantage / 4 * torch.tensor([kept]))
+
+
+def planted(monkeypatch, change):
+    """Lets ``change`` edit what the sampler returns."""
+    real = grpo.sample
+
+    def sample(*args, **kwargs):
+        batch = real(*args, **kwargs)
+        change(batch)
+        return batch
+    monkeypatch.setattr(grpo, "sample", sample)
+
+
+@pytest.mark.parametrize("arm", ["stock", "direct"])
+def test_the_updates_of_a_step_are_ppos(arm, device, monkeypatch, tmp_path):
+    """Two steps of three updates against plain PPO: one sequence at a time without padding, PyTorch's AdamW.
+
+    The sampler's log-probs are shifted far enough to clip tokens: ``direct`` must use them, ``stock`` must not.
+    """
+    torch.manual_seed(7)
+    shift, batches = torch.rand(64, 64).to(device) - 0.5, []
+
+    def change(batch):
+        batch["logp"] = batch["logp"] + shift[:batch["logp"].shape[0], :batch["logp"].shape[1]]
+        batches.append(batch)
+    planted(monkeypatch, change)
+    model, reference = (tiny(device, dtype=torch.float32) for _ in range(2))
+    grpo.prepare(model, arm), grpo.prepare(reference, arm)
+    args = options(tmp_path, arm, objective="clipped", parts=3, questions=3, group=4, micro_batch=3)
+    routes, ours = grpo.Routes(model), grpo.MasterAdamW(model, args.lr)
+    theirs, clipped = torch.optim.AdamW(reference.parameters(), lr=args.lr, weight_decay=0.0), 0
+
+    def logps(row, batch):
+        prompt, tokens = batch["ids"][row][batch["mask"][row] == 1], batch["tokens"][row][batch["valid"][row]]
+        logits = reference(torch.cat([prompt, tokens])[None]).logits[0, len(prompt) - 1:-1]
+        return logits.log_softmax(-1).gather(-1, tokens[:, None])[:, 0]
+
+    for step in range(2):
+        line, raw = grpo.train_step(model, routes, ours, Toy(), args, step, EOS)
+        batch, advantage = batches[-1], grpo.advantages(raw["rewards"], 4).to(device)
+        with torch.no_grad():
+            old = [logps(r, batch) if arm == "stock" else batch["logp"][r][batch["valid"][r]] for r in range(12)]
+        for part in range(3):
+            rows, loss = range(4 * part, 4 * part + 4), 0
+            for r in rows:
+                ratio = (logps(r, batch) - old[r]).exp()
+                clipped += int(((ratio - 1).abs() > 0.2).sum())
+                loss = loss + torch.max(-advantage[r] * ratio, -advantage[r] * ratio.clamp(0.8, 1.2)).sum()
+            (loss / sum(len(old[r]) for r in rows)).backward()
+            norm = torch.nn.utils.clip_grad_norm_(reference.parameters(), 1.0)
+            theirs.step(), theirs.zero_grad()
+            assert line["updates"][part]["grad_norm"] == pytest.approx(float(norm), rel=2e-3)
+        for a, b in zip(model.parameters(), reference.parameters()):
+            assert torch.allclose(a, b, atol=2e-5)
+    assert clipped > 20 or arm == "stock"
+    assert ("old_logp" in raw) == (arm == "stock") and [u["same"] == 1 for u in line["updates"]] == [arm == "stock", False, False]
+
+
+def test_with_one_part_and_equal_log_probs_both_objectives_are_the_same(device, tmp_path):
+    """The first update has ratio 1 everywhere, where the clipped gradient is the likelihood's."""
+    weights = [list(grpo.train(tiny(device), Toy(), Toy(), options(tmp_path / o, "invariant", steps=1, objective=o), EOS).parameters())
+               for o in grpo.ARMS]
+    start = list(tiny(device).parameters())
+    assert any(not torch.equal(a, s) for a, s in zip(weights[0], start))
+    assert all(torch.allclose(a, b, atol=1e-6) for a, b in zip(*weights))
+
+
+def test_which_arms_score_the_batch_again_and_replay(device, monkeypatch, tmp_path):
+    calls, real = [], grpo.score
+    monkeypatch.setattr(grpo, "score", lambda *a, replay=False: calls.append((replay, torch.is_grad_enabled())) or real(*a, replay=replay))
+    for arm, again in (("stock", 2), ("direct", 0), ("invariant", 2), ("replay", 2)):  # invariant: the check of step 0
+        calls.clear()
+        grpo.train(tiny(device), Toy(), Toy(), options(tmp_path / arm, arm, steps=2, objective="clipped", parts=2), EOS)
+        steps = 1 if arm == "invariant" else 2
+        assert sorted(calls) == sorted([(arm == "replay", False)] * again * steps + [(arm == "replay", True)] * 4)
+
+
 def test_gradient_is_the_policy_gradient_whatever_the_micro_batch(device):
     """Against a plain FP32 computation, one sequence at a time without padding."""
     model = grpo.prepare(tiny(device, dtype=torch.float32), "stock")
@@ -251,17 +339,25 @@ def lines(out):
     return [json.loads(line) for line in open(out / "log.jsonl")]
 
 
-@pytest.mark.parametrize("arm", grpo.ARMS)
-def test_every_arm_runs_and_records(arm, device, tmp_path):
-    args = options(tmp_path, arm, steps=2, eval_every=2)
+@EVERY_ARM
+def test_every_arm_runs_and_records(objective, arm, device, tmp_path):
+    parts = 2 if objective == "clipped" else 1
+    args = options(tmp_path, arm, steps=2, eval_every=2, objective=objective, parts=parts, check_every=2)
     grpo.train(tiny(device), Toy(), Toy(), args, EOS)
     log = lines(tmp_path)
     assert [("accuracy" in line, line["step"]) for line in log] == [(True, 0), (False, 0), (False, 1), (True, 2)]
     for line in log[1:3]:
         raw = torch.load(tmp_path / "steps" / f"{line['step']:05d}.pt", weights_only=True)
-        gap = (raw["trainer_logp"] - raw["sampler_logp"])[raw["valid"]].abs()
-        assert float(gap.max()) == pytest.approx(line["gap_max"]) and line["grad_norm"] > 0
-        assert arm != "invariant" or (line["gap_max"] == line["flips"] == 0 and line["equal"] == 1)
+        first = slice(0, 6 // parts)
+        gap = (raw["trainer_logp"] - raw["sampler_logp"])[first][raw["valid"][first]].abs()
+        assert float(gap.max()) == pytest.approx(line["gap_max"]) and line["grad_norm"] > 0 and line["compared"] == len(gap)
+        assert len(line["updates"]) == parts and (line["recompute_s"] > 0) == ("old_logp" in raw)
+        assert ("old_logp" in raw) == (objective == "clipped" and arm in ("stock", "replay"))
+        assert arm != "invariant" or (line["gap_max"] == line["flips"] == line["outside"] == 0 and line["equal"] == 1)
+        everything = objective == "likelihood" or line["step"] == 0
+        assert line["checked"] == (0 if arm != "invariant" else line["tokens"] if everything else line["compared"])
+    answers = torch.load(tmp_path / "evals" / "00002.pt", weights_only=True)
+    assert sum(Toy().reward(i, a.tolist(), True) for i, a in enumerate(answers)) / 5 == pytest.approx(log[3]["accuracy"])
 
 
 def test_the_arms_see_the_same_questions_and_first_samples(device, tmp_path):
@@ -273,6 +369,29 @@ def test_the_arms_see_the_same_questions_and_first_samples(device, tmp_path):
     assert torch.equal(raw["stock"]["tokens"], raw["corrected"]["tokens"]) and torch.equal(raw["stock"]["tokens"], raw["replay"]["tokens"])
 
 
+def test_the_check_of_the_whole_batch_sees_every_part(device, tmp_path, monkeypatch):
+    """One token of the last part differs: the first part's comparison cannot see it, the whole batch's does."""
+    def change(batch):
+        batch["logp"][-1, 0] += 1e-6 + batch["logp"][-1, 0].abs() * 1e-6
+    planted(monkeypatch, change)
+    args = options(tmp_path, "invariant", objective="clipped", parts=2, check_every=2)
+    model = grpo.prepare(tiny(device), "invariant")
+    routes, optimiser = grpo.Routes(model), grpo.MasterAdamW(model, 1e-3)
+    line, _ = grpo.train_step(model, routes, optimiser, Toy(), args, 1, EOS)
+    assert line["checked"] == line["compared"] < line["tokens"]
+    with pytest.raises(SystemExit) as stop:
+        grpo.train_step(model, routes, optimiser, Toy(), args, 2, EOS)
+    assert stop.value.code == 4
+
+
+@pytest.mark.parametrize("wrong", ["--arm direct", "--arm corrected --objective clipped", "--arm stock --parts 4",
+                                   "--arm stock --objective clipped --parts 3"])
+def test_settings_that_make_no_sense_are_refused(wrong, capsys):
+    with pytest.raises(SystemExit):
+        grpo.arguments("--model m --train a --test b --out o".split() + wrong.split())
+    assert "objective" in capsys.readouterr().err.splitlines()[-1]
+
+
 def test_the_gate_stops_an_invariant_arm_that_is_not(device, tmp_path, monkeypatch):
     from moehotspot import invariant
     exact = invariant.linear
@@ -280,6 +399,14 @@ def test_the_gate_stops_an_invariant_arm_that_is_not(device, tmp_path, monkeypat
     with pytest.raises(SystemExit) as stop:
         grpo.train(tiny(device), Toy(), Toy(), options(tmp_path, "invariant"), EOS)
     assert stop.value.code == 4
+
+
+def test_an_interrupted_clipped_run_continues_bit_for_bit(device, tmp_path):
+    how = dict(steps=4, objective="clipped", parts=2)
+    whole = grpo.train(tiny(device), Toy(), Toy(), options(tmp_path / "a", "stock", **how), EOS)
+    grpo.train(tiny(device), Toy(), Toy(), options(tmp_path / "b", "stock", checkpoint_every=2, stop_after=3, **how), EOS)
+    resumed = grpo.train(tiny(device), Toy(), Toy(), options(tmp_path / "b", "stock", checkpoint_every=2, **how), EOS)
+    assert all(torch.equal(a, b) for a, b in zip(whole.parameters(), resumed.parameters()))
 
 
 def test_an_interrupted_run_continues_bit_for_bit(device, tmp_path):
@@ -299,8 +426,10 @@ def test_an_interrupted_run_continues_bit_for_bit(device, tmp_path):
         grpo.train(tiny(device), Toy(), Toy(), options(tmp_path / "b", "stock", lr=2e-3), EOS)
 
 
-def test_training_raises_the_reward(device, tmp_path):
-    args = options(tmp_path, "stock", steps=40, questions=5, group=8, micro_batch=40, lr=3e-3)
+@pytest.mark.parametrize("how", [{}, {"objective": "clipped", "parts": 5, "steps": 12}], ids=["likelihood", "clipped"])
+def test_training_raises_the_reward(how, device, tmp_path):
+    args = options(tmp_path, "stock", **{**dict(steps=40, questions=5, group=8, micro_batch=40, lr=3e-3), **how})
     grpo.train(tiny(device), Toy(), Toy(), args, {96})
     reward = [line["reward"] for line in lines(tmp_path)]
-    assert sum(reward[:5]) / 5 < 0.5 and sum(reward[-5:]) / 5 > 0.7, reward
+    before = reward[:1] if how else reward[:5]  # five updates a step move faster
+    assert sum(before) / len(before) < 0.5 and sum(reward[-5:]) / 5 > 0.7, reward
