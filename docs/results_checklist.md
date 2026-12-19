@@ -177,6 +177,9 @@ does it cost accuracy, since it changes which experts run? Written before the ru
 
 | Needed | State |
 |---|---|
-| Tests | |
-| Both breakdowns, closure with everything switched 64 of 64 | |
-| Accuracy of three runs | |
+| Tests | 52 passed on the GPU |
+| Both breakdowns, closure with everything switched 64 of 64 | Done (27170800); 64 of 64 with both routers |
+| Accuracy of three runs | Done |
+
+Result (section 143): the expectation was wrong. 14.58% changed choices become 12.50%, not about 6%, and the log-prob
+difference is 0.90x [0.80, 1.02]. Not adopted.

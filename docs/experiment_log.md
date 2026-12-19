@@ -4253,3 +4253,20 @@ Sections 130, 132 and 133 ran both without their tuning. Commit 3c90252, `jobs/q
 **Against the vLLM engine.** The Mixtral prompts are the ones of job 27023081 (token ids compared at all six batches). Ours with the folded cache takes 1.29, 1.12, 1.07, 1.11, 1.14, 1.15 times the engine's time per token at batch 1, 4, 16, 32, 64, 128. The runs are from different jobs. 32 layers of vLLM's kernel are 22.0 ms of its 25.9 ms step at batch 128, and of ours 22.6 of 29.9 ms: on Mixtral most of the engine's lead is outside the expert layer. This split does not hold for Qwen3, where our engine runs used filler text.
 
 **Limits.** One H200. SonicMoE is the version Transformers 5.22.2 loads (`kernels-community/sonic-moe`, revision `ep-support`, version 3); newer Transformers asks for version 4, not tested. Decoding only: no training, no large batches.
+
+## 143. Job 27170800: Qwen3's router ties are not why its expert choices change (2026-12-19)
+
+Section 137: 11.83% of Qwen3's expert choices (position, layer) are ties between BF16 router logits (11.87% up to the first EOS, the positions used below), and 59.7% of the choices that change between one pass and decoding have a tie. If the ties caused those changes, choosing from FP32 logits should remove them and leave about 6%. Commit 3e723c3, `jobs/run_router_ties.sbatch`, H200, 05:27-06:20. Plan written before the run: `docs/results_checklist.md`, step 8. Results: `results/router_ties/` (`moe_router_ties.py`).
+
+Same 64 sequences and tokens for both routers, up to the first EOS; 386,832 choices. Stock's numbers equal section 137's bit for bit.
+
+| router | changed choices % | mean abs log-prob difference | tokens outside 0.8-1.2 % | choices with a tie % | difference left with replayed choices |
+|---|---|---|---|---|---|
+| BF16 (stock) | 14.58 [14.05, 15.09] | 1.20e-2 [1.04e-2, 1.37e-2] | 1.75 | 11.87 | 0.50x [0.45, 0.55] |
+| FP32 | 12.50 [11.94, 13.05] | 1.08e-2 [9.44e-3, 1.22e-2] | 1.44 | 0.00 | 0.54x [0.49, 0.61] |
+
+- **The prediction was wrong.** All ties are gone, but only 2.08 [1.84, 2.31] points of the changed choices, not about 8. The log-prob difference is 0.90x [0.80, 1.02] of stock's, so a reduction is not shown. A tie marks two experts that are close; without the rounding they are still close, and the differences arriving from the layers below still swap them. At the choices that change with the FP32 router the margin between the last chosen and the first rejected logit is 0.011 (median), over all choices 0.047.
+- **It adds a cause.** With stock's router, switching the dense layers and norms to decode arithmetic makes 64 of 64 sequences equal. With the FP32 router it makes 2 of 64 output logits equal and leaves 4.25% changed choices: the FP32 product also depends on the number of rows, which the rounding to BF16 had hidden. With everything switched 64 of 64 are equal again.
+- **Accuracy** (greedy, all 1,319 GSM8K test questions): stock 1,245 right (94.39%), stock in batches of 96 instead of 128 1,246 (94.47%), FP32 router 1,253 (95.00%). Against stock the FP32 router wins 16 questions and loses 8 (sign test p = 0.15): no loss seen, no gain shown. Its answers differ in some token on 767 questions; another batch size alone changes 286.
+
+Decision: not adopted. Removing the differences at their source (sections 134-139) closes the gap; a finer router does not. One model, one task, no training with this router.

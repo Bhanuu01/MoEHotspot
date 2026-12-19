@@ -205,6 +205,7 @@ def test_route_sort_is_the_stable_sort(routes, experts, method, device):
     ids=lambda case: f"{case[0]}-{case[1]}-{case[2] or 'plain'}")
 def test_dispatch_falls_back_to_stock_outside_the_kernels_range(case, device, monkeypatch):
     name, rows, change, kernels_run = case
+    monkeypatch.setattr(experts, "stock_depends_on_rows", lambda device: False)  # the rule of an H200, on any GPU
     block = moe_block((mixtral_config if name == "mixtral" else qwen_config)(), device)
     x, ids, gates = rows_for(block, rows, device)
     calls = []
