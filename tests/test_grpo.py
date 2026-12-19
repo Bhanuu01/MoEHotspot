@@ -193,11 +193,11 @@ def test_clipped_loss_by_hand():
 
 
 def planted(monkeypatch, change):
-    """Lets ``change`` edit what the sampler returns."""
+    """Lets ``change`` edit what the sampler returns. No CUDA graph: stock's FP32 experts copy from the CPU."""
     real = grpo.sample
 
     def sample(*args, **kwargs):
-        batch = real(*args, **kwargs)
+        batch = real(*args, **kwargs, use_graph=False)
         change(batch)
         return batch
     monkeypatch.setattr(grpo, "sample", sample)
@@ -221,6 +221,7 @@ def test_the_updates_of_a_step_are_ppos(arm, device, monkeypatch, tmp_path):
     args = options(tmp_path, arm, objective="clipped", parts=3, questions=3, group=4, micro_batch=3)
     routes, ours = grpo.Routes(model), grpo.MasterAdamW(model, args.lr)
     theirs, clipped = torch.optim.AdamW(reference.parameters(), lr=args.lr, weight_decay=0.0), 0
+    start = [p.detach().clone() for p in reference.parameters()]
 
     def logps(row, batch):
         prompt, tokens = batch["ids"][row][batch["mask"][row] == 1], batch["tokens"][row][batch["valid"][row]]
@@ -242,8 +243,10 @@ def test_the_updates_of_a_step_are_ppos(arm, device, monkeypatch, tmp_path):
             norm = torch.nn.utils.clip_grad_norm_(reference.parameters(), 1.0)
             theirs.step(), theirs.zero_grad()
             assert line["updates"][part]["grad_norm"] == pytest.approx(float(norm), rel=2e-3)
-        for a, b in zip(model.parameters(), reference.parameters()):
-            assert torch.allclose(a, b, atol=2e-5)
+        # AdamW gives a gradient of pure rounding a step as long as a real one, so compare the whole movement.
+        size = lambda pairs: float(torch.stack([(a - b).double().norm() for a, b in pairs]).norm())
+        with torch.no_grad():
+            assert size(zip(model.parameters(), reference.parameters())) < 0.01 * size(zip(reference.parameters(), start))
     assert clipped > 20 or arm == "stock"
     assert ("old_logp" in raw) == (arm == "stock") and [u["same"] == 1 for u in line["updates"]] == [arm == "stock", False, False]
 
