@@ -30,6 +30,8 @@ name is the Slurm job id. Every number in `docs/experiment_log.md` is computed f
 | `router_ties/` | 143 | Qwen3's expert choices from BF16 and from FP32 router logits: changed choices, log-prob gap, accuracy (`ties.md`) | **final** |
 | `other_gpu/` | 144 | OLMoE on an A100 and an L40S, with the H200 for comparison: equality suites, stock control, stress test, matmuls by shape | **final** |
 | `grpo_clipped/` | 145 | GRPO on OLMoE with the clipped objective, 4 arms x 5 seeds x 200 steps: per-step logs, table and figure (`grpo.md`) | **final** |
+| `gpu_types/` | 146 | OLMoE on an H100 and a B200 (with its failed first run) and Qwen3 on an A100: equality suites, stress test, stock control; bits across GPU types (`bits_olmoe.md`, `bits_qwen.md`) | **final** |
+| `exact_scale/` | 147 | sampler against trainer over more than a million sampled tokens per model, three models: one line per round, and the stock control | **final** |
 | `fused_tune_26360965/` | 94 | launch-config sweep of the fused kernels (source of the tuned configs) | report |
 | `bigbatch_26365263/` | 96 | batch 32-128 gates, per-layer vs vLLM, end to end | report (per-layer at 33-128 superseded by 104) |
 | `rows_26364746/` | 96, 97 | per-layer sweep 1-2048 rows incl. vLLM; cost-model fits | report |

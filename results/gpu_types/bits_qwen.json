@@ -1,0 +1,38 @@
+{
+ "env": {
+  "h200": {
+   "gpu": "NVIDIA H200",
+   "torch": "2.15.0+cu134",
+   "triton": "3.9.0",
+   "transformers": "5.22.2"
+  },
+  "a100": {
+   "gpu": "NVIDIA A100-SXM4-80GB",
+   "torch": "2.15.0+cu134",
+   "triton": "3.9.0",
+   "transformers": "5.22.2"
+  }
+ },
+ "pairs": {
+  "h200 / a100": {
+   "stock": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.544921875,
+    "logp_gap_mean": 0.013672524025950183,
+    "logp_gap_max": 1.1795363426208496,
+    "experts_changed": 0.143534019510582
+   },
+   "kernels": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.545654296875,
+    "logp_gap_mean": 0.01498981562023002,
+    "logp_gap_max": 1.6989696025848389,
+    "experts_changed": 0.14281063988095238
+   }
+  }
+ }
+}

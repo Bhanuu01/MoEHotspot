@@ -210,7 +210,7 @@ recorded in a CUDA graph? So far OLMoE was timed only with the graph on both sid
 
 | Needed | H200 | A100 | L40S |
 |---|---|---|---|
-| Gate with the tuned setting | | | |
+| Gate with the tuned setting | passed (27189226) | passed (27189227) | passed (27189228) |
 | Loop and `generate()`, 3 processes | | | |
 | vLLM, 3 processes | | not run | not run |
 
@@ -229,10 +229,10 @@ same bits? A sampler and a trainer on different GPUs would need the second.
 
 | Needed | State |
 |---|---|
-| OLMoE on H100 | |
-| OLMoE on B200 | |
-| Qwen3 on A100 | |
-| Bits across five GPU types | |
+| OLMoE on H100 | passed (27189377) |
+| OLMoE on B200 | failed (27189669), kernel changed, passed (27193351); see below |
+| Qwen3 on A100 | passed (27189495) |
+| Bits across five GPU types | H200 = H100, with stock too; A100 = L40S with the invariant forward only; all other pairs differ (log section 146) |
 
 B200, first run (27189669): **failed.** The 294 tests and the stress test pass (0 mismatches against stock), and decoding
 equals one pass in every bit, but with misaligned rows it does not: 48 of 64 sequences in a padded one-pass batch, 45 of 64
@@ -245,7 +245,8 @@ B200, rerun (27192172): every suite passes, 64 of 64 sequences in every comparis
 tokens. **The explanation is not confirmed.** The changed kernel also gives other bits than before in plain one-pass scoring of
 whole sequences (17 of 64 sequences unchanged), where no tile has a block past a row's end, so the compiler builds the sum
 differently there. What exactly broke the equality on the B200 is open, and the fix rests on these suites alone.
-One of 300 tests failed for a reason of its own: it planted its fault in the branch the B200 does not use. Corrected.
+One of 300 tests failed for a reason of its own: it planted its fault in the branch the B200 does not use. Corrected; the
+third run (27193351, commit 146c7d6) passes every check.
 
 ## Step 11. Exactness at scale
 
@@ -265,8 +266,16 @@ sampler's batch? The suites so far used 64 sequences per model and fixed batches
 
 | Needed | OLMoE | Mixtral | Qwen3 |
 |---|---|---|---|
-| Control | | | |
-| At least 1.05 million tokens, long round included | | | |
+| Job, commit | 27192166, 76251f9 | 27192167, 76251f9 | 27194060, 8cd5e0f |
+| Control | differs, as it must | differs, as it must | differs, as it must |
+| Sequences | 6,176 | 5,664 | 5,152 |
+| Sampled tokens compared | 1,241,205 | 1,159,141 | 1,298,125 |
+| Positions whose router logits were compared | 3,372,824 | 3,841,175 | 3,450,372 |
+| Log-probs, output logits or router logits that differ | 0 | 0 | 0 |
+
+**Passed on all three models: 3,698,471 sampled tokens, 0 differences.** Qwen3's first job (27192168) stopped with an error in its
+third round, not a difference: one scoring batch had more than 2^31 output logits, over the matmul kernel's 32-bit offsets. Such
+calls now run in pieces of whole tiles, with the same bits (tested); the whole job was run again.
 
 ## Step 12. The exact sampler against vLLM
 

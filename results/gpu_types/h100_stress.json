@@ -1,0 +1,63 @@
+{
+ "model": "/scratch/sa9876/models/OLMoE-1B-7B-0924-Instruct",
+ "cases": 21184,
+ "elements": 1181024256,
+ "mismatches": [],
+ "by_part": {
+  "C real calls (stock range)": {
+   "cases": 64,
+   "elements": 12582912,
+   "mismatches": 0
+  },
+  "C real calls": {
+   "cases": 192,
+   "elements": 4063232,
+   "mismatches": 0
+  },
+  "B grouped_mm": {
+   "cases": 6144,
+   "elements": 207618048,
+   "mismatches": 0
+  },
+  "B grouped_mm (stock range)": {
+   "cases": 6144,
+   "elements": 610271232,
+   "mismatches": 0
+  },
+  "A grouped_mm": {
+   "cases": 832,
+   "elements": 28114944,
+   "mismatches": 0
+  },
+  "A grouped_mm (stock range)": {
+   "cases": 832,
+   "elements": 82640896,
+   "mismatches": 0
+  },
+  "B batched_mm": {
+   "cases": 6144,
+   "elements": 207618048,
+   "mismatches": 0
+  },
+  "A batched_mm": {
+   "cases": 832,
+   "elements": 28114944,
+   "mismatches": 0
+  }
+ },
+ "top_k": 8,
+ "gate_dtype": "torch.bfloat16",
+ "experts": 64,
+ "layers": 16,
+ "alone": {
+  "ours": [
+   11832,
+   0
+  ],
+  "stock": [
+   11832,
+   0
+  ]
+ },
+ "seconds": 34.46653962135315
+}

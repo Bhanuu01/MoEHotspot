@@ -4341,3 +4341,65 @@ Secondary: `invariant` minus `direct` -0.80 [-2.46, +0.88] (95%). A t interval o
 - **Cost.** `invariant` takes 5.22 s per step against 6.02 (0.85-0.88x in each seed): sampling 2.44 against 3.06 s, no recomputation (0.43 s), training pass 1.96 against 1.72 s. `direct` saves the recomputation too: 0.93-0.95x. So about half of the saving over `stock` needs no exactness, only the shortcut.
 
 **Limits.** One small model, one task, 128 answers per batch, learning rate 1e-6, 800 updates. Sampler and trainer share one process and one GPU; the published collapses had separate software and much larger models. On GPUs where stock's mismatch is larger (section 144) nothing was trained.
+
+## 146. H100, B200 and Qwen3 on an A100; bits across GPU types (2026-12-19)
+
+OLMoE on two more GPU types and a second model on an A100. Plan written before the runs: `docs/results_checklist.md`, step 10. Results: `results/gpu_types/`.
+
+| job | commit | what | state |
+|---|---|---|---|
+| 27189377 (H100) | a356c30 | OLMoE: package tests, stress test, equality suites, stock control | passed |
+| 27189669 (B200) | a356c30 | the same | **failed**: misaligned rows differ |
+| 27192172 (B200) | 76251f9 | the same, changed attention kernel | all suites pass; FAILED for one wrong test |
+| 27193351 (B200) | 146c7d6 | the same, test corrected | passed |
+| 27189495 (A100) | a356c30 | Qwen3-30B-A3B: equality suites, stock control | passed |
+
+**Equality, `kernels` mode.** On each, output and router logits are equal in every bit between one pass and decoding, alone, in batches of 16 and 64, shuffled, with a static cache and with the prompt in two parts (64 of 64 each), and at about 2,050 tokens (8 of 8). On the H100 and B200 the stress test finds 0 of 21,184 expert calls different from stock, and stock's rows do not depend on each other (0 of 11,832).
+
+**Stock on the same GPUs**, one pass against decoding, 64 sequences, log-prob of the most likely token:
+
+| | OLMoE, H100 | OLMoE, B200 | Qwen3, A100 |
+|---|---|---|---|
+| alone: sequences equal, mean difference | 28, 0.0021 | 26, 0.0023 | 0, 0.0095 |
+| batches of 16: sequences equal, mean difference | 4, 0.0140 | 0, 0.0141 | 0, 0.0089 |
+
+**The B200 failure.** With the kernel of every earlier result, decoding equalled one pass (64 of 64), but rows that do not start at a multiple of the tile did not: 48 of 64 sequences in padded one-pass batches of 16, 53 of 64 in batches of 64, 45 of 64 with the prompt in two parts, and at about 2,050 tokens 3 of 8 in batches of 4. Change: a key block that lies wholly past a row's end leaves the row's sums alone (`needs_guard`), on GPUs of other capability than 8 and 9 only. All suites then pass.
+
+The cause is **not** established. The change also alters the bits of plain one-pass scoring (17 of 64 sequences keep theirs), where no such block exists, so the compiler builds the whole sum differently. It may be that difference and not the guard that helps. The equality on a B200 rests on these suites; the million-token test (section 147) ran on H200s only.
+
+**Bits across GPU types.** The same 64 sequences, one pass, all output logits and router logits:
+
+| pair | stock | invariant |
+|---|---|---|
+| H200 and H100 | 64 of 64 equal | 64 of 64 equal |
+| A100 and L40S | 0 of 64, mean log-prob difference 0.0244 | 64 of 64 equal |
+| the eight other pairs of H200, H100, B200, A100, L40S | 0 of 64, 0.0152-0.0240 | 0 of 64, 0.0176-0.0221 |
+| Qwen3, H200 and A100 | 0 of 64, 0.0137 | 0 of 64, 0.0150 |
+
+So the invariant forward makes an A100 and an L40S agree, which stock does not, and changes nothing for the other pairs. A sampler and a trainer need GPUs of one of these groups. The differences across groups are of the size that batching alone causes in stock on one GPU (0.014 on the H200, there for the most likely token).
+
+**Limits.** No speed on these GPUs. Mixtral ran on the H200 only.
+
+## 147. Jobs 27192166, 27192167, 27194060: equality at scale (2026-12-19)
+
+Are sampler and trainer still equal in every bit over a million sampled tokens per model, while sequences join and leave the batch? Plan: `docs/results_checklist.md`, step 11. Script: `moe_exact_scale.py`. Results: `results/exact_scale/`. One H200 per model.
+
+The sampler decodes up to 128 sequences by continuous batching at temperature 1, with our expert kernels and the invariant forward. The trainer scores the finished sequences in shuffled padded batches, one pass, with stock's experts.
+
+| | OLMoE | Mixtral | Qwen3 |
+|---|---|---|---|
+| commit | 76251f9 | 76251f9 | 8cd5e0f |
+| sequences | 6,176 | 5,664 | 5,152 |
+| sampled tokens, log-prob and all output logits compared | 1,241,205 | 1,159,141 | 1,298,125 |
+| of these GSM8K / HumanEval / CNN-DailyMail / long prompts | 364,186 / 517,139 / 355,953 / 3,927 | 360,292 / 420,563 / 374,571 / 3,715 | 464,430 / 462,494 / 367,141 / 4,060 |
+| positions, router logits of all layers compared | 3,372,824 | 3,841,175 | 3,450,372 |
+| longest sequence | 4,009 | 8,104 | 8,104 |
+| **different** | **0** | **0** | **0** |
+| stock control: sampled tokens whose output logits differ | 16,939 of 17,512 | 28,384 of 28,385 | 38,086 of 38,086 |
+| stock control: mean log-prob difference | 0.0161 | 0.0197 | 0.0098 |
+
+**3,698,471 sampled tokens, no difference.** If wrong tokens came independently at a fixed rate, 0 in 1.16 million would put that rate below 2.6 per million for each model (95%). Logits are compared through a 64-bit hash, the log-probs directly.
+
+**One failure on the way.** Qwen3's first job (27192168, commit 76251f9) stopped with an error in its third round: one scoring batch had more than 2^31 output logits, more than the kernel's 32-bit offsets reach. `invariant.linear` now computes such calls in pieces of whole tiles, with the same bits (`test_large_calls_run_in_pieces_with_the_same_bits`). The job was run again from the start.
+
+**Limits.** H200, one GPU per model, BF16 weights, HumanEval's 164 prompts repeat with other samples.

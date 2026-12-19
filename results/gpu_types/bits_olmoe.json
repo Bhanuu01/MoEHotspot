@@ -1,0 +1,236 @@
+{
+ "env": {
+  "h200": {
+   "gpu": "NVIDIA H200",
+   "torch": "2.15.0+cu134",
+   "triton": "3.9.0",
+   "transformers": "5.22.2"
+  },
+  "h100": {
+   "gpu": "NVIDIA H100 80GB HBM3",
+   "torch": "2.15.0+cu134",
+   "triton": "3.9.0",
+   "transformers": "5.22.2"
+  },
+  "b200": {
+   "gpu": "NVIDIA B200",
+   "torch": "2.15.0+cu134",
+   "triton": "3.9.0",
+   "transformers": "5.22.2"
+  },
+  "a100": {
+   "gpu": "NVIDIA A100-SXM4-80GB",
+   "torch": "2.15.0+cu134",
+   "triton": "3.9.0",
+   "transformers": "5.22.2"
+  },
+  "l40s": {
+   "gpu": "NVIDIA L40S",
+   "torch": "2.15.0+cu134",
+   "triton": "3.9.0",
+   "transformers": "5.22.2"
+  }
+ },
+ "pairs": {
+  "h200 / h100": {
+   "stock": {
+    "sequences": 64,
+    "logits_equal": 64,
+    "router_equal": 64,
+    "logp_equal": 1.0,
+    "logp_gap_mean": 0.0,
+    "logp_gap_max": 0.0,
+    "experts_changed": 0.0
+   },
+   "kernels": {
+    "sequences": 64,
+    "logits_equal": 64,
+    "router_equal": 64,
+    "logp_equal": 1.0,
+    "logp_gap_mean": 0.0,
+    "logp_gap_max": 0.0,
+    "experts_changed": 0.0
+   }
+  },
+  "h200 / b200": {
+   "stock": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.08203125,
+    "logp_gap_mean": 0.015176468931615977,
+    "logp_gap_max": 0.9683194160461426,
+    "experts_changed": 0.029637896825396824
+   },
+   "kernels": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.0244140625,
+    "logp_gap_mean": 0.017561408669770368,
+    "logp_gap_max": 0.6608970165252686,
+    "experts_changed": 0.04117063492063492
+   }
+  },
+  "h200 / a100": {
+   "stock": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.02490234375,
+    "logp_gap_mean": 0.022930227323660457,
+    "logp_gap_max": 0.9040518403053284,
+    "experts_changed": 0.05433097718253968
+   },
+   "kernels": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.023681640625,
+    "logp_gap_mean": 0.022114978898687368,
+    "logp_gap_max": 0.7733349800109863,
+    "experts_changed": 0.05330791170634921
+   }
+  },
+  "h200 / l40s": {
+   "stock": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.02197265625,
+    "logp_gap_mean": 0.02397903722862419,
+    "logp_gap_max": 1.2193717956542969,
+    "experts_changed": 0.06677827380952381
+   },
+   "kernels": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.023681640625,
+    "logp_gap_mean": 0.022114978898687368,
+    "logp_gap_max": 0.7733349800109863,
+    "experts_changed": 0.05330791170634921
+   }
+  },
+  "h100 / b200": {
+   "stock": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.08203125,
+    "logp_gap_mean": 0.015176468931615977,
+    "logp_gap_max": 0.9683194160461426,
+    "experts_changed": 0.029637896825396824
+   },
+   "kernels": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.0244140625,
+    "logp_gap_mean": 0.017561408669770368,
+    "logp_gap_max": 0.6608970165252686,
+    "experts_changed": 0.04117063492063492
+   }
+  },
+  "h100 / a100": {
+   "stock": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.02490234375,
+    "logp_gap_mean": 0.022930227323660457,
+    "logp_gap_max": 0.9040518403053284,
+    "experts_changed": 0.05433097718253968
+   },
+   "kernels": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.023681640625,
+    "logp_gap_mean": 0.022114978898687368,
+    "logp_gap_max": 0.7733349800109863,
+    "experts_changed": 0.05330791170634921
+   }
+  },
+  "h100 / l40s": {
+   "stock": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.02197265625,
+    "logp_gap_mean": 0.02397903722862419,
+    "logp_gap_max": 1.2193717956542969,
+    "experts_changed": 0.06677827380952381
+   },
+   "kernels": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.023681640625,
+    "logp_gap_mean": 0.022114978898687368,
+    "logp_gap_max": 0.7733349800109863,
+    "experts_changed": 0.05330791170634921
+   }
+  },
+  "b200 / a100": {
+   "stock": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.02685546875,
+    "logp_gap_mean": 0.021712858918779346,
+    "logp_gap_max": 1.047304630279541,
+    "experts_changed": 0.05309089781746032
+   },
+   "kernels": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.02685546875,
+    "logp_gap_mean": 0.02130150247794886,
+    "logp_gap_max": 0.8807885646820068,
+    "experts_changed": 0.051835317460317464
+   }
+  },
+  "b200 / l40s": {
+   "stock": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.022216796875,
+    "logp_gap_mean": 0.02328838690365278,
+    "logp_gap_max": 1.5908758640289307,
+    "experts_changed": 0.06670076884920635
+   },
+   "kernels": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.02685546875,
+    "logp_gap_mean": 0.02130150247794886,
+    "logp_gap_max": 0.8807885646820068,
+    "experts_changed": 0.051835317460317464
+   }
+  },
+  "a100 / l40s": {
+   "stock": {
+    "sequences": 64,
+    "logits_equal": 0,
+    "router_equal": 0,
+    "logp_equal": 0.021484375,
+    "logp_gap_mean": 0.02435758220544073,
+    "logp_gap_max": 1.1575002670288086,
+    "experts_changed": 0.06591021825396826
+   },
+   "kernels": {
+    "sequences": 64,
+    "logits_equal": 64,
+    "router_equal": 64,
+    "logp_equal": 1.0,
+    "logp_gap_mean": 0.0,
+    "logp_gap_max": 0.0,
+    "experts_changed": 0.0
+   }
+  }
+ }
+}
