@@ -125,20 +125,27 @@ def _power_of_two(n, low):
     return max(low, 1 << (n - 1).bit_length())
 
 
+MAX_ELEMENTS = 2**31 - 1  # the kernels count in 32 bits
+
+
 def _check_offsets(*tensors):
-    if max(t.numel() for t in tensors) > 2**31 - 1:
+    if max(t.numel() for t in tensors) > MAX_ELEMENTS:
         raise ValueError("tensor too large for 32-bit offsets")
 
 
 def linear(x, weight, block=(64, 128, 64)):
-    """F.linear(x, weight) with fixed tiles."""
+    """F.linear(x, weight) with fixed tiles. Calls too large for 32-bit offsets run in pieces of whole tiles, same bits."""
     rows = x.reshape(-1, x.shape[-1]).contiguous()
     # Made in its final shape: autograd does not allow in-place changes to a view (OLMoE clamps q, k and v).
     out = torch.empty((*x.shape[:-1], weight.shape[0]), dtype=x.dtype, device=x.device)
-    _check_offsets(rows, weight, out)
-    if rows.shape[0]:
-        grid = (triton.cdiv(rows.shape[0], block[0]), triton.cdiv(weight.shape[0], block[1]))
-        linear_kernel[grid](rows, weight, out, rows.shape[0], weight.shape[0], rows.shape[1], *block)
+    _check_offsets(weight)
+    flat, piece = out.view(-1, weight.shape[0]), MAX_ELEMENTS // max(weight.shape) // block[0] * block[0]
+    if not piece:
+        raise ValueError("weight too large for 32-bit offsets")
+    for at in range(0, rows.shape[0], piece):
+        x_part, out_part = rows[at:at + piece], flat[at:at + piece]
+        grid = (triton.cdiv(x_part.shape[0], block[0]), triton.cdiv(weight.shape[0], block[1]))
+        linear_kernel[grid](x_part, weight, out_part, x_part.shape[0], weight.shape[0], rows.shape[1], *block)
     return out
 
 

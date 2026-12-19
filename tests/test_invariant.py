@@ -194,6 +194,23 @@ def test_the_guard_keeps_finished_rows_and_every_bit(attention_case, device, mon
         check_attention(*attention_case, device)
 
 
+@pytest.mark.parametrize("rows", [1, 63, 64, 65, 200])
+def test_large_calls_run_in_pieces_with_the_same_bits(rows, device, monkeypatch):
+    x, weight = torch.randn(rows, 24, device=device).bfloat16(), torch.randn(40, 24, device=device).bfloat16()
+    whole, calls, kernel = invariant.linear(x, weight, (16, 16, 8)), [], invariant.linear_kernel
+
+    class Counted:
+        def __getitem__(self, grid):
+            calls.append(grid)
+            return kernel[grid]
+    monkeypatch.setattr(invariant, "linear_kernel", Counted())
+    monkeypatch.setattr(invariant, "MAX_ELEMENTS", 64 * 40 + 39)  # 64 rows at a time
+    assert same_bits(invariant.linear(x, weight, (16, 16, 8)), whole) and len(calls) == -(-rows // 64)
+    monkeypatch.setattr(invariant, "MAX_ELEMENTS", 15 * 40)
+    with pytest.raises(ValueError, match="32-bit"):
+        invariant.linear(x, weight, (16, 16, 8))
+
+
 @pytest.mark.parametrize("capability, guard", [((8, 0), False), ((8, 9), False), ((9, 0), False), ((10, 0), True), ((12, 0), True)])
 def test_which_gpus_get_the_guard(capability, guard, monkeypatch):
     monkeypatch.setattr(torch.cuda, "get_device_capability", lambda device=None: capability)
