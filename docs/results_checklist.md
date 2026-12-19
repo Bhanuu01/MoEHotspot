@@ -370,4 +370,9 @@ recorded too and is the faster one at small batches.
 
 | Needed | OLMoE | Qwen3 | Mixtral |
 |---|---|---|---|
-| Three arms, 3 processes | open | open | open |
+| Three arms, 3 processes (27226051) | done | done | done |
+
+Result (log section 151): one number changes. On Qwen3 at batch 1 the recorded `batched_mm` is the faster stock (10.14 against 10.62 ms),
+so the kernels' gain there is **1.20x, not 1.26x**. At the other 12 points `grouped_mm` is the faster stock and the gain is as before within
+0.02: OLMoE 1.30-1.39x, Qwen3 1.26-1.31x at batch 2-16, Mixtral 1.50-1.60x. The expectation was too pessimistic: about 1.1x on OLMoE and
+1.03x on Qwen3 at batch 1.

@@ -196,13 +196,14 @@ L40S at batch 1, level or faster elsewhere. All times: [H200](results/olmoe_full
 
 **Where the gain comes from.** Three separate things, measured separately in our own static-cache loop:
 
-- **CUDA graph:** most of the gain at batch 1, and most of it on Qwen (60.31 to 10.60 ms at batch 1 without our
+- **CUDA graph:** most of the gain at batch 1, and most of it on Qwen (60.31 to 10.14 ms at batch 1 without our
   kernels). It removes the CPU's launching work.
-- **Expert kernels:** 1.28-1.61x over stock with the graph on Mixtral at prompt 128. On Qwen 1.26x at batch 1 and
+- **Expert kernels:** 1.28-1.61x over stock with the graph on Mixtral at prompt 128. On Qwen 1.20x at batch 1, 1.26-1.31x at batch 2-16 and
   1.16x at batch 32; nothing at batch 64 and above, where stock's experts run. `patch()` alone is 3-5% slower
   than `generate()` as shipped on Qwen at batch 1-16. On OLMoE 1.27-1.39x up to batch 32 on an H200. On an A100 1.47x at
   batch 1 and 4.30x at batch 16, on an L40S 1.55x at batch 1 and 2.07x at batch 2, against a graph with stock's other expert method,
-  `batched_mm`; at larger batches a graph does not help stock there.
+  `batched_mm`; at larger batches a graph does not help stock there. On the H200 both of stock's methods were recorded at small batches and the
+  faster one counts ([tables](results/stock_recorded/full_setup.md), log section 151).
 - **Folded KV cache:** Transformers copies the cache 4x (Mixtral) or 8x (Qwen) at every step. Not copying it
   takes Mixtral at prompt 512, batch 128 from 88.28 to 31.54 ms.
 
@@ -300,8 +301,6 @@ gradients are stock's.
 - Mixtral and Qwen3 were timed on an H200 only, OLMoE also on an A100 and L40S. On the H100 and B200 only equality was checked. The
   million-token test ran on H200s.
 - On an A100 or L40S `patch_invariant` makes long inputs several times slower. On an L40S little is gained from batch 64 on (1.11-1.16x).
-- On the H200 "stock with the graph" is stock's `grouped_mm`. Its `batched_mm` was never recorded there and could be the faster one at
-  batch 1-2.
 - Prefill is not accelerated. `moehotspot.generate` is greedy and needs prompts of equal length.
 - On an H200, calls the kernels do not take run stock's experts: more than 128 rows or 256 routes (top-8: more than 32 rows),
   tensors that are not BF16 or not contiguous, and calls that need gradients.

@@ -34,6 +34,7 @@ name is the Slurm job id. Every number in `docs/experiment_log.md` is computed f
 | `exact_scale/` | 147 | sampler against trainer over more than a million sampled tokens per model, three models: one line per round, and the stock control | **final** |
 | `olmoe_full/` | 148 | OLMoE's full setup on H200, A100 and L40S: per-token, total and first-token times of our loop, `generate()` and (H200) vLLM, with the tuning and the exactness gates (`full_setup.md`) | **final** for the H200; A100 and L40S replaced by 150 |
 | `olmoe_prompt_to_stock/` | 150 | the same on the A100 and L40S after `patch()` leaves large calls to stock there, and stock recorded in a CUDA graph; the bits compared with before (`full_setup.md`, `same_bits.txt`) | **final** |
+| `stock_recorded/` | 151 | stock recorded in a CUDA graph with either of its expert methods against ours on the H200, three models, batch 1-16 (`full_setup.md`) | **final** |
 | `sampler/` | 149 | `moehotspot.sample` against vLLM's default and batch-invariant modes on three models: throughput and agreement with one pass (`<model>/sampler.md`) | **final** |
 | `fused_tune_26360965/` | 94 | launch-config sweep of the fused kernels (source of the tuned configs) | report |
 | `bigbatch_26365263/` | 96 | batch 32-128 gates, per-layer vs vLLM, end to end | report (per-layer at 33-128 superseded by 104) |
