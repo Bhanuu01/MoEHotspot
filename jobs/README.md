@@ -27,4 +27,5 @@ into `results/<name>_<jobid>/`. The log section that used each script names it.
 - `run_router_ties.sbatch`: step 8 of `docs/results_checklist.md`, Qwen3 with its experts chosen from FP32 router logits.
 - `run_other_gpu_diagnosis.sbatch`: step 7 again after its first run, the matmuls of one GPU type compared.
 - `run_other_gpu_invariant.sbatch`: step 7, the invariant forward with our experts at every size on such a GPU.
+- `run_package_check.sbatch`: the GPU tests on one GPU type after a change of the kernels; on an H200 the stress test too.
 - `archive/`: scripts of experiments whose results are archived or superseded (sections 84-101; see `archive/README.md`).
