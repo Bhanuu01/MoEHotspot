@@ -25,4 +25,5 @@ into `results/<name>_<jobid>/`. The log section that used each script names it.
 - `run_grpo_clipped_pilot.sbatch`, `run_grpo_clipped.sbatch`: step 6 of `docs/results_checklist.md`, the clipped objective: a pilot with the GPU tests, then one job per seed that starts only if the pilot passed.
 - `run_olmoe_other_gpu.sbatch`: step 7 of `docs/results_checklist.md`, every exactness check on OLMoE on another GPU type.
 - `run_router_ties.sbatch`: step 8 of `docs/results_checklist.md`, Qwen3 with its experts chosen from FP32 router logits.
+- `run_other_gpu_diagnosis.sbatch`: step 7 again after its first run, the matmuls of one GPU type compared.
 - `archive/`: scripts of experiments whose results are archived or superseded (sections 84-101; see `archive/README.md`).

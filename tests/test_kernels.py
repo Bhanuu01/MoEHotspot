@@ -74,6 +74,38 @@ def test_layer_with_small_tiles_equals_stock(config, rows, hidden, device, monke
     assert same_bits(experts_forward(block.experts, *call), STOCK(block.experts, *call))
 
 
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="the default tiles loop only over real sizes, slow in the interpreter")
+@pytest.mark.parametrize("config, rows", [(mixtral_config, 1), (mixtral_config, 2), (mixtral_config, 24), (mixtral_config, 128),
+                                          (olmoe_config, 1), (olmoe_config, 9), (olmoe_config, 32)])
+def test_layer_of_real_size_with_the_default_tiles_equals_stock(config, rows, device):
+    """OLMoE's hidden and expert sizes. With the tiny ones the default tiles never loop over K and need no buffers,
+    which hid that they did not fit an L40S's shared memory (checklist step 7). The sums here are exact, so another
+    order of additions, as on an A100, shows only in moehotspot_stress.py."""
+    block = moe_block(config(hidden_size=2048, intermediate_size=1024), device)
+    call = rows_for(block, rows, device)
+    assert same_bits(experts_forward(block.experts, *call), STOCK(block.experts, *call))
+
+
+@pytest.mark.parametrize("limit, fewer", [(232448, False), (166912, False), (101376, True)], ids=["h200", "a100", "l40s"])
+def test_every_launch_fits_the_gpus_shared_memory(limit, fewer, device, monkeypatch):
+    """On an H200 and an A100 nothing changes; on an L40S the stages go down until the tiles fit."""
+    monkeypatch.setattr(kernels, "_shared_budget", lambda device: min(kernels.FUSED_SHARED_BUDGET, limit))
+    real, seen = kernels._fit_stages, []
+
+    def fit(stages, tile_elements, x):
+        fitted = real(stages, tile_elements, x)
+        seen.append((stages, fitted, (fitted or 3) * tile_elements * 2))
+        return fitted
+
+    monkeypatch.setattr(kernels, "_fit_stages", fit)
+    for config, rows in ((mixtral_config, 1), (mixtral_config, 24), (mixtral_config, 100), (olmoe_config, 9)):
+        block = moe_block(config(), device)
+        call = rows_for(block, rows, device)
+        assert same_bits(experts_forward(block.experts, *call), STOCK(block.experts, *call))
+    assert len(seen) == 8 and all(size <= limit for _, _, size in seen)
+    assert any(before != after for before, after, _ in seen) == fewer
+
+
 @pytest.mark.parametrize("sort", ["pairs", "counting"])
 @pytest.mark.parametrize("rows", [1, 16, 17, 31, 32])
 def test_qwen_shapes_with_both_sorts_equal_stock(rows, sort, device, monkeypatch):

@@ -131,6 +131,12 @@ Written before the run. A difference is a result: the tile sizes and stock's own
 |---|---|---|
 | All checks | | |
 
+First run (2026-12-19, jobs 27170417 and 27170420, commit 7122f09; still running when this was written): the stress test
+failed on both. L40S: the expert kernel needed 120 KiB of shared memory, the limit is 99; the number of pipeline stages is
+now fitted to the GPU. A100: every real decode call differs from stock's `grouped_mm`. The package tests pass on both, as
+their sums are exact and so cannot show another order of additions. Next: `jobs/run_other_gpu_diagnosis.sbatch` compares
+the matmuls by shape, tile and order of additions, and repeats the stress test on the L40S.
+
 ## Step 8. Qwen3's router ties
 
 Question: 11.83% of Qwen3's expert choices are ties between BF16 router logits, and 59.7% of its changed choices have a

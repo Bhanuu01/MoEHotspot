@@ -18,6 +18,7 @@ import torch
 import torch.nn.functional as F
 import triton
 import triton.language as tl
+from triton.compiler.compiler import max_shared_mem
 
 
 @triton.jit
@@ -513,6 +514,27 @@ def _small_m_config(kernel):
     return block_n, block_k, warps, (stages or None)
 
 
+FUSED_SHARED_BUDGET = 200 * 1024  # bytes; H200 limit is 227 KiB per block
+
+
+def _shared_budget(device):
+    """Shared memory the tiles of one program may use: the H200's setting, or a smaller GPU's limit (L40S: 99 KiB)."""
+    if device.type != "cuda":
+        return FUSED_SHARED_BUDGET
+    return min(FUSED_SHARED_BUDGET, max_shared_mem(torch.cuda.current_device() if device.index is None else device.index))
+
+
+def _fit_stages(stages, tile_elements, x):
+    """Fewest pipeline-stage reductions that keep the tiles (BF16 elements per stage) within shared memory.
+
+    Stage count only changes prefetch depth, not the K accumulation order, so the
+    result stays bit-identical (verified by the bitwise gates)."""
+    fitted, budget = stages or 3, _shared_budget(x.device)
+    while fitted > 1 and fitted * tile_elements * x.element_size() > budget:
+        fitted -= 1
+    return stages if fitted == (stages or 3) else fitted
+
+
 def _launch_options(num_warps, num_stages):
     options = {"num_warps": num_warps}
     if num_stages:
@@ -527,7 +549,7 @@ def small_m_tc(x, weights, token_ids, expert_ids,
     block_n = block_n or cfg_n
     block_k = block_k or cfg_k
     num_warps = num_warps or cfg_w
-    num_stages = num_stages if num_stages is not None else cfg_s
+    num_stages = _fit_stages(num_stages if num_stages is not None else cfg_s, block_m * block_k + block_k * block_n, x)
     routes = token_ids.numel()
     experts, n, k = weights.shape
     y = torch.empty((routes, n), device=x.device, dtype=x.dtype)
@@ -608,7 +630,7 @@ def grouped_small(x, weights, token_ids, route_order,
     block_n = block_n or cfg_n
     block_k = block_k or cfg_k
     num_warps = num_warps or cfg_w
-    num_stages = num_stages if num_stages is not None else cfg_s
+    num_stages = _fit_stages(num_stages if num_stages is not None else cfg_s, block_m * block_k + block_k * block_n, x)
     sorted_routes, counts, offsets = route_order
     routes = token_ids.numel()
     experts, n, k = weights.shape
@@ -740,11 +762,13 @@ def small_tc_fused_moe(x, top_experts, gates, w_gate_up, w_down, top_k):
     out = torch.zeros((tokens, hidden), device=x.device, dtype=torch.float32)
     h = torch.empty((routes, inter), device=x.device, dtype=x.dtype)
     bn, bk, warps, stages = _small_fused_config("gate_up")
+    stages = _fit_stages(stages, 16 * bk + 2 * bk * bn, x)
     small_tc_gate_up_swiglu_kernel[(routes, triton.cdiv(inter, bn))](
         x, w_gate_up, h, expert_ids, counts, inter, k, top_k, 16, bn, bk,
         **_launch_options(warps, stages),
     )
     bn, bk, warps, stages = _small_fused_config("down")
+    stages = _fit_stages(stages, 16 * bk + bk * bn, x)
     small_tc_down_combine_kernel[(routes, triton.cdiv(hidden, bn))](
         h, w_down, out, route_gates, expert_ids, hidden, inter, top_k, 16, bn, bk,
         **_launch_options(warps, stages),
@@ -992,20 +1016,6 @@ FUSED_CONFIGS_UNTUNED = {
 }
 
 
-FUSED_SHARED_BUDGET = 200 * 1024  # bytes; H200 limit is 227 KiB per block
-
-
-def _fit_stages(stages, per_stage_bytes):
-    """Fewest pipeline-stage reductions that keep the tiles within shared memory.
-
-    Stage count only changes prefetch depth, not the K accumulation order, so the
-    result stays bit-identical (verified by the bitwise gates)."""
-    stages = stages or 3
-    while stages > 1 and stages * per_stage_bytes > FUSED_SHARED_BUDGET:
-        stages -= 1
-    return stages
-
-
 # Calls with more than FUSED_TALL_MIN_ROUTES routes (more than 32 tokens with top-2)
 # may use their own launch settings ("tall"): MOE_FUSED_TALL_{GATE_UP,DOWN}_CONFIG,
 # MOE_FUSED_TALL_BLOCK_M and MOE_FUSED_TALL_GRID ("tiles" or "loop"). The defaults are
@@ -1088,16 +1098,14 @@ def fused_small_moe(x, top_experts, gates, w_gate_up, w_down, top_k):
         out = torch.zeros((tokens, hidden), device=x.device, dtype=torch.float32)
     h = torch.empty((routes, inter), device=x.device, dtype=x.dtype)
     bn, bk, warps, stages = _fused_config("gate_up", tall)
-    if block_m > 16:
-        stages = _fit_stages(stages, (block_m * bk + 2 * bk * bn) * x.element_size())
+    stages = _fit_stages(stages, block_m * bk + 2 * bk * bn, x)
     fused_gate_up_swiglu_kernel[(grid0, triton.cdiv(inter, bn))](
         x, w_gate_up, h, sorted_routes, counts, offsets,
         inter, k, top_k, block_m, bn, bk, experts, tile_grid,
         **_launch_options(warps, stages),
     )
     bn, bk, warps, stages = _fused_config("down", tall)
-    if block_m > 16:
-        stages = _fit_stages(stages, (block_m * bk + bk * bn) * x.element_size())
+    stages = _fit_stages(stages, block_m * bk + bk * bn, x)
     fused_down_combine_kernel[(grid0, triton.cdiv(hidden, bn))](
         h, w_down, out, route_gates, sorted_routes, counts, offsets,
         hidden, inter, top_k, block_m, bn, bk, experts, tile_grid, per_route,
