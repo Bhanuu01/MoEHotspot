@@ -241,6 +241,12 @@ share: a tile of 64 query rows is not lined up with the 64-key blocks, so a shor
 nothing. Change: on GPUs other than capability 8 and 9 such a block now leaves the row's numbers alone (`needs_guard`); the
 other GPUs keep the kernel that was measured. This is a reading of the failures, not a proven cause: the rerun decides.
 
+B200, rerun (27192172): every suite passes, 64 of 64 sequences in every comparison at batch 16 and 64, 8 of 8 at about 2,050
+tokens. **The explanation is not confirmed.** The changed kernel also gives other bits than before in plain one-pass scoring of
+whole sequences (17 of 64 sequences unchanged), where no tile has a block past a row's end, so the compiler builds the sum
+differently there. What exactly broke the equality on the B200 is open, and the fix rests on these suites alone.
+One of 300 tests failed for a reason of its own: it planted its fault in the branch the B200 does not use. Corrected.
+
 ## Step 11. Exactness at scale
 
 Question: are sampler and trainer still equal in every bit over a million tokens per model, while sequences join and leave the

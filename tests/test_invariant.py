@@ -139,7 +139,7 @@ MUTATIONS = {
     "blocks counted from zero": ("for start in range(first, last, BLOCK_KV)", "for start in range(0, last, BLOCK_KV)"),
     "future keys of the tile visible": ("seen = kv[None, :] < end[:, None]", "seen = kv[None, :] < last"),
     "padding visible": ("first = tl.load(First + batch)", "first = 0"),
-    "no rescaling between blocks": ("acc = acc * decay[:, None]", "acc = acc"),
+    "no rescaling between blocks": ("acc * decay[:, None]", "acc"),  # once with the guard, once without
 }
 
 
@@ -165,11 +165,13 @@ def test_the_unchanged_kernel_passes_when_loaded_like_the_broken_ones(attention_
     check_attention(*attention_case, device)
 
 
+@pytest.mark.parametrize("guard", [False, True])
 @pytest.mark.parametrize("name", MUTATIONS)
-def test_broken_attention_kernels_are_caught(name, attention_case, device, monkeypatch, tmp_path):
+def test_broken_attention_kernels_are_caught(name, guard, attention_case, device, monkeypatch, tmp_path):
     old, new = MUTATIONS[name]
+    monkeypatch.setattr(invariant, "needs_guard", lambda device: guard)
     source = inspect.getsource(invariant.attention_kernel.fn)
-    assert source.count(old) == 1
+    assert source.count(old) == (2 if "rescaling" in name else 1)
     monkeypatch.setattr(invariant, "attention_kernel", kernel_from_source(source.replace(old, new), tmp_path))
     with pytest.raises(AssertionError):
         check_attention(*attention_case, device)
