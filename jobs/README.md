@@ -19,5 +19,6 @@ into `results/<name>_<jobid>/`. The log section that used each script names it.
 - `queue11/`, `queue12/`: steps 2 and 3 of `docs/results_checklist.md` for Mixtral and Qwen3: `consistency.sh` runs the breakdown, the equality suites of every invariant mode with the stock control, FP64 error, tile sizes and speed. A step whose result file exists is skipped. Run from a snapshot folder.
 - `queue13/`: step 4 of `docs/results_checklist.md` on OLMoE: tests and exactness gate (`10`, stops the queue if it fails), the training pilot (`20`, `grpo.sh`; commit 053d211), then steps 2 and 3 for OLMoE (`30`). Job 27105659; the pilot ran out of memory and is now `queue14/`. Needs `logs/gsm8k_train.jsonl` and `logs/gsm8k_prompts_olmoe.pt`.
 - `queue14/`: the corrected training pilot (`10`): the tests of `moe_grpo.py` on the GPU, then 20 steps of two arms.
+- `queue15/`: SonicMoE and vLLM's CuteDSL kernel with their own tuning working: gate (`10`, stops the queue if a baseline is not tuned), single expert layers (`20`), decoding from the CUDA graph (`30`) and through `generate()` (`40`). Tables: `tools/fair_report.py`.
 - `run_grpo.sbatch`: one seed of the training experiment, four arms (`grpo.sh` runs one arm); submit once per seed from a snapshot folder.
 - `archive/`: scripts of experiments whose results are archived or superseded (sections 84-101; see `archive/README.md`).

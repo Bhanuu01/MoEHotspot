@@ -14,7 +14,7 @@ per-token or per-process data are kept, so new statistics need no new run.
 | Decode speed, 3 processes, filler and real text: stock, stock + graph, ours x {static, expanded, folded} | [x] filler all; real text static only, job 26981673 | [x] all, job 27024312 |
 | Ordinary `generate()`: as shipped, grouped_mm, SonicMoE, `patch()`, ours | [x] job 26981673; SonicMoE untuned | [x] job 27024312; SonicMoE untuned |
 | vLLM engine on the same token ids | [x] job 27023081 | [x] 3 processes, filler text (1: job 27024312; 2 and 3: job 27091196) |
-| SonicMoE with its autotuner working; vLLM CuteDSL tuned, per layer | [ ] | [ ] |
+| SonicMoE with its autotuner working; vLLM CuteDSL tuned, per layer | [ ] `jobs/queue15/`, see step 5 | [ ] same |
 
 ## Step 2. Which part of the one-pass forward differs from decoding
 
@@ -69,3 +69,23 @@ enough? A null result is a result and gets reported. The design below was writte
 | Pilot: 1 seed, 20 steps, `invariant` and `stock`, for time and memory | [x] job 27110034, `results/grpo_pilot_27110034/`, log 140 |
 | Steps 2 and 3 on OLMoE, the third model | [x] all checks, 3 speed processes, job 27105659 |
 | Full run: 4 arms x 5 seeds x 200 steps | [x] 20 of 20 runs, commit 599d254, `results/grpo_olmoe/`, log 141. Result: `invariant` minus `stock` +0.14 points [-1.61, +1.94] |
+
+## Step 5. The other fast kernels, each one tuned
+
+Question: how do our kernels compare with SonicMoE and with vLLM's default kernel when those run as their
+authors intend? Sections 130, 132 and 133 ran both untuned. Written before the run; the result is reported
+whichever way it goes, and the README claims only what holds in every process and every layer.
+
+| Item | Choice |
+|---|---|
+| One layer | Mixtral and Qwen, first, middle and last layer, real GSM8K decode calls, batch 1-128, CUDA-graph replay, 3 processes x 3 captures, order rotated |
+| SonicMoE | Called through Transformers' own integration. Its compile workers get an importable kernel (`tools/sonicmoe_shim.py`) and an empty tuning cache; every candidate's result is stored and read back, and more than a quarter of failed candidates is an error |
+| CuteDSL | Two tuned ways, and the faster one counts for vLLM: the settings the engine's warm-up stored, and settings tuned for exactly these row counts inside a CUDA graph. A lookup without a tuned setting is an error in the second |
+| Whole model | `generate()` and our loop with the CUDA graph, normal and folded KV cache, the same for stock, SonicMoE and ours; real text, 3 processes |
+| Not shown | Other GPUs, quantised weights, prefill, training |
+
+| Needed | State |
+|---|---|
+| Tests of the benchmark and report, the recorded failure (21 of 22) among the cases | [x] 14 tests |
+| SonicMoE's workers compile for the H200 | [x] on the login node: without the fix `ModuleNotFoundError`, with it a kernel in 4.8 s |
+| Gate, single layers, decoding | [ ] `jobs/queue15/` |
