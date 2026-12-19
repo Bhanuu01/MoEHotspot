@@ -10,9 +10,9 @@ faster than stock Transformers.
 | Question | Result |
 |---|---|
 | Can scoring and decoding give the same bits? | Yes: 0 of 3,698,471 sampled tokens differ, over 1.1 million each on Mixtral-8x7B, Qwen3-30B-A3B and OLMoE-1B-7B (H200). Smaller tests also pass on an H100, B200, A100 and L40S |
-| What does that cost? | Against stock on an H200, scoring takes 0.94-1.12x the time, decoding 0.63-0.98x with our expert kernels. On an A100 or L40S long inputs are much slower |
+| What does that cost? | Against stock on an H200, scoring takes 0.94-1.12x the time, decoding 0.63-0.98x with our expert kernels. On an A100 or L40S exact scoring of long inputs is much slower (not timed) |
 | Does it make training better? | Not measurably: two GRPO experiments on OLMoE, 5 seeds each, +0.1 points in both. A step takes 9% and 13% less time |
-| How fast is decoding? | On an H200 1.54-2.63x the fastest stock `generate()` on Mixtral, 1.94-4.58x on Qwen3, 2.03-4.93x on OLMoE. The vLLM engine is faster than ours |
+| How fast is decoding? | On an H200 1.54-2.63x the fastest stock `generate()` on Mixtral, 1.94-4.58x on Qwen3, 2.03-4.93x on OLMoE. Whole runs on OLMoE are 1.63-4.26x faster on an A100 and 1.11-2.55x on an L40S. The vLLM engine is faster than ours |
 
 ## Use
 
@@ -104,9 +104,9 @@ know why the first one failed. Log section 146, [results/gpu_types](results/gpu_
 **Across GPU types** the bits agree within two groups only: H200 and H100, also with stock, and A100 and L40S, only with
 `patch_invariant`. Other pairs, and the B200 with any of them, differ in all 64 sequences. Sampler and trainer need GPUs of one group.
 
-**The price on an A100 or L40S.** Our expert kernels take every call there, 32 tokens at a time on OLMoE, so long inputs are slow: the
-first token takes up to 11.6x (A100) and 17.2x (L40S) stock's time. Scoring with `patch_invariant` was not timed there, but uses the
-same kernels.
+**The price on an A100 or L40S.** With `patch_invariant` our expert kernels take every call there, 32 tokens at a time on OLMoE, so long
+inputs are slow: a prompt computed this way took up to 11.6x (A100) and 17.2x (L40S) stock's time. Scoring itself was not timed there.
+`patch()` alone promises no equality there and leaves long calls to stock.
 
 ### What does not close the gap
 
@@ -182,14 +182,17 @@ first and for all 64 tokens with the prompt:
 
 | batch | H200, per token | all 64 | A100, per token | all 64 | L40S, per token | all 64 |
 |---|---|---|---|---|---|---|
-| 1 | 4.93x | 4.59x | 4.75x | 4.33x | 1.94x | 1.71x |
-| 4 | 3.84x | 3.64x | 3.60x | 2.92x | 2.23x | 1.65x |
-| 16 | 3.44x | 3.24x | 4.21x | 2.58x | 1.80x | 0.99x |
-| 64 | 2.15x | 2.02x | 3.39x | 1.48x | 0.99x | 0.42x |
-| 128 | 2.03x | 1.84x | 1.92x | 0.81x | 0.63x | 0.27x |
+| 1 | 4.93x | 4.59x | 4.21x | 3.84x | 2.55x | 2.37x |
+| 4 | 3.84x | 3.64x | 3.19x | 2.93x | 2.68x | 2.55x |
+| 16 | 3.44x | 3.24x | 4.27x | 3.92x | 2.19x | 2.12x |
+| 64 | 2.15x | 2.02x | 3.02x | 2.76x | 1.18x | 1.16x |
+| 128 | 2.03x | 1.84x | 1.73x | 1.63x | 1.12x | 1.11x |
 
-Below 1 ours is slower: on the A100 and L40S the prompt costs more than decoding saves at large batches. All times:
-[results/olmoe_full](results/olmoe_full/full_setup.md), log section 148.
+The L40S node slowed down between its three processes; the ratios within one process reach from 1.89x to 2.79x at batch 1 and from 0.99x to
+1.26x at batch 64. The first token takes at most 1.13x stock's time on the A100 and L40S (5.7 ms), and at most 1.05x from 4,096 prompt
+tokens on. `patch()` with the model's own `generate()` is 4-6% slower than the fastest stock on the A100 at batch 1-4 and 9% slower on the
+L40S at batch 1, level or faster elsewhere. All times: [H200](results/olmoe_full/full_setup.md),
+[A100 and L40S](results/olmoe_prompt_to_stock/full_setup.md), log sections 148 and 150.
 
 **Where the gain comes from.** Three separate things, measured separately in our own static-cache loop:
 
@@ -197,7 +200,9 @@ Below 1 ours is slower: on the A100 and L40S the prompt costs more than decoding
   kernels). It removes the CPU's launching work.
 - **Expert kernels:** 1.28-1.61x over stock with the graph on Mixtral at prompt 128. On Qwen 1.26x at batch 1 and
   1.16x at batch 32; nothing at batch 64 and above, where stock's experts run. `patch()` alone is 3-5% slower
-  than `generate()` as shipped on Qwen at batch 1-16.
+  than `generate()` as shipped on Qwen at batch 1-16. On OLMoE 1.27-1.39x up to batch 32 on an H200. On an A100 1.47x at
+  batch 1 and 4.30x at batch 16, on an L40S 1.55x at batch 1 and 2.07x at batch 2, against a graph with stock's other expert method,
+  `batched_mm`; at larger batches a graph does not help stock there.
 - **Folded KV cache:** Transformers copies the cache 4x (Mixtral) or 8x (Qwen) at every step. Not copying it
   takes Mixtral at prompt 512, batch 128 from 88.28 to 31.54 ms.
 
@@ -275,7 +280,8 @@ same bits in one pass, in decoding and in any batch tested.
 | 3-128 | stable route sort, then one program per expert and tile, so each expert's weights are read once |
 | above 128 | stock Transformers |
 
-On GPUs where stock's bits depend on the number of rows, our kernels take every size, in pieces, with stock's gradients.
+On GPUs where stock's bits depend on the number of rows, `patch()` hands over above 128 rows (A100) or 64 rows (L40S). With
+`patch_invariant` our kernels take every size there, in pieces, with stock's gradients.
 
 Exactness comes from keeping stock's rounding points: BF16 after each projection and after SiLU, and an FP32
 combine. With two experts per token the order of the two additions cannot matter. With more, the kernel stores
@@ -293,8 +299,9 @@ gradients are stock's.
 
 - Mixtral and Qwen3 were timed on an H200 only, OLMoE also on an A100 and L40S. On the H100 and B200 only equality was checked. The
   million-token test ran on H200s.
-- On an A100 or L40S the prompt is much slower than stock's, also with `patch()` alone, and at batch 96 and above the L40S decodes
-  slower too.
+- On an A100 or L40S `patch_invariant` makes long inputs several times slower. On an L40S little is gained from batch 64 on (1.11-1.16x).
+- On the H200 "stock with the graph" is stock's `grouped_mm`. Its `batched_mm` was never recorded there and could be the faster one at
+  batch 1-2.
 - Prefill is not accelerated. `moehotspot.generate` is greedy and needs prompts of equal length.
 - On an H200, calls the kernels do not take run stock's experts: more than 128 rows or 256 routes (top-8: more than 32 rows),
   tensors that are not BF16 or not contiguous, and calls that need gradients.

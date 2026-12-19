@@ -218,6 +218,10 @@ Result (log section 148): against the fastest stock `generate()`, time per token
 A100, 0.63-2.23x on the L40S. The expected slow first token on A100 and L40S is there and large: up to 11.6x and 17.2x stock's time,
 so with 64 new tokens ours is slower in total at batch 128 (A100) and from batch 16 (L40S). vLLM is faster at every H200 point.
 
+Corrected by step 13: "stock has no graph there" holds for `grouped_mm` only. With `batched_mm` in the decode step, as `generate()` uses
+it, stock can be recorded on the A100 and L40S. The loop ratios of this step at batch 1-16 are therefore too high there. The
+`generate()` numbers above are not affected, as `generate()` records nothing. On the H200 `batched_mm` was never recorded.
+
 ## Step 10. More GPU types, and bits across GPU types
 
 Question: does the equality of one pass and decoding hold on the GPU types not tested yet, and do two GPU types compute the
@@ -331,5 +335,16 @@ Question: does `patch()` alone lose its slow prompt when it hands large calls to
 
 | Needed | A100 | L40S |
 |---|---|---|
-| Gate and regression | open | open |
-| Loop and `generate()`, 3 processes | open | open |
+| Gate and regression | passed (27213546): 322 tests, 0 of 11,832 rows depend on others, 64 of 64 sequences equal, same bits as step 9 | passed (27213547): the same counts |
+| Loop and `generate()`, 3 processes | done | done; the node's CPU slowed from process to process |
+
+Result (log section 150):
+
+| Criterion | A100 | L40S |
+|---|---|---|
+| All 64 tokens, `moehotspot.generate`, at most 1.05x the fastest stock's time at every batch | **met**: 0.23-0.61x (1.63-4.26x faster) | **met**: 0.39-0.90x (1.11-2.55x faster) |
+| First token at most 1.05x stock's wherever the prompt is above the limit | **missed at 1 of 46 points**: 1.07x, 4.3 ms | **missed at 6 of 47 points**: 1.05-1.13x, 2.0-5.7 ms |
+
+All misses are small prompts (512 tokens at batch 1; 128 tokens at batch 1-16). Against the expectation: the A100 gains 1.63x at batch 128,
+not 1.8x; the L40S 2.12x and 1.95x at batch 16 and 32, not 1.7x, and 1.16x instead of level at 64. The added stock setting works: it
+can be recorded and is the fastest stock at batch 1-16 on the A100 and 1-2 on the L40S.

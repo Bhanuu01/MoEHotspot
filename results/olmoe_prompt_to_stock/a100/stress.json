@@ -1,0 +1,22 @@
+{
+ "model": "/scratch/sa9876/models/OLMoE-1B-7B-0924-Instruct",
+ "cases": 0,
+ "elements": 0,
+ "mismatches": [],
+ "by_part": {},
+ "top_k": 8,
+ "gate_dtype": "torch.bfloat16",
+ "experts": 64,
+ "layers": 16,
+ "alone": {
+  "ours": [
+   11832,
+   0
+  ],
+  "stock": [
+   11832,
+   5788
+  ]
+ },
+ "seconds": 25.187087297439575
+}

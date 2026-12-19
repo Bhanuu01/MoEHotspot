@@ -9,7 +9,7 @@ stock arithmetic: more than ``max_rows`` rows (prefill, where stock is faster), 
 
 That holds on Hopper and Blackwell GPUs. On others, such as A100 and L40S, stock has no single set of bits
 to match (see ``stock_depends_on_rows``), so ours can differ from it in the last bits. Two things are different there:
-calls of more than 256 routes run in pieces, as stock's decode step cannot be recorded in a CUDA graph; and
+calls of more than 256 routes run in pieces up to ``max_rows``, which is faster than stock's ``grouped_mm``, a call per expert; and
 ``patch_invariant`` makes the kernels take every size, so that a token's result does not depend on what is computed with it.
 """
 import copy
@@ -21,8 +21,9 @@ from transformers.integrations.moe import ALL_EXPERTS_FUNCTIONS, _default_apply_
 from . import kernels
 
 NAME = "moehotspot"
-MAX_ROWS = 128  # above about this stock is as fast or faster: H200 (log sections 96-97), A100 (148)
-MAX_ROWS_OF = {(8, 9): 64}  # by GPU capability where it is another number: L40S (log section 148)
+MAX_ROWS = 128  # H200: above about this stock is as fast or faster (log sections 96-97). A100: ours is still 1.7x faster here,
+# more rows were not timed (section 150)
+MAX_ROWS_OF = {(8, 9): 64}  # by GPU capability where it is another number: L40S (log sections 148, 150)
 EVERY_SIZE = "_moehotspot_every_size"  # set on the expert layers by patch_invariant where stock depends on the rows
 
 

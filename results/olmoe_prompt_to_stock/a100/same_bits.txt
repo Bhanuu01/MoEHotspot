@@ -1,0 +1,2 @@
+stock: 64 of 64 sequences with the same bits
+invariant: 64 of 64 sequences with the same bits

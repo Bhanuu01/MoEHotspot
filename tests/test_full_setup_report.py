@@ -28,8 +28,9 @@ def test_fastest_stock_medians_and_failures(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["x", f"gpu={folder}", "--out", str(tmp_path / "out")])
     full_setup_report.main()
     text, data = capsys.readouterr().out, json.load(open(tmp_path / "out" / "full_setup.json"))["gpu"]
-    assert "| 128 | 4 | 6.00 (5.00-7.00) | 3.50 (3.00-4.00) | failed | 2.00 (1.00-2.50) | 1.75x | 1.00 (1.00-1.00) | 2.00x |" in text
-    assert "| 128 | 8 | 9.00 (9.00-9.00) | failed | 6.00 (6.00-6.00) | 3.00 (3.00-3.00) | 2.00x |  |  |" in text
+    assert "| 128 | 4 | 6.00 (5.00-7.00) | 3.50 (3.00-4.00) | not run | 2.00 (1.00-2.50) | 1.75x | 1.20-3.50x | 1.00 (1.00-1.00) | 2.00x |" in text
+    assert "| 128 | 8 | 9.00 (9.00-9.00) | failed | 6.00 (6.00-6.00) | 3.00 (3.00-3.00) | 2.00x | 2.00-2.00x |  |  |" in text
     assert [r["ratio"] for r in data["generate"]] == [4.0] and data["first_token"][0]["ratio"] == pytest.approx(0.5)
-    assert data["total"] == [{"prompt": 128, "batch": 4, "stock": ["generate+grouped", 0.6], "ours": ["moehotspot", 1.2], "ratio": 0.5}]
+    assert data["total"] == [{"prompt": 128, "batch": 4, "stock": ["generate+grouped", 0.6], "ours": ["moehotspot", 1.2], "ratio": 0.5, "each_process": [0.5, 0.5]}]
+    assert data["generate_first_token"][0]["ratio"] == pytest.approx(0.75)
     assert data["loop"][0]["stock"] == ["stock-grouped_mm+graph", 3.5]
