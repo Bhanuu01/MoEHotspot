@@ -1,7 +1,7 @@
 #!/bin/bash
 # Step 16 of docs/results_checklist.md: how long one pass takes with patch_invariant, and on the L40S OLMoE's generate() again.
-# gl062 is the node that slowed down in step 13.
-#   sbatch --constraint=l40s --exclude=gl062 --time=2:15:00 --job-name=again-l40s --export=ALL,WORK=$PWD,GPU=l40s jobs/run_scoring.sbatch
+# gl062 is the node that slowed down in step 13; the cluster refuses --exclude, so node.txt says where the job ran.
+#   sbatch --constraint=l40s --time=2:15:00 --job-name=again-l40s --export=ALL,WORK=$PWD,GPU=l40s jobs/run_scoring.sbatch
 #   sbatch --constraint=a100 --time=1:00:00 --job-name=score-a100 --export=ALL,WORK=$PWD,GPU=a100 jobs/run_scoring.sbatch
 #SBATCH --account=torch_pr_1048_tandon_advanced
 #SBATCH --gres=gpu:1

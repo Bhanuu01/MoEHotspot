@@ -424,7 +424,7 @@ slowed down, and the README's "several times slower" for scoring with `patch_inv
 | Job | Question | Arms and points |
 |---|---|---|
 | H200, one job per model, about 0.5 h each, limit 1:30 | Energy per new token of a whole run, against the fastest stock `generate()` | OLMoE, Qwen3, Mixtral; batch 1, 16, 64, 128; prompt 128, 64 new tokens, GSM8K text. `generate`, `generate+grouped`, `patch()` alone, `moehotspot.generate`, and with the folded KV cache on Qwen3 and Mixtral. Shipped `generate` is left out where `batched_mm` is known to be several times slower (Qwen3 from 64, Mixtral from 16) |
-| L40S, about 1.3 h, limit 2:15 | OLMoE's speed again, not on `gl062`, the node that slowed down; scoring speed | The `generate()` table of step 13, 3 processes; one pass over 256, 1,024, 2,048 and 4,096 tokens, stock and every invariant mode |
+| L40S, about 1.3 h, limit 2:15 | OLMoE's speed again (the cluster does not let a job exclude `gl062`, the node that slowed down); scoring speed | The `generate()` table of step 13, 3 processes; one pass over 256, 1,024, 2,048 and 4,096 tokens, stock and every invariant mode |
 | A100, about 0.4 h, limit 1:00 | Scoring speed | One pass, as on the L40S |
 
 | Item | Choice |

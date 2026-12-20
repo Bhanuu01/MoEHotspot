@@ -10,6 +10,7 @@ import pytest
 import torch
 from helpers import olmoe_config, qwen_config
 from test_grpo import EOS, Toy, lines, options, tiny
+from transformers import AutoModelForCausalLM
 
 STAND_IN = f"exec {shlex.quote(sys.executable)} {shlex.quote(str(Path(__file__).with_name('stand_in_sampler.py')))}"
 
@@ -37,13 +38,16 @@ def test_the_shared_file_is_the_checkpoint(config, device, tmp_path):
 def test_training_is_the_same_with_the_sampler_in_another_process(arm, device, tmp_path):
     """Three updates: from the second step on the samples depend on the weights that were handed over."""
     tiny(device).save_pretrained(tmp_path / "model")
-    one = grpo.train(tiny(device), Toy(), Toy(), options(tmp_path / "one", arm, micro_batch=3), EOS)
+
+    def load():  # as the trainer does; ``tiny`` itself has rotary frequencies in BF16, which no file holds
+        return AutoModelForCausalLM.from_pretrained(tmp_path / "model", dtype=torch.bfloat16).to(device).eval()
+    one = grpo.train(load(), Toy(), Toy(), options(tmp_path / "one", arm, micro_batch=3), EOS)
     with remote.SamplerProcess(str(tmp_path / "model"), slots=6, new_tokens=8, command=STAND_IN) as sampler:
-        model = tiny(device)
+        model = load()
         sampler.connect(model)
         two = grpo.train(model, Toy(), Toy(), options(tmp_path / "two", arm, micro_batch=3, sampler="vllm"), EOS, sampler)
     assert sampler.process.returncode == 0
-    start = list(tiny(device).parameters())
+    start = list(load().parameters())
     assert all(torch.equal(a, b) for a, b in zip(one.parameters(), two.parameters()))
     assert any(not torch.equal(a, b) for a, b in zip(one.parameters(), start))
     for mine, theirs in zip(lines(tmp_path / "one"), lines(tmp_path / "two"), strict=True):

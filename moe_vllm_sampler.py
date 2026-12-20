@@ -125,7 +125,7 @@ class SamplerProcess:
             if not self.line.poll(self.patience):
                 raise RuntimeError(f"the sampler gave no answer in {self.patience} s")
             answer = self.line.recv()
-        except (EOFError, BrokenPipeError) as error:
+        except (EOFError, ConnectionError) as error:  # a process that died with a request unread resets the connection
             raise RuntimeError("the sampler process ended") from error
         if isinstance(answer, str):
             raise RuntimeError(f"the sampler failed: {answer}")
