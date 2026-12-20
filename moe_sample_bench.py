@@ -3,11 +3,13 @@
   time   `moehotspot.sample` with stock's arithmetic and with the invariant one (expert kernels on). Fixed: --new-tokens for
          every prompt of a batch, ends ignored. Rollouts: every prompt --samples times, up to --rollout-tokens, until its
          end-of-sequence id, --slots at a time. The time covers a whole call, recording the CUDA graph included.
+         --refill also times rollouts where the next prompt takes the place of a finished sequence, as vLLM does it, and the
+         same with --more-samples per prompt, where the last sequences matter less.
   agree  A trainer's one pass over the saved rollouts of any sampler (ours or moe_sample_vllm.py's), with stock's
          arithmetic and with the invariant one; adds both to the file.
 
 Run on a CUDA GPU:
-  python moe_sample_bench.py time --model ... --prompts logs/gsm8k_prompts.pt --out ours_r1
+  python moe_sample_bench.py time --model ... --prompts logs/gsm8k_prompts.pt --out ours_r1 [--refill]
   python moe_sample_bench.py agree --model ... --files ours_r1_rollouts_invariant.pt vllm_r1_rollouts.pt
 """
 import argparse
@@ -43,15 +45,20 @@ def clock():
     return time.perf_counter()
 
 
+def batch_list(text):
+    return [int(b) for b in text.split(",") if b]
+
+
 def load_prompts(path, n):
     return [list(p) for p in torch.load(path, weights_only=False)["prompt_ids"]][:n]
 
 
-def rollouts(model, prompts, slots, new_tokens, eos, generator):
-    """All prompts, `slots` at a time; tokens and log-probs of each up to its end."""
-    tokens, logprobs = [], []
-    for at in range(0, len(prompts), slots):
-        batch = moehotspot.sample(model, prompts[at:at + slots], new_tokens, eos, generator=generator)
+def rollouts(model, prompts, slots, new_tokens, eos, generator, refill=False):
+    """All prompts, `slots` at a time; tokens and log-probs of each up to its end. `refill`: the next prompt takes the place
+    of a finished sequence; else every group of `slots` waits for its longest one."""
+    tokens, logprobs, size = [], [], len(prompts) if refill else slots
+    for at in range(0, len(prompts), size):
+        batch = moehotspot.sample(model, prompts[at:at + size], new_tokens, eos, generator=generator, slots=slots if refill else None)
         for t, p, v in zip(batch["tokens"].cpu(), batch["logprobs"].cpu(), batch["valid"].cpu()):
             tokens.append(t[v])
             logprobs.append(p[v])
@@ -60,21 +67,22 @@ def rollouts(model, prompts, slots, new_tokens, eos, generator):
 
 def cmd_time(args):
     model = load(args)
-    prompts, rows = load_prompts(args.prompts, max(args.batches)), []
-    for arithmetic in ARITHMETIC:
+    prompts, rows = load_prompts(args.prompts, max([args.slots, *args.batches])), []
+    for arithmetic in args.arithmetic:
         use(model, arithmetic)
         generator = torch.Generator(device=model.device).manual_seed(0)
 
-        def record(what, batch, run):
-            """One warm-up, then --repeats timed calls; run() returns the number of sampled tokens."""
-            run()
+        def record(what, batch, run, name=f"ours-{arithmetic}", once=False):
+            """One warm-up, then --repeats timed calls, or just one call; run() returns the number of sampled tokens."""
+            if not once:
+                run()
             seconds, rates = [], []
-            for _ in range(args.repeats):
+            for _ in range(1 if once else args.repeats):
                 start = clock()
                 count = run()
                 seconds.append(clock() - start)
                 rates.append(count / seconds[-1])
-            rows.append({"sampler": f"ours-{arithmetic}", "what": what, "batch": batch, "tokens_per_s": f"{statistics.median(rates):.2f}",
+            rows.append({"sampler": name, "what": what, "batch": batch, "tokens_per_s": f"{statistics.median(rates):.2f}",
                          "seconds": f"{statistics.median(seconds):.4f}", "samples_s": ";".join(f"{s:.4f}" for s in seconds)})
             print(rows[-1], flush=True)
 
@@ -82,11 +90,16 @@ def cmd_time(args):
             record("fixed", batch, lambda: moehotspot.sample(model, prompts[:batch], args.new_tokens, generator=generator)["tokens"].numel())
         kept = {}
 
-        def all_rollouts():
-            kept.update(rollouts(model, prompts * args.samples, args.slots, args.rollout_tokens, eos_ids(model), generator))
+        def all_rollouts(samples=args.samples, refill=False):
+            kept.update(rollouts(model, prompts * samples, args.slots, args.rollout_tokens, eos_ids(model), generator, refill))
             return sum(map(len, kept["tokens"]))
         record("rollouts", args.slots, all_rollouts)
         torch.save({**kept, "sampler": f"ours-{arithmetic}"}, f"{args.out}_rollouts_{arithmetic}.pt")
+        if args.refill:
+            name = f"ours-{arithmetic}-refill"
+            record("rollouts", args.slots, lambda: all_rollouts(refill=True), name)
+            record("more rollouts", args.slots, lambda: all_rollouts(args.more_samples, refill=True), name, once=True)
+            torch.save({**kept, "sampler": name}, f"{args.out}_rollouts_{arithmetic}_refill.pt")
     with open(f"{args.out}.csv", "w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
         writer.writeheader()
@@ -132,10 +145,13 @@ def main():
     p.add_argument("--model", required=True)
     p.add_argument("--prompts", required=True)
     p.add_argument("--out", required=True, help="prefix of the files written")
-    p.add_argument("--batches", type=lambda s: [int(b) for b in s.split(",")], default=[1, 16, 64, 128])
+    p.add_argument("--batches", type=batch_list, default=[1, 16, 64, 128], help="of the fixed runs; may be empty")
+    p.add_argument("--arithmetic", nargs="+", choices=ARITHMETIC, default=list(ARITHMETIC))
     p.add_argument("--new-tokens", type=int, default=256)
     p.add_argument("--repeats", type=int, default=3)
     p.add_argument("--samples", type=int, default=2)
+    p.add_argument("--refill", action="store_true")
+    p.add_argument("--more-samples", type=int, default=8)
     p.add_argument("--slots", type=int, default=128)
     p.add_argument("--rollout-tokens", type=int, default=512)
     p = sub.add_parser("agree")

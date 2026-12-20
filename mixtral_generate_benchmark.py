@@ -11,10 +11,12 @@ stock experts to batched_mm for decoding:
   generate+moehotspot   moehotspot.patch(model), nothing else changed
   moehotspot            moehotspot.generate: our kernels, static cache, CUDA graph. Capturing the
   moehotspot+fkv        graph is part of the time here. +fkv uses the folded KV cache
+  ...+rowsN             one of ours with the kernels taking calls of up to N rows (default: moehotspot.experts.max_rows)
 
 Time per output token = (time for all new tokens - time for one token) / (new tokens - 1),
 the definition used for vLLM in mixtral_vllm_e2e.py.
 
+--warmup-tokens N keeps the run that is not timed short, for long outputs.
 --energy-seconds S repeats the whole generation for S more seconds per setting and samples the GPU's power:
 joules per new token = mean power * time / new tokens, the prompt and the capture of the graph included.
 
@@ -40,22 +42,46 @@ IMPLEMENTATIONS = ("generate", "generate+grouped", "generate+sonicmoe", "generat
                    "moehotspot", "moehotspot+fkv")
 
 
+def split_rows(name):
+    """("moehotspot", 256) of "moehotspot+rows256"; None where the name sets no row limit."""
+    base, found, rows = name.partition("+rows")
+    return base, int(rows) if found else None
+
+
+@contextlib.contextmanager
+def row_limit(device, rows):
+    """Calls of up to ``rows`` rows go to our kernels; None leaves the package's own limit."""
+    if rows is None:
+        yield
+        return
+    limits, capability = moehotspot.experts.MAX_ROWS_OF, torch.cuda.get_device_capability(device)
+    before = limits.get(capability)
+    limits[capability] = rows
+    try:
+        yield
+    finally:
+        limits.pop(capability)
+        if before is not None:
+            limits[capability] = before
+
+
 @contextlib.contextmanager
 def experts_for(model, name):
     """Select the expert kernels of one implementation, and restore stock afterwards."""
-    stock = model.get_experts_implementation()
-    try:
-        if "moehotspot" in name:
-            moehotspot.patch(model)
-        elif name.endswith("+sonicmoe"):
-            model.set_experts_implementation("sonicmoe")
-        elif name.endswith("+grouped"):
-            model._optimize_model_for_decode = contextlib.nullcontext
-        yield
-    finally:
-        model.__dict__.pop("_optimize_model_for_decode", None)
-        model.__dict__.pop("_moehotspot_previous", None)
-        model.set_experts_implementation(stock)
+    stock, (name, rows) = model.get_experts_implementation(), split_rows(name)
+    with row_limit(model.device, rows):
+        try:
+            if "moehotspot" in name:
+                moehotspot.patch(model)
+            elif name.endswith("+sonicmoe"):
+                model.set_experts_implementation("sonicmoe")
+            elif name.endswith("+grouped"):
+                model._optimize_model_for_decode = contextlib.nullcontext
+            yield
+        finally:
+            model.__dict__.pop("_optimize_model_for_decode", None)
+            model.__dict__.pop("_moehotspot_previous", None)
+            model.set_experts_implementation(stock)
 
 
 def pad_token(model):
@@ -70,6 +96,7 @@ def pad_token(model):
 
 def run(model, ids, new_tokens, name):
     """Returns (seconds, new tokens on the CPU)."""
+    name, _ = split_rows(name)
     if ids.is_cuda:
         torch.cuda.synchronize()
     start = time.perf_counter()
@@ -86,10 +113,10 @@ def run(model, ids, new_tokens, name):
     return time.perf_counter() - start, out
 
 
-def measure(model, ids, new_tokens, repeats, name):
+def measure(model, ids, new_tokens, repeats, name, warmup=0):
     with experts_for(model, name):
         run(model, ids, 1, name)
-        run(model, ids, new_tokens, name)  # warm-up, compiles the kernels
+        run(model, ids, warmup or new_tokens, name)  # compiles the kernels
         firsts, totals = [], []
         for _ in range(repeats):
             firsts.append(run(model, ids, 1, name)[0])
@@ -127,13 +154,15 @@ def main():
     parser.add_argument("--prompt-length", type=int, default=128)
     parser.add_argument("--new-tokens", type=int, default=64)
     parser.add_argument("--repeats", type=int, default=3)
+    parser.add_argument("--warmup-tokens", type=int, default=0, help="0: as many as --new-tokens")
     parser.add_argument("--real-text", default="", help="GSM8K test.jsonl; default: the filler prompts")
     parser.add_argument("--energy-seconds", type=float, default=0, help="0: no energy")
     parser.add_argument("--output-csv", default="generate_benchmark.csv")
     args = parser.parse_args()
     names = args.implementations.split(",")
-    if not set(names) <= set(IMPLEMENTATIONS) or args.new_tokens < 2:
-        raise ValueError(f"implementations must be from {IMPLEMENTATIONS}, with at least 2 new tokens")
+    if not all(base in IMPLEMENTATIONS and (rows is None or "moehotspot" in base and rows > 0) for base, rows in map(split_rows, names)) \
+            or args.new_tokens < 2:
+        raise ValueError(f"implementations must be from {IMPLEMENTATIONS}, ours also with +rowsN, with at least 2 new tokens")
 
     idle = idle_watts() if args.energy_seconds else None  # before the model is loaded
     sampler = PowerSampler() if args.energy_seconds else None
@@ -154,7 +183,7 @@ def main():
                    "prompts": "real" if args.real_text else "filler", "new_tokens": args.new_tokens}
             torch.cuda.reset_peak_memory_stats()
             try:
-                result = measure(model, ids, args.new_tokens, args.repeats, name)
+                result = measure(model, ids, args.new_tokens, args.repeats, name, args.warmup_tokens)
                 peak = torch.cuda.max_memory_allocated() / 2**30
                 energy = measure_energy(model, ids, args.new_tokens, name, args.energy_seconds, sampler) if sampler else {}
             except Exception as error:  # out of memory or a missing package: report, go on

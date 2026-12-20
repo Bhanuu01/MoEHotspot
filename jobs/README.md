@@ -27,12 +27,18 @@ into `results/<name>_<jobid>/`. The log section that used each script names it.
 - `run_router_ties.sbatch`: step 8 of `docs/results_checklist.md`, Qwen3 with its experts chosen from FP32 router logits.
 - `run_other_gpu_diagnosis.sbatch`: step 7 again after its first run, the matmuls of one GPU type compared.
 - `run_other_gpu_invariant.sbatch`: step 7, the invariant forward with our experts at every size on such a GPU.
-- `run_olmoe_full.sbatch`: step 9 of `docs/results_checklist.md`, OLMoE tuned, gated and timed on one GPU type; vLLM on the H200 only. Step 13 ran it with `TUNED` (an earlier tuned setting), `BITS` (earlier bits that must not change) and `TESTS=1` (the package's tests first).
+- `run_olmoe_full.sbatch`: step 9 of `docs/results_checklist.md`, OLMoE tuned, gated and timed on one GPU type; vLLM on the H200 only. Step 13 ran it with `TUNED` (an earlier tuned setting), `BITS` (earlier bits that must not change) and `TESTS=1` (the package's tests first). Step 22 runs it on an H100 and a B200.
 - `run_gpu_type.sbatch`: step 10, every exactness check of one model on one GPU type, and the bits for the comparison across types.
 - `run_scale.sbatch`: step 11, sampler against trainer over more than a million tokens of one model.
 - `run_sampler.sbatch`: step 12, `moehotspot.sample` against vLLM's two modes on one model.
 - `run_stock_recorded.sbatch`: step 14, on an H200 stock recorded in a CUDA graph with either of its expert methods against ours, three models.
 - `run_grpo_harder.sbatch`: step 15, stock and invariant training at learning rates 3e-6 and 1e-5, one seed per job.
-- `run_missing.sbatch`: step 16, energy against `generate()` on an H200, OLMoE's speed again on an L40S, scoring speed on an L40S and an A100.
+- `steps.sh`: what the jobs of steps 16 to 22 share: each runs unattended, marks what is done and goes on there after an interruption.
+- `run_energy.sbatch`, `run_scoring.sbatch`: step 16, energy against `generate()` on an H200, one model per job; scoring speed on an L40S and an A100, and OLMoE's speed again on the L40S.
+- `run_grpo_long_pilot.sbatch`, `run_grpo_long.sbatch`: step 17, training with answers of up to 1,024 tokens: the pilot picks instruction and micro-batch, then one job per seed.
+- `run_grpo_vllm.sbatch`: step 18, vLLM samples and Transformers trains on one GPU, one seed per job.
+- `run_refill.sbatch`: step 19, rollouts with `slots` against groups and vLLM, one model per job.
+- `run_longer.sbatch`: step 20, `generate()` with 256 and 1,024 new tokens, one model per job.
+- `run_rows.sbatch`: step 21, batches above the A100's row limit.
 - `run_package_check.sbatch`: the GPU tests on one GPU type after a change of the kernels; on an H200 the stress test too.
 - `archive/`: scripts of experiments whose results are archived or superseded (sections 84-101; see `archive/README.md`).

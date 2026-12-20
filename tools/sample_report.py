@@ -10,8 +10,10 @@ import os
 import statistics
 
 NAMES = ["ours-stock", "ours-invariant", "vllm", "vllm-batch-invariant"]
+REFILL = ["ours-stock-refill", "ours-invariant-refill"]  # columns only where they were timed
 LABELS = {"ours-stock": "our loop, stock arithmetic", "ours-invariant": "`moehotspot.sample`, invariant", "vllm": "vLLM",
-          "vllm-batch-invariant": "vLLM, batch-invariant mode"}
+          "vllm-batch-invariant": "vLLM, batch-invariant mode", "ours-stock-refill": "our loop with `slots`, stock arithmetic",
+          "ours-invariant-refill": "`moehotspot.sample` with `slots`, invariant"}
 
 
 def speeds(folder):
@@ -39,11 +41,13 @@ def main():
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     table, lines = speeds(args.folder), []
-    lines += ["| run | batch | " + " | ".join(LABELS[n] for n in NAMES) + " | ours / vLLM | ours / vLLM batch-invariant |", "|---|---|" + "---|" * (len(NAMES) + 2)]
+    names = NAMES[:2] + [n for n in REFILL if any(n in found for found in table.values())] + NAMES[2:]
+    lines += ["| run | batch | " + " | ".join(LABELS[n] for n in names) + " | ours / vLLM | ours / vLLM batch-invariant |", "|---|---|" + "---|" * (len(names) + 2)]
     for (what, batch), found in sorted(table.items()):
-        middle = {n: statistics.median(found[n]) for n in NAMES if n in found}
-        cells = [f"{middle[n]:,.0f} ({min(found[n]):,.0f}-{max(found[n]):,.0f})" if n in middle else "" for n in NAMES]
-        ratios = [f"{middle['ours-invariant'] / middle[n]:.2f}x" if n in middle and "ours-invariant" in middle else "" for n in NAMES[2:]]
+        middle = {n: statistics.median(found[n]) for n in names if n in found}
+        cells = [f"{middle[n]:,.0f} ({min(found[n]):,.0f}-{max(found[n]):,.0f})" if n in middle else "" for n in names]
+        ours = "ours-invariant-refill" if "ours-invariant-refill" in middle else "ours-invariant"  # the faster way to run rollouts
+        ratios = [f"{middle[ours] / middle[n]:.2f}x" if n in middle and ours in middle else "" for n in NAMES[2:]]
         lines.append(f"| {what} | {batch} | " + " | ".join(cells + ratios) + " |")
     lines += ["", "| sampler | one pass by | tokens | equal | mean difference | largest | ratio outside 0.8-1.2 |", "|---|---|---|---|---|---|---|"]
     result = {"speed": [{"what": w, "batch": b, **v} for (w, b), v in sorted(table.items())], "agreement": []}

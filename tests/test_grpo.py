@@ -34,7 +34,7 @@ class Toy:
 def options(out, arm, **changes):
     values = dict(model="tiny", train="", test="", arm=arm, out=str(out), seed=0, steps=3, questions=2, group=3, new_tokens=8,
                   micro_batch=4, lr=1e-3, cap=2.0, eval_every=0, eval_questions=5, eval_batch=3, checkpoint_every=0, stop_after=0,
-                  objective="likelihood", parts=1, clip=0.2, check_every=20)
+                  objective="likelihood", parts=1, clip=0.2, check_every=20, sampler="transformers", instruction=grpo.INSTRUCTION)
     return argparse.Namespace(**{**values, **changes})
 
 
@@ -327,6 +327,18 @@ def test_steps_below_one_bf16_step_add_up(device):
         if step == 5:
             assert layer.weight.item() == 1.0  # one step is far below BF16's 2^-8 here
     assert abs(optimiser.master[0].item() - 0.99) < 1e-4 and abs(layer.weight.item() - 0.99) < 2 ** -8
+
+
+def test_gradient_buffers_exist_only_between_backward_and_step(device):
+    layers = torch.nn.ModuleList(torch.nn.Linear(3, 3, bias=False) for _ in range(2)).to(device)
+    optimiser = grpo.MasterAdamW(layers, 1e-2)
+    assert optimiser.grad == [None, None]
+    layers[0](torch.ones(1, 3, device=device)).sum().backward()
+    assert optimiser.grad[0] is not None and optimiser.grad[1] is None
+    before = [p.detach().clone() for p in layers.parameters()]
+    optimiser.step()  # a weight without a gradient counts as one with gradient zero
+    assert optimiser.grad == [None, None]
+    assert not torch.equal(before[0], layers[0].weight) and torch.equal(before[1], layers[1].weight)
 
 
 def test_a_gradient_that_is_not_finite_stops_the_run(device):

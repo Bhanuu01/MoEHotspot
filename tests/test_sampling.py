@@ -6,6 +6,7 @@ import moehotspot
 import pytest
 import torch
 from helpers import mixtral_config, olmoe_config, qwen_config
+from moehotspot import sampling
 from moehotspot.sampling import token_logprobs
 from transformers import AutoModelForCausalLM
 
@@ -89,3 +90,61 @@ def test_score_has_gradients(device):
 def test_wrong_input_is_refused(wrong, device):
     with pytest.raises(ValueError):
         moehotspot.sample(tiny(device), wrong.get("prompts", [[1, 2]]), wrong.get("steps", 2), temperature=wrong.get("temperature", 1.0))
+
+
+# ---------------------------------------------------------------- slots: a finished sequence makes place for the next prompt
+def many(n):
+    return [torch.randint(30, 90, (3 + 5 * i % 13,), generator=torch.Generator().manual_seed(i)).tolist() for i in range(n)]
+
+
+def small_steps(monkeypatch, check_every=3, slack=3):
+    """The cache is full every few steps, so it moves often."""
+    monkeypatch.setattr(sampling, "CHECK_EVERY", check_every)
+    monkeypatch.setattr(sampling, "SLACK", slack)
+
+
+@MODELS
+@pytest.mark.parametrize("slots", [1, 3])
+def test_one_pass_gives_the_log_probs_of_sequences_that_join_and_leave(config, slots, device, monkeypatch):
+    small_steps(monkeypatch)
+    model = moehotspot.patch_invariant(tiny(device, config))
+    batch = moehotspot.sample(model, many(7), 11, EOS, generator=torch.Generator(device=device).manual_seed(1), slots=slots)
+    lengths = batch["valid"].sum(1).tolist()
+    assert min(lengths) < max(lengths) == batch["tokens"].shape[1]  # some ended early, so places were reused
+    for rows in (slice(None), [6, 0, 3]):
+        again, valid = moehotspot.score(model, batch, rows), batch["valid"][rows]
+        assert torch.equal(again[valid], batch["logprobs"][rows][valid])
+
+
+@pytest.mark.parametrize("slots, check_every, slack", [(2, 3, 3), (5, 2, 7), (12, 1, 1), (40, 4, 4)])
+def test_greedy_with_slots_is_greedy_without(slots, check_every, slack, device, monkeypatch):
+    small_steps(monkeypatch, check_every, slack)
+    model = moehotspot.patch_invariant(tiny(device))
+    plain = moehotspot.sample(model, many(14), 9, EOS, temperature=0)
+    places = moehotspot.sample(model, many(14), 9, EOS, temperature=0, slots=slots)
+    assert torch.equal(plain["valid"], places["valid"]) and torch.equal(plain["ended"], places["ended"])
+    assert torch.equal(plain["prompt_ids"], places["prompt_ids"]) and torch.equal(plain["prompt_mask"], places["prompt_mask"])
+    for name in ("tokens", "logprobs"):
+        assert torch.equal(plain[name][plain["valid"]], places[name][plain["valid"]])
+        assert not bool(places[name][~plain["valid"]].any())
+
+
+def test_the_batch_shrinks_when_nobody_waits(device, monkeypatch):
+    """One sequence goes on long after the others, and its numbers stay those of one pass."""
+    small_steps(monkeypatch, check_every=2, slack=2)
+    sizes, shrink = [], sampling._Slots.shrink
+    monkeypatch.setattr(sampling._Slots, "shrink", lambda self, keep: (sizes.append(len(keep)), shrink(self, keep))[1])
+    model = moehotspot.patch_invariant(tiny(device))
+    batch = moehotspot.sample(model, many(12), 60, EOS, generator=torch.Generator(device=device).manual_seed(0), slots=10)
+    assert sizes and sizes[0] <= 5
+    assert torch.equal(moehotspot.score(model, batch)[batch["valid"]], batch["logprobs"][batch["valid"]])
+
+
+def test_slots_with_one_token_without_ends_and_with_stock(device):
+    model = tiny(device)
+    one = moehotspot.sample(model, many(5), 1, EOS, temperature=0, slots=2)
+    assert one["tokens"].shape == (5, 1) and bool(one["valid"].all())
+    batch = moehotspot.sample(model, many(5), 6, generator=torch.Generator(device=device).manual_seed(0), slots=2)
+    assert batch["tokens"].shape == (5, 6) and bool(batch["valid"].all()) and not bool(batch["ended"].any())
+    with pytest.raises(ValueError):
+        moehotspot.sample(model, many(5), 6, slots=0)

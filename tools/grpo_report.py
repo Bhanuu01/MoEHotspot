@@ -86,7 +86,7 @@ def compare(runs):
 def per_step(runs, arm):
     """Means over all steps and seeds of one arm; the largest for gap_max."""
     steps = [s for (a, _), r in runs.items() if a == arm for s in r["steps"]]
-    mean = lambda k: float(np.mean([s[k] for s in steps]))
+    mean = lambda k: None if steps[0][k] is None else float(np.mean([s[k] for s in steps]))  # vLLM does not tell its expert choices
     return {"gap_max": max(s["gap_max"] for s in steps), "peak_gib": max(s.get("peak_gib", 0) for s in steps),
             **{k: mean(k) for k in ("reward", "gap_mean", "equal", "flips", "grad_norm", "length", "useful_groups",
                                     "sample_s", "train_s", "update_s")}}
@@ -144,7 +144,7 @@ def report(runs, config):
     out += table(["arm", "reward", "log-prob gap, mean", "largest", "tokens with equal log-prob", "expert choices changed",
                   "gradient norm", "tokens per answer", "sampling, s", "training, s", "update, s", "peak GiB"],
                  [[arm, f"{e['reward']:.4f}", f"{e['gap_mean']:.4g}", f"{e['gap_max']:.3g}", f"{100 * e['equal']:.2f}%",
-                   f"{100 * e['flips']:.2f}%", f"{e['grad_norm']:.3g}", f"{e['length']:.0f}", f"{e['sample_s']:.1f}",
+                   "-" if e["flips"] is None else f"{100 * e['flips']:.2f}%", f"{e['grad_norm']:.3g}", f"{e['length']:.0f}", f"{e['sample_s']:.1f}",
                    f"{e['train_s']:.1f}", f"{e['update_s']:.2f}", f"{e['peak_gib']:.0f}"] for arm, e in each.items()])
     data = {"config": config, "steps": steps, "arms": result, "per_step": each}
     if clipped:

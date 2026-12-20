@@ -17,7 +17,7 @@ import statistics
 LOOP_STOCK = ("stock-default", "stock-grouped_mm", "stock-grouped_mm+graph", "stock-switched+graph")
 LOOP_OURS = ("moehotspot", "moehotspot+graph")
 GENERATE_STOCK = ("generate", "generate+grouped")
-GENERATE_OURS = ("generate+moehotspot", "moehotspot")
+GENERATE_OURS = ("generate+moehotspot", "generate+moehotspot+rows512", "moehotspot", "moehotspot+rows512", "moehotspot+fkv")
 
 
 def read(folder, pattern, first):
@@ -34,6 +34,7 @@ def read(folder, pattern, first):
             entry = table.setdefault(key, {}).setdefault(row["implementation"], {"tpot": [], "first": [], "total": []})
             entry["tpot"].append(float(row["tpot_ms"]))
             entry["first"].append(float(row[first]))
+            entry["new_tokens"] = int(row.get("new_tokens") or 64)
             if row.get("total_s"):
                 entry["total"].append(float(row["total_s"]))
     return table
@@ -86,13 +87,14 @@ def main():
     args = ap.parse_args()
     lines, data = [], {}
     for name, folder in (f.split("=", 1) for f in args.folders):
-        loop, gen, vllm = read(folder, "loop*_p*_r*.csv", "ttft_ms"), read(folder, "generate_r*.csv", "first_token_ms"), read(folder, "vllm_p*_r*.csv", "ttft_ms")
+        loop, gen, vllm = read(folder, "loop*_p*_r*.csv", "ttft_ms"), read(folder, "generate*_r*.csv", "first_token_ms"), read(folder, "vllm_p*_r*.csv", "ttft_ms")
         lines += [f"## {name}: {open(os.path.join(folder, 'gpu.txt')).read().strip()}", ""]
-        data[name] = {}
+        data[name], made = {}, {entry["new_tokens"] for cell in gen.values() for key, entry in cell.items() if key != "failed"}
+        made = " or ".join(map(str, sorted(made)))
         for key, table, title, stock, ours, column, v in (
                 ("loop", loop, "Static-cache loop, ms per output token", LOOP_STOCK, LOOP_OURS, "tpot", vllm),
                 ("generate", gen, "`generate()`, ms per output token", GENERATE_STOCK, GENERATE_OURS, "tpot", vllm),
-                ("total", gen, "`generate()`, seconds for all 64 new tokens, the first included", GENERATE_STOCK, GENERATE_OURS, "total", None),
+                ("total", gen, f"`generate()`, seconds for all {made} new tokens, the first included", GENERATE_STOCK, GENERATE_OURS, "total", None),
                 ("generate_first_token", gen, "`generate()`, ms to the first token", GENERATE_STOCK, GENERATE_OURS, "first", None),
                 ("first_token", loop, "Static-cache loop, ms to the first token", LOOP_STOCK, LOOP_OURS, "first", vllm)):
             if table:

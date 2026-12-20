@@ -412,16 +412,20 @@ Result (log section 152): **no signal at either rate**, so there is no confirmat
 
 ## Step 16. The numbers that were missing
 
-Written on 2026-12-19, before any run. **Not yet approved, nothing submitted.** Three jobs, about 3 GPU hours, at most 4.5.
+Approved by the owner on 2026-12-19, together with steps 17 to 22. All seven designs were written before any of their runs.
+
+How the jobs of these steps run (`jobs/steps.sh`): each one is separate and needs nobody. It runs its tests first and measures nothing if
+one fails. A finished step is never repeated, so a cancelled or preempted job goes on where it stopped. If a step fails the others still
+run, and the job tries the missing ones once more. Only the three seeds of step 17 wait for another job, their pilot.
 
 Found by the audit of log section 153: energy was only measured against our own static-cache loop, the L40S speeds come from a node that
 slowed down, and the README's "several times slower" for scoring with `patch_invariant` on the A100 and L40S was inferred from prompts, not measured.
 
 | Job | Question | Arms and points |
 |---|---|---|
-| H200, about 1.3 h, limit 2:00 | Energy per new token of a whole run, against the fastest stock `generate()` | OLMoE, Qwen3, Mixtral; batch 1, 16, 64, 128; prompt 128, 64 new tokens, GSM8K text. `generate`, `generate+grouped`, `patch()` alone, `moehotspot.generate`, and with the folded KV cache on Qwen3 and Mixtral. Shipped `generate` is left out where `batched_mm` is known to be several times slower (Qwen3 from 64, Mixtral from 16) |
-| L40S, about 1.2 h, limit 1:45 | OLMoE's speed again, hopefully on a quiet node; scoring speed | The `generate()` table of step 13, 3 processes; one pass over 256, 1,024, 2,048 and 4,096 tokens, stock and every invariant mode |
-| A100, about 0.4 h, limit 0:45 | Scoring speed | One pass, as on the L40S |
+| H200, one job per model, about 0.5 h each, limit 1:30 | Energy per new token of a whole run, against the fastest stock `generate()` | OLMoE, Qwen3, Mixtral; batch 1, 16, 64, 128; prompt 128, 64 new tokens, GSM8K text. `generate`, `generate+grouped`, `patch()` alone, `moehotspot.generate`, and with the folded KV cache on Qwen3 and Mixtral. Shipped `generate` is left out where `batched_mm` is known to be several times slower (Qwen3 from 64, Mixtral from 16) |
+| L40S, about 1.3 h, limit 2:15 | OLMoE's speed again, not on `gl062`, the node that slowed down; scoring speed | The `generate()` table of step 13, 3 processes; one pass over 256, 1,024, 2,048 and 4,096 tokens, stock and every invariant mode |
+| A100, about 0.4 h, limit 1:00 | Scoring speed | One pass, as on the L40S |
 
 | Item | Choice |
 |---|---|
@@ -430,9 +434,133 @@ slowed down, and the README's "several times slower" for scoring with `patch_inv
 | Energy, what is reported | Median over processes of ours / fastest stock within a process, at every point, also where ours uses more. This replaces 0.53-0.94x as the README's energy number; the old one stays in the log |
 | L40S, when the node counts as quiet | Stock at batch 1, all 64 tokens: slowest process at most 1.10x the fastest. Then the medians replace the first process of step 13, whatever they are. If not, the README keeps its numbers and the log says so. No third try |
 | Scoring | The README's sentence is replaced by the measured ratio of `kernels` to stock |
-| Gate | The package's tests first in each job; if they fail nothing is timed |
 | What to expect | Energy: ours lower at every point with `moehotspot.generate`, least at batch 128. L40S: 0.99-2.2x. Scoring: 2-15x stock's time |
 
-| Needed | H200 | L40S | A100 |
+| Needed | OLMoE | Qwen3 | Mixtral |
 |---|---|---|---|
-| Job `jobs/run_missing.sbatch` | not run | not run | not run |
+| Energy, H200, `jobs/run_energy.sbatch` | not run | not run | not run |
+| Scoring and speed, L40S, `jobs/run_scoring.sbatch` | not run | | |
+| Scoring, A100, `jobs/run_scoring.sbatch` | not run | | |
+
+## Step 17. The training run again, with longer answers
+
+Question: steps 4, 6 and 15 found no effect of the mismatch, with answers of 110-120 tokens. Published collapses come from much longer ones.
+Does stock's training break or fall behind when the answers are several times longer?
+
+A higher token limit alone would change nothing: 98% of the answers end before the limit of 256. The prompt has to ask for longer ones.
+
+| Item | Choice |
+|---|---|
+| Arms | `stock` and `invariant`, objective `likelihood`, as in step 15 |
+| Learning rate | 1e-6, the rate at which training works (step 4: 45% to 54%, and it stays there). At 3e-6 accuracy peaks early and falls, at 1e-5 it collapses for both |
+| Answers | Up to 1,024 tokens |
+| Instruction | Chosen by a pilot on 512 training questions, one answer each, among five texts in `moe_answer_length.py`, the first being the one used so far. Rule: of those with which at least 80% of the answers end and at least half as many are right as with the first, the one with the longest mean answer, if that is at least twice the first one's. If none qualifies there are no training runs and that is the result |
+| Micro-batch | The larger of 4 and 2 sequences per backward pass with which both arms fit when every answer has 1,024 tokens. The same for both arms |
+| Change to the trainer | The FP32 gradient buffers (27.6 GB) now exist only from the first backward pass to the update, so that the longer KV cache fits. The arithmetic is the same |
+| Seeds | 0, 1, 2. None is added after looking at results |
+| Everything else | As in step 4: OLMoE, GSM8K, 16 questions x 8 samples, 200 steps; greedy accuracy on all 1,319 test questions every 40 steps, with the new instruction and limit; one H200 per seed |
+| Collapse, signal, no evidence | The rule of step 15, unchanged (`tools/grpo_harder_report.py`) |
+| Gate | The tests of the training code; `invariant` stops if one log-prob differs at any step |
+| What to expect | Answers of 250-400 tokens. No signal: the gap per token does not grow with the length, only more tokens have one |
+| Cost | Pilot about 0.5 h (limit 2:00); 3 seeds, about 2.4 h each (limit 5:00) |
+| Not shown | Larger models, harder tasks, more than 200 steps |
+
+| Needed | Pilot | Seed 0 | Seed 1 | Seed 2 |
+|---|---|---|---|---|
+| `jobs/run_grpo_long_pilot.sbatch`, `jobs/run_grpo_long.sbatch` | not run | not run | not run | not run |
+
+## Step 18. vLLM samples, Transformers trains
+
+Question: so far one program did both. RL frameworks sample with vLLM, whose log-probs are further from Transformers' (step 12: ratio outside
+0.8-1.2 for 2.5% of the tokens, against 1.7% for Transformers' own decoding). Does that pipeline train worse than one whose two log-probs are equal?
+
+| Item | Choice |
+|---|---|
+| Sampler | vLLM 0.35, default mode, as a second process on the same H200. Before every batch it gets the trainer's weights through shared memory; while the trainer works it sleeps without weights and cache (`moe_vllm_sampler.py`) |
+| Arms | `stock`: the trainer takes its own log-probs, as if it had drawn the samples. `corrected`: each token weighted by p_trainer / p_sampler, at most 2 |
+| Compared with | Step 4's runs of the same seeds: `stock` (Transformers samples) and `invariant` (no mismatch). Questions, steps and settings are the same; the random numbers are not, as vLLM draws with its own |
+| Everything else | As in step 4: learning rate 1e-6, 256 new tokens, 200 steps, seeds 0, 1, 2; accuracy by the trainer's own greedy decoding on all 1,319 questions every 20 steps |
+| Gate 1 | At the start every weight in the shared file must be the checkpoint's, bit for bit, under the checkpoint's names |
+| Gate 2 | Every weight is multiplied by 1 + 5% noise. vLLM's log-probs must follow: mean gap below 0.06 before, with and after the change, while its old samples are more than 3 times that away from the changed model |
+| Reported | The gap in every step; final accuracy per seed; `stock` here minus step 4's `stock` and `invariant`, and `corrected` minus `stock` here, with the interval of step 4 |
+| Signal | A difference of at least 3 points on average with the same sign in all three seeds, or a collapse (step 15's definition) in 2 or 3 seeds on one side and none on the other |
+| What to expect | No signal. A mean gap of about 0.025 against 0.0105 in step 4 |
+| Cost | 3 jobs, about 1.3 h each (limit 3:00) |
+| Not shown | vLLM's batch-invariant mode as the sampler, separate GPUs, asynchronous training |
+
+| Needed | Seed 0 | Seed 1 | Seed 2 |
+|---|---|---|---|
+| Both gates, both arms: `jobs/run_grpo_vllm.sbatch` | not run | not run | not run |
+
+## Step 19. A finished answer makes room for the next prompt
+
+Question: step 12 found our sampler at 0.43-0.65x of vLLM's batch-invariant mode on rollouts, although it has 0.58-1.09x at a fixed length. One reason is
+that `moehotspot.sample` waits for the longest answer of a group. How much does it gain if a waiting prompt takes a finished answer's place?
+
+| Item | Choice |
+|---|---|
+| Change | `moehotspot.sample(..., slots=n)`: at most n sequences at a time in one static KV cache and one CUDA graph; every 16 steps finished ones leave and waiting prompts join. Without `slots` nothing changes |
+| Gate | Package tests. After the timing, one pass must give the bits of every log-prob, also of sequences that joined later; if one differs the speed counts for nothing |
+| Load 1 | As step 12: 128 GSM8K prompts x 2 samples, up to 512 tokens, at most 128 at a time, temperature 1, log-probs returned |
+| Load 2 | The same prompts x 8 samples, 1,024 sequences, timed once per process: the last sequences, when places stay empty, matter less |
+| Arms | `moehotspot.sample` invariant in groups (load 1) and with `slots` (both loads); vLLM default and batch-invariant, all in the same job |
+| Models, repeats | OLMoE, Mixtral, Qwen3 on an H200, 3 processes each |
+| Reported | Tokens per second and the ratio to both vLLM modes at both loads, also where it stays below 1 |
+| What to expect | 1.4-1.9x over groups at load 1 and more at load 2. Still slower than vLLM's default, and slower than its batch-invariant mode on Qwen3 |
+| Cost | 3 jobs, about 0.5, 1.1 and 1.0 h (limit 2:30 each) |
+
+| Needed | OLMoE | Mixtral | Qwen3 |
+|---|---|---|---|
+| `jobs/run_refill.sbatch` | not run | not run | not run |
+
+## Step 20. Longer outputs
+
+Question: every speed against `generate()` was measured over 64 new tokens, where recording the CUDA graph is part of the time and the KV cache is still
+small. What is left of it after 256 and 1,024 tokens?
+
+| Item | Choice |
+|---|---|
+| Points | Prompt 128, 256 and 1,024 new tokens, batch 1, 16 and 128, GSM8K text, greedy, H200; OLMoE, Qwen3, Mixtral |
+| Arms | `generate`, `generate+grouped`, `patch()` alone, `moehotspot.generate`, and with the folded KV cache on Qwen3 and Mixtral. Shipped `generate` is left out where `batched_mm` is known to be several times slower (batch 128; Mixtral from 16) |
+| Timing | 3 processes, one timed run in each after a warm-up of 16 tokens; milliseconds per token and the whole run |
+| Reported | The ratio to the fastest stock at every point, next to the one over 64 tokens |
+| What to expect | Batch 1 and 16: the same or a little more, as the capture is spread over more tokens. Batch 128: less on Mixtral and Qwen3, where attention over the growing cache takes a larger share |
+| Cost | 3 jobs, about 0.3, 0.8 and 0.9 h (limit 2:00 each) |
+
+| Needed | OLMoE | Qwen3 | Mixtral |
+|---|---|---|---|
+| `jobs/run_longer.sbatch` | not run | not run | not run |
+
+## Step 21. The row limit on the A100
+
+Question: on the A100 `patch()` hands calls of more than 128 rows to stock, and ours was still 1.7x faster at 128. From which batch on is stock faster?
+
+| Item | Choice |
+|---|---|
+| Points | OLMoE, batch 128, 160, 192, 256, 384, 512; prompt 128, 64 new tokens, GSM8K text |
+| Arms | `generate+grouped`; `patch()` alone and `moehotspot.generate`, each with the limit as it is and with 512 rows. Shipped `generate` was 4.7x slower than `generate+grouped` at 128 already |
+| Repeats | 3 processes, 3 timed runs in each, with step 9's tuned setting |
+| Rule | The limit becomes the largest tested batch up to which `moehotspot.generate` with 512 rows is at least 1.05x faster than `generate+grouped` and than itself with the old limit, in every process, at that batch and all smaller ones. If 160 fails the limit stays at 128 |
+| After a change | It is tested on the model and text it was chosen on, so README and log will call it tuned on OLMoE |
+| What to expect | Ours faster up to 256 at least: stock calls cuBLAS once per expert, ours runs pieces of 32 rows |
+| Cost | 1 job, about 1 h (limit 2:00) |
+
+| Needed | A100 |
+|---|---|
+| `jobs/run_rows.sbatch` | not run |
+
+## Step 22. Speed on the H100 and the B200
+
+Question: step 10 showed that the bits are right on both; how fast is it there?
+
+| Item | Choice |
+|---|---|
+| Job | Step 9's, unchanged: tune the launch setting on this GPU, gate (package tests, stress test against stock, equality suites with the tuned setting), then the static-cache loop and `generate()` at all points, 3 processes. No vLLM |
+| Added | Stock with `batched_mm` in a CUDA graph at batch 1-16, which step 14 showed can be the fastest stock |
+| Reported | The same tables as for the H200, A100 and L40S |
+| What to expect | H100: ratios as on the H200, which differs only in its memory. B200: not predicted |
+| Cost | 2 jobs, about 1.2 h each (limit 3:00). The B200 job may be preempted and then continues |
+
+| Needed | H100 | B200 |
+|---|---|---|
+| `jobs/run_olmoe_full.sbatch` | not run | not run |

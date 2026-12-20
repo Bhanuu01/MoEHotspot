@@ -19,6 +19,9 @@ part in turn; the ratio p_now / p_old is clipped to 1 +- --clip. The arms differ
   invariant   the sampler's log-probs with moehotspot.patch_invariant in both, so they are the trainer's too
   replay      as stock, with the sampler's expert choices in that pass and in the updates (R3)
 
+--sampler vllm (likelihood, stock and corrected): vLLM draws the samples in a second process on the same GPU, as common RL
+frameworks do it (moe_vllm_sampler.py); the trainer stays the same.
+
 The weights are the sampler's only until the first update. So the two log-probs are compared on the first
 part, in every arm, and the invariant arm also scores the whole batch every --check-every steps.
 
@@ -26,7 +29,8 @@ Advantage: the reward minus its mean over the samples of the same
 question, divided by their standard deviation. Reward: 1 if the final number is the right one and the
 answer ended, else 0. Attention is pinned to one SDPA backend in the stock arms, because PyTorch's own
 choice does not repeat itself. Questions and sampling noise depend only on --seed and the step, so the
-arms see the same ones. The working weights are BF16; AdamW keeps FP32 weights, moments and gradients.
+arms see the same ones. The working weights are BF16; AdamW keeps FP32 weights and moments, and FP32 gradients
+from the first backward pass of a step to its update.
 
 Output folder: log.jsonl (one line per step and per evaluation), steps/NNNNN.pt (tokens, the
 log-probs, rewards), evals/NNNNN.pt (the answers), latest.pt (to resume; the same command continues the run), config.json.
@@ -68,14 +72,14 @@ def load_problems(path):
 class Gsm8k:
     """Encodes questions and scores completions with the model's own tokenizer."""
 
-    def __init__(self, tokenizer, problems):
-        self.tokenizer, self.problems = tokenizer, problems
+    def __init__(self, tokenizer, problems, instruction=INSTRUCTION):
+        self.tokenizer, self.problems, self.instruction = tokenizer, problems, instruction
 
     def __len__(self):
         return len(self.problems)
 
     def prompt(self, i):
-        chat = [{"role": "user", "content": self.problems[i][0] + INSTRUCTION}]
+        chat = [{"role": "user", "content": self.problems[i][0] + self.instruction}]
         text = self.tokenizer.apply_chat_template(chat, tokenize=False, add_generation_prompt=True)
         return torch.tensor(self.tokenizer(text, add_special_tokens=False).input_ids)
 
@@ -152,7 +156,7 @@ def sample(model, routes, prompts, steps, eos, generator=None, use_graph=None):
 
 
 def score(model, routes, batch, rows, replay=False):
-    """The trainer's log-probs [rows, T] in one pass, and the share of expert choices unlike the sampler's.
+    """The trainer's log-probs [rows, T] in one pass, and the share of expert choices unlike the sampler's (None if unknown).
 
     Columns nobody in ``rows`` uses are cut off, as trainers do; the last token is never an input.
     """
@@ -162,10 +166,12 @@ def score(model, routes, batch, rows, replay=False):
     tokens, valid = tokens[:, :count], valid[:, :count]
     inputs = torch.cat([ids[:, skip:], tokens[:, :-1]], 1)
     attention = torch.cat([mask[:, skip:], torch.ones_like(tokens[:, :-1])], 1)
-    theirs = [layer[rows, skip:skip + inputs.shape[1]].flatten(0, 1) for layer in batch["routes"]]
+    theirs = [layer[rows, skip:skip + inputs.shape[1]].flatten(0, 1) for layer in batch["routes"] or ()]
     with routes.record(forced=theirs if replay else None) as chosen:
         logits = model(input_ids=inputs, attention_mask=attention, use_cache=False, logits_to_keep=count,
                        position_ids=(attention.cumsum(1) - 1).clamp_min(0)).logits
+    if not theirs:
+        return token_logps(logits, tokens), valid, None
     real = torch.cat([mask[:, skip:].bool(), valid[:, 1:]], 1).flatten()
     differ = [(a[0].sort(-1).values != b.sort(-1).values).any(-1)[real].float().mean() for a, b in zip(chosen, theirs)]
     return token_logps(logits, tokens), valid, float(torch.stack(differ).mean())
@@ -197,7 +203,8 @@ class MasterAdamW:
     """AdamW on FP32 copies of the weights; the model keeps its own type (BF16) for both passes.
 
     Gradients move into FP32 buffers as soon as autograd has made them, so micro-batches add up in FP32
-    and the model never holds a full set of its own.
+    and the model never holds a full set of its own. The buffers exist from the first backward pass to the
+    update: they are as large as the weights, and the sampler's cache can use that memory.
     """
 
     def __init__(self, model, lr, betas=(0.9, 0.999), eps=1e-8, weight_decay=0.0, max_norm=1.0):
@@ -205,26 +212,29 @@ class MasterAdamW:
         self.lr, self.betas, self.eps, self.weight_decay, self.max_norm = lr, betas, eps, weight_decay, max_norm
         self.count = 0
         self.master = [p.detach().float().clone() for p in self.params]
-        self.grad, self.mean, self.square = ([torch.zeros_like(m) for m in self.master] for _ in range(3))
-        self.handles = [p.register_post_accumulate_grad_hook(self._collect(g)) for p, g in zip(self.params, self.grad)]
+        self.mean, self.square = ([torch.zeros_like(m) for m in self.master] for _ in range(2))
+        self.grad = [None] * len(self.params)
+        self.handles = [p.register_post_accumulate_grad_hook(self._collect(i)) for i, p in enumerate(self.params)]
 
-    @staticmethod
-    def _collect(total):
+    def _collect(self, i):
         def hook(p):
-            total.add_(p.grad)
+            if self.grad[i] is None:
+                self.grad[i] = torch.zeros_like(self.master[i])
+            self.grad[i].add_(p.grad)
             p.grad = None
         return hook
 
     @torch.no_grad()
     def step(self):
         """One update; returns the gradient norm before clipping."""
-        norm = torch.stack([torch.linalg.vector_norm(g, dtype=torch.float64) for g in self.grad]).norm()
+        grad = [torch.zeros_like(w) if g is None else g for w, g in zip(self.master, self.grad)]
+        norm = torch.stack([torch.linalg.vector_norm(g, dtype=torch.float64) for g in grad]).norm()
         if not torch.isfinite(norm):
             raise FloatingPointError("the gradient is not finite")
         scale = min(1.0, self.max_norm / (float(norm) + 1e-6))
         self.count += 1
         b1, b2 = self.betas
-        for p, w, g, m, v in zip(self.params, self.master, self.grad, self.mean, self.square):
+        for p, w, g, m, v in zip(self.params, self.master, grad, self.mean, self.square):
             g.mul_(scale)
             m.lerp_(g, 1 - b1)
             v.mul_(b2).addcmul_(g, g, value=1 - b2)
@@ -232,7 +242,7 @@ class MasterAdamW:
             denominator = v.sqrt().div_((1 - b2 ** self.count) ** 0.5).add_(self.eps)
             w.addcdiv_(m, denominator, value=-self.lr / (1 - b1 ** self.count))
             p.copy_(w)
-            g.zero_()
+        self.grad = [None] * len(self.params)
         return float(norm)
 
     def state(self):
@@ -306,12 +316,15 @@ def gate(step, what, trainer, sampler, valid):
     return int(valid.sum())
 
 
-def train_step(model, routes, optimiser, task, args, step, eos):
+def train_step(model, routes, optimiser, task, args, step, eos, sampler_process=None):
     """Sample, score, update. Returns the log line and the raw tensors."""
     which = [q for q in questions(len(task), step, args.questions, args.seed) for _ in range(args.group)]
-    noise = torch.Generator(device=model.device).manual_seed(args.seed * 1_000_003 + step)
+    prompts, seed = [task.prompt(q) for q in which], args.seed * 1_000_003 + step
     t0 = _clock()
-    batch = sample(model, routes, [task.prompt(q) for q in which], args.new_tokens, eos, noise)
+    if sampler_process is None:
+        batch = sample(model, routes, prompts, args.new_tokens, eos, torch.Generator(device=model.device).manual_seed(seed))
+    else:
+        batch = sampler_process.sample(prompts, args.new_tokens, eos, seed)
     t1 = _clock()
     rewards = torch.tensor(rewards_of(task, which, batch))
     advantage = advantages(rewards, args.group).to(model.device)
@@ -335,14 +348,14 @@ def train_step(model, routes, optimiser, task, args, step, eos):
                 loss = loss_of(args.arm, logp, sampler[rows, :width], advantage[rows], real, total, args.cap)
             loss.backward()
             trainer[rows, :width] = logp.detach()
-            flips += differ * logp.shape[0]
+            flips = None if differ is None else flips + differ * logp.shape[0]
         if part.start == 0:  # the weights are still the sampler's
             gap = (trainer[part] - sampler[part])[valid[part]]
             ratio = gap.double().exp()
             line = {"gap_mean": float(gap.abs().mean()), "gap_max": float(gap.abs().max()),
                     "equal": float((gap == 0).double().mean()), "kl": float(-gap.mean()), "ratio_max": float(ratio.max()),
                     "ratio_min": float(ratio.min()), "outside": float(((ratio - 1).abs() > args.clip).double().mean()),
-                    "flips": flips / (part.stop - part.start), "compared": len(gap)}
+                    "flips": None if flips is None else flips / (part.stop - part.start), "compared": len(gap)}
             if args.arm == "invariant":
                 checked = max(checked, gate(step, "first part", trainer[part], sampler[part], valid[part]))
         since = (trainer[part] - old[part])[valid[part]].double()
@@ -358,7 +371,7 @@ def train_step(model, routes, optimiser, task, args, step, eos):
             "useful_groups": float((rewards.view(-1, args.group).std(1) > 0).float().mean()),
             "grad_norm": sum(u["grad_norm"] for u in updates) / len(updates), "updates": updates,
             "sample_s": t1 - t0, "recompute_s": t3 - t2 if old is not sampler else 0.0,
-            "train_s": t5 - t3 - update_s, "update_s": update_s}
+            "train_s": t5 - t3 - update_s, "update_s": update_s, **batch.get("times", {})}
     if torch.cuda.is_available():
         line["peak_gib"] = torch.cuda.max_memory_allocated() / 2 ** 30
     raw = {"questions": which, "rewards": rewards, "trainer_logp": trainer.cpu(), "sampler_logp": sampler.cpu(),
@@ -384,7 +397,7 @@ def evaluate(model, routes, task, args, eos, step):
 FREE = {"steps", "out", "checkpoint_every", "stop_after"}
 
 
-def train(model, task, test, args, eos):
+def train(model, task, test, args, eos, sampler_process=None):
     """The whole run; continues from latest.pt if there is one, and does nothing if the run is complete."""
     for folder in ("steps", "evals"):
         os.makedirs(os.path.join(args.out, folder), exist_ok=True)
@@ -418,7 +431,7 @@ def train(model, task, test, args, eos):
     for step in range(start, args.steps):
         if args.eval_every and step % args.eval_every == 0:
             write({"step": step, **evaluate(model, routes, test, args, eos, step)})
-        line, raw = train_step(model, routes, optimiser, task, args, step, eos)
+        line, raw = train_step(model, routes, optimiser, task, args, step, eos, sampler_process)
         torch.save(raw, os.path.join(args.out, "steps", f"{step:05d}.pt"))
         write(line)
         if args.checkpoint_every and (step + 1) % args.checkpoint_every == 0 and step + 1 < args.steps:
@@ -442,6 +455,8 @@ def arguments(argv=None):
     p.add_argument("--objective", choices=ARMS, default="likelihood")
     p.add_argument("--arm", choices=sorted({arm for arms in ARMS.values() for arm in arms}), required=True)
     p.add_argument("--out", required=True)
+    p.add_argument("--sampler", choices=("transformers", "vllm"), default="transformers")
+    p.add_argument("--instruction", default=INSTRUCTION, help="the text behind each question")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--steps", type=int, default=200)
     p.add_argument("--questions", type=int, default=16, help="questions per step")
@@ -463,22 +478,35 @@ def arguments(argv=None):
         p.error(f"the {args.objective} objective has the arms {', '.join(ARMS[args.objective])}")
     if args.questions % args.parts or (args.parts > 1 and args.objective != "clipped"):
         p.error("--parts must divide --questions and needs the clipped objective")
+    if args.sampler == "vllm" and (args.objective != "likelihood" or args.arm not in ("stock", "corrected")):
+        p.error("vLLM can sample for the arms stock and corrected of the likelihood objective")
     return args
+
+
+def load(folder):
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+    model = AutoModelForCausalLM.from_pretrained(folder, dtype=torch.bfloat16, device_map={"": 0}, local_files_only=True).eval()
+    return AutoTokenizer.from_pretrained(folder, local_files_only=True), model
 
 
 def main():
     args = arguments()
-    from transformers import AutoModelForCausalLM, AutoTokenizer
-
     from moehotspot.generation import eos_ids
-    tokenizer = AutoTokenizer.from_pretrained(args.model, local_files_only=True)
-    model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.bfloat16, device_map={"": 0},
-                                                 local_files_only=True).eval()
     train_set, test_set = load_problems(args.train), load_problems(args.test)
     overlap = {q for q, _ in train_set} & {q for q, _ in test_set}
     if overlap:
         raise SystemExit(f"{len(overlap)} test questions are in the training file")
-    train(model, Gsm8k(tokenizer, train_set), Gsm8k(tokenizer, test_set), args, set(eos_ids(model)))
+    if args.sampler == "vllm" and not os.path.exists(os.path.join(args.out, "finished")):
+        from moe_vllm_sampler import SamplerProcess
+        starter = SamplerProcess(args.model, slots=args.questions * args.group, new_tokens=args.new_tokens)  # before the trainer needs the GPU
+    else:
+        starter = contextlib.nullcontext()
+    with starter as sampler_process:
+        tokenizer, model = load(args.model)
+        if sampler_process is not None:
+            sampler_process.connect(model)
+        tasks = (Gsm8k(tokenizer, problems, args.instruction) for problems in (train_set, test_set))
+        train(model, *tasks, args, set(eos_ids(model)), sampler_process)
 
 
 if __name__ == "__main__":

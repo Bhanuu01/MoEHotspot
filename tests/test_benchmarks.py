@@ -61,6 +61,20 @@ def test_time_per_token_excludes_the_first_token(device, monkeypatch):
     assert result["tpot_ms"] == pytest.approx(30.0) and result["first_token_ms"] == pytest.approx(500.0)
 
 
+def test_a_row_limit_holds_for_one_implementation_only(device, monkeypatch):
+    from moehotspot import experts
+    assert bench.split_rows("moehotspot+fkv+rows512") == ("moehotspot+fkv", 512) and bench.split_rows("generate") == ("generate", None)
+    monkeypatch.setattr(torch.cuda, "get_device_capability", lambda device=None: (8, 0))
+    before, model = dict(experts.MAX_ROWS_OF), tiny(mixtral_config(), device)
+    with bench.experts_for(model, "generate+moehotspot+rows512"):
+        assert experts.MAX_ROWS_OF[8, 0] == 512 and experts.NAME in model.get_experts_implementation().values()
+    with pytest.raises(RuntimeError), bench.experts_for(model, "generate+moehotspot+rows7"):
+        raise RuntimeError
+    with bench.experts_for(model, "generate+moehotspot"):
+        assert experts.MAX_ROWS_OF == before
+    assert experts.MAX_ROWS_OF == before
+
+
 def test_implementation_labels():
     assert [cache_kind(x) for x in ("a", "a+graph", "a+graph+xkv", "a+fkv", "a+dyn")] == [
         "static", "static", "expanded", "folded", "dynamic"]
