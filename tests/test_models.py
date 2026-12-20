@@ -195,11 +195,11 @@ def test_a_decode_step_that_goes_to_stock_is_not_recorded_where_stock_cannot_be(
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA graphs need a GPU")
 def test_batches_above_the_row_limit_run_on_every_gpu(device):
-    """130 sequences: the decode step is stock's, with a graph where it can be recorded and without one elsewhere."""
-    model, ids = moehotspot.patch(tiny(mixtral_config(), device)), prompts(device, batch=130)
+    """200 sequences: the decode step is stock's, with a graph where it can be recorded and without one elsewhere."""
+    model, ids = moehotspot.patch(tiny(mixtral_config(), device)), prompts(device, batch=200)
     with torch.nn.attention.sdpa_kernel(torch.nn.attention.SDPBackend.EFFICIENT_ATTENTION):
         assert torch.equal(moehotspot.generate(model, ids, 12), moehotspot.generate(model, ids, 12, use_graph=False))
-    assert moehotspot.sample(model, ids.tolist(), 6)["tokens"].shape == (130, 6)
+    assert moehotspot.sample(model, ids.tolist(), 6)["tokens"].shape == (200, 6)
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA graphs need a GPU")
