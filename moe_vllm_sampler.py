@@ -28,7 +28,10 @@ SERVER = f"source tools/vllm_env.sh && unset PYTORCH_CUDA_ALLOC_CONF && exec pyt
 
 # ---------------------------------------------------------------- weights
 def checkpoint_weights(model):
-    """(name in the checkpoint, view of the parameter) of every weight. Transformers stacks what the files keep per expert."""
+    """(name in the checkpoint, view of the parameter) of every weight. Transformers stacks what the files keep per expert.
+
+    For OLMoE and Qwen3. Mixtral's files have other names, which ``SamplerProcess.connect`` would notice.
+    """
     for name, p in model.named_parameters():
         base, _, last = name.rpartition(".")
         if base.endswith(".experts") and last in ("gate_up_proj", "down_proj"):

@@ -8,13 +8,13 @@ import moe_grpo as grpo
 import moe_vllm_sampler as remote
 import pytest
 import torch
-from helpers import mixtral_config, olmoe_config, qwen_config
+from helpers import olmoe_config, qwen_config
 from test_grpo import EOS, Toy, lines, options, tiny
 
 STAND_IN = f"exec {shlex.quote(sys.executable)} {shlex.quote(str(Path(__file__).with_name('stand_in_sampler.py')))}"
 
 
-@pytest.mark.parametrize("config", [olmoe_config, mixtral_config, qwen_config], ids=["olmoe", "mixtral", "qwen"])
+@pytest.mark.parametrize("config", [olmoe_config, qwen_config], ids=["olmoe", "qwen"])
 def test_the_shared_file_is_the_checkpoint(config, device, tmp_path):
     """Names and bits as Transformers itself saves them; a later change of one weight arrives with the next write only."""
     from safetensors.torch import load_file

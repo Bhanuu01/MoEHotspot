@@ -2,10 +2,10 @@
 # Steps 9 and 10 of docs/results_checklist.md: OLMoE's full setup on one GPU type. Tune, gate, then speed.
 #   sbatch --constraint=h200 --job-name=full-h200 --export=ALL,WORK=$PWD,GPU=h200,VLLM=1 jobs/run_olmoe_full.sbatch
 #   sbatch --constraint=a100 --job-name=full-a100 --export=ALL,WORK=$PWD,GPU=a100 jobs/run_olmoe_full.sbatch
-# Step 22, the same on an H100 and a B200 (the B200s need another account and may be preempted):
-#   sbatch --constraint=h100 --job-name=full-h100 --export=ALL,WORK=$PWD,GPU=h100,TESTS=1 jobs/run_olmoe_full.sbatch
-#   sbatch --constraint=b200 --account=torch_pr_1048_general --comment="preemption=yes;requeue=true" --job-name=full-b200 \
-#     --export=ALL,WORK=$PWD,GPU=b200,TESTS=1 jobs/run_olmoe_full.sbatch
+# Step 22, the same on an H100 and a B200; both may be preempted and then go on (the H100s start sooner with the other account):
+#   sbatch --constraint=h100 --account=torch_pr_1048_general --comment="preemption=yes;requeue=true" --job-name=full-h100 \
+#     --export=ALL,WORK=$PWD,GPU=h100,TESTS=1 jobs/run_olmoe_full.sbatch
+#   sbatch --constraint=b200 --comment="preemption=yes;requeue=true" --job-name=full-b200 --export=ALL,WORK=$PWD,GPU=b200,TESTS=1 jobs/run_olmoe_full.sbatch
 # Step 13, after a change that leaves the tuned kernels alone: TUNED=<fused.env> takes that setting instead of tuning again,
 # TESTS=1 adds the package tests to the gate, BITS=<bits.pt> demands that the invariant forward's bits are still those.
 #   sbatch --constraint=a100 --job-name=prompt-a100 --export=ALL,WORK=$PWD,GPU=a100,TUNED=...,BITS=...,TESTS=1 jobs/run_olmoe_full.sbatch

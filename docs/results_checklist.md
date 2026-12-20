@@ -559,7 +559,7 @@ Question: step 10 showed that the bits are right on both; how fast is it there?
 | Added | Stock with `batched_mm` in a CUDA graph at batch 1-16, which step 14 showed can be the fastest stock |
 | Reported | The same tables as for the H200, A100 and L40S |
 | What to expect | H100: ratios as on the H200, which differs only in its memory. B200: not predicted |
-| Cost | 2 jobs, about 1.2 h each (limit 3:00). The B200 job may be preempted and then continues |
+| Cost | 2 jobs, about 1.2 h each (limit 3:00). Both may be preempted and then go on |
 
 | Needed | H100 | B200 |
 |---|---|---|

@@ -49,8 +49,8 @@ tests() {  # tests <files>: first of all, with the default launch setting; if on
 
 finish() {  # the last line of a job
   echo "### done $(date +%T), all steps passed: $([ $FAIL = 0 ] && echo yes || echo NO)"
-  if [ $FAIL != 0 ] && [ "${SLURM_RESTART_COUNT:-0}" = 0 ]; then
-    echo "### once more, what is missing"
+  if [ $FAIL != 0 ] && [ ! -e $OUT/second_try ]; then  # a file, because a preemption counts as a restart too
+    echo "### once more, what is missing" | tee $OUT/second_try
     scontrol requeue $SLURM_JOB_ID && sleep 120  # ends this try
   fi
   exit $FAIL
