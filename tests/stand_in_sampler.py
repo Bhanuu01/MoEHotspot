@@ -25,6 +25,7 @@ class Transformers:
         new = dict(remote.open_weights(path))
         for name, x in remote.checkpoint_weights(self.model):
             x.copy_(new[name])
+        remote.unpin(new[name])
 
     def generate(self, prompts, steps, eos, seed):
         if steps == 13:

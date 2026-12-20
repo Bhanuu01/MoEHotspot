@@ -2,6 +2,7 @@
 import json
 import shlex
 import sys
+import tempfile
 from pathlib import Path
 
 import moe_grpo as grpo
@@ -32,6 +33,22 @@ def test_the_shared_file_is_the_checkpoint(config, device, tmp_path):
     changed, = shared.differs_from(tmp_path / "model", device)
     assert changed.endswith("experts.2.up_proj.weight")
     assert torch.equal(load_file(tmp_path / "shared")[changed], model.model.layers[1].mlp.experts.gate_up_proj[2].chunk(2)[1].detach().cpu())
+    shared.close()
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="pins memory for the GPU")
+def test_a_failed_pin_leaves_no_error_and_a_closed_file_can_be_pinned_again():
+    file = tempfile.NamedTemporaryFile(dir="/dev/shm")
+    file.write(bytes(range(256)) * 64)
+    file.flush()
+    for _ in range(3):  # a new mapping often gets the address of the last one
+        data = remote.map_file(file.name, pin=True)
+        assert data.is_pinned() and int(data.cuda().long().sum()) == 64 * 255 * 128
+        assert int(torch.cuda.cudart().cudaHostRegister(data.data_ptr(), data.numel(), 0)) == 712  # it is pinned already
+        assert remote.last_cuda_error() == 712 and remote.last_cuda_error() == 0
+        remote.unpin(data[100:])
+        assert not data.is_pinned()
+        del data
 
 
 @pytest.mark.parametrize("arm", ["stock", "corrected"])

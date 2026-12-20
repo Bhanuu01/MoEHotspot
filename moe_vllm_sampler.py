@@ -10,6 +10,7 @@ checks on the GPU that vLLM really samples from the trainer's weights: every wei
 log-probs must follow the changed model as closely as they followed the first one. ``serve`` is what SamplerProcess starts.
 """
 import argparse
+import ctypes
 import json
 import os
 import shlex
@@ -43,14 +44,30 @@ def checkpoint_weights(model):
             yield name, p.detach()
 
 
+def last_cuda_error():
+    """CUDA's last error, which is forgotten with this call. If it stayed, PyTorch would blame its next kernel for it."""
+    return ctypes.CDLL(f"libcudart.so.{torch.version.cuda.split('.')[0]}").cudaGetLastError()  # the one PyTorch has loaded
+
+
 def map_file(path, pin):
     """The bytes of a file in shared memory as a tensor; pinned, so that the GPU reads and writes them fast."""
     data = torch.from_file(path, shared=True, size=os.path.getsize(path), dtype=torch.uint8)
     if pin and torch.cuda.is_available():
         error = int(torch.cuda.cudart().cudaHostRegister(data.data_ptr(), data.numel(), 0))
         if error:
+            last_cuda_error()
             print(f"the shared weights stay unpinned (error {error}), which is slower", flush=True)
     return data
+
+
+def unpin(x):
+    """To be called with one view of a pinned file before the last one goes; else its addresses cannot be pinned again."""
+    if torch.cuda.is_available() and x.is_pinned():
+        torch.cuda.synchronize()
+        error = int(torch.cuda.cudart().cudaHostUnregister(x.untyped_storage().data_ptr()))
+        if error:
+            last_cuda_error()
+            print(f"the shared weights stay pinned (error {error})", flush=True)
 
 
 def open_weights(path, pin=True):
@@ -86,6 +103,10 @@ class SharedWeights:
             there.copy_(x, non_blocking=True)
         if torch.cuda.is_available():
             torch.cuda.synchronize()
+
+    def close(self):
+        unpin(self.pairs[0][0])
+        self.pairs = []
 
     def differs_from(self, folder, device):
         """Names whose weights are not bit for bit those of the checkpoint in ``folder``, or that only one of the two has."""
@@ -133,6 +154,8 @@ class SamplerProcess:
 
     def connect(self, model, compare=True):
         """``compare``: the weights must still be the checkpoint's, which shows that every one has the right name and place."""
+        if self.weights:
+            self.weights.close()
         self.model, self.weights = model, SharedWeights(model, os.path.join(self.home.name, "weights.safetensors"))
         if compare:
             self.weights.write()
@@ -167,6 +190,8 @@ class SamplerProcess:
             self.process.wait(60)
         except subprocess.TimeoutExpired:
             self.process.kill()
+        if self.weights:
+            self.weights.close()
         self.weights = None
         self.home.cleanup()
 
