@@ -482,6 +482,7 @@ Question: so far one program did both. RL frameworks sample with vLLM, whose log
 | Everything else | As in step 4: learning rate 1e-6, 256 new tokens, 200 steps, seeds 0, 1, 2; accuracy by the trainer's own greedy decoding on all 1,319 questions every 20 steps |
 | Gate 1 | At the start every weight in the shared file must be the checkpoint's, bit for bit, under the checkpoint's names |
 | Gate 2 | Every weight is multiplied by 1 + 5% noise. vLLM's log-probs must follow: mean gap below 0.06 before, with and after the change, while its old samples are more than 3 times that away from the changed model |
+| Gate 2, amended 2026-12-20 before any training | The first run of the gate failed (job 27291513): 5% noise moves the old samples only 0.105 away, not the 0.18 asked for, whatever vLLM does. vLLM followed: 0.0204 before, 0.0253 with the change, 0.0204 after. Both limits stay; the noise is now doubled from 5% until the trainer alone has moved by more than 0.18 (at most 40%), and only then is vLLM asked |
 | Reported | The gap in every step; final accuracy per seed; `stock` here minus step 4's `stock` and `invariant`, and `corrected` minus `stock` here, with the interval of step 4 |
 | Signal | A difference of at least 3 points on average with the same sign in all three seeds, or a collapse (step 15's definition) in 2 or 3 seeds on one side and none on the other |
 | What to expect | No signal. A mean gap of about 0.025 against 0.0105 in step 4 |

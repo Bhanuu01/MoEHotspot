@@ -270,10 +270,16 @@ def check(args):
             return float((torch.cat(trainer) - batch["logp"][batch["valid"]]).abs().mean())
         first = sampler.sample(prompts, 256, eos, seed=1)
         gaps["checkpoint"] = gap(first)
-        before, noise = [p.detach().clone() for p in model.parameters()], torch.Generator(device=model.device).manual_seed(0)
-        for p in model.parameters():
-            p.mul_(1 + args.change * torch.empty_like(p, dtype=torch.float32).normal_(generator=noise))
-        gaps["old samples, changed trainer"] = gap(first)
+        before, change = [p.detach().clone() for p in model.parameters()], args.change
+        while True:  # a change that moves the trainer too little would show nothing; vLLM has no part in this choice
+            noise = torch.Generator(device=model.device).manual_seed(0)
+            for p, old in zip(model.parameters(), before):
+                p.copy_(old * (1 + change * torch.empty_like(p, dtype=torch.float32).normal_(generator=noise)))
+            gaps["old samples, changed trainer"] = gap(first)
+            print(f"weights changed by {change:.0%}: the old samples are {gaps['old samples, changed trainer']:.4f} away", flush=True)
+            if gaps["old samples, changed trainer"] > 3 * args.limit or change >= 0.4:
+                break
+            change *= 2
         changed = sampler.sample(prompts, 256, eos, seed=2)
         gaps["changed"] = gap(changed)
         for p, old in zip(model.parameters(), before):
@@ -300,7 +306,7 @@ def main():
     p = sub.add_parser("check")
     p.add_argument("--model", required=True)
     p.add_argument("--prompts", required=True)
-    p.add_argument("--change", type=float, default=0.05, help="relative size of the random change of every weight")
+    p.add_argument("--change", type=float, default=0.05, help="relative size of the random change of every weight, doubled until it is large enough")
     p.add_argument("--limit", type=float, default=0.06, help="largest mean gap that counts as the same model")
     args = ap.parse_args()
     if args.command == "check":
