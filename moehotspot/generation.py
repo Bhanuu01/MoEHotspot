@@ -1,4 +1,6 @@
 """Greedy decoding over a static KV cache, with the decode step replayed from a CUDA graph."""
+import contextlib
+import gc
 import inspect
 import time
 
@@ -16,6 +18,19 @@ WARMUP_STEPS = 2
 def _synchronize():
     if torch.cuda.is_available():
         torch.cuda.synchronize()
+
+
+@contextlib.contextmanager
+def recording(graph):
+    """``torch.cuda.graph`` without Python's garbage collector: an old Triton kernel that it frees meanwhile ruins the graph."""
+    enabled = gc.isenabled()
+    gc.disable()
+    try:
+        with torch.cuda.graph(graph):
+            yield
+    finally:
+        if enabled:
+            gc.enable()
 
 
 def forward_kwarg_names(model):
@@ -143,7 +158,7 @@ class GreedyStaticRunner:
                 self.decode_step()
         torch.cuda.current_stream().wait_stream(side)
         graph = torch.cuda.CUDAGraph()
-        with torch.cuda.graph(graph):
+        with recording(graph):
             self.decode_step()
         _synchronize()
         self.graph = graph

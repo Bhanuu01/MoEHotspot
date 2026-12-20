@@ -1,11 +1,14 @@
 """patch(), generate() and the KV caches on small whole models."""
+import contextlib
+import gc
+
 import pytest
 import torch
 from helpers import mixtral_config, olmoe_config, qwen_config
 from transformers import AutoModelForCausalLM, StaticCache
 
 import moehotspot
-from moehotspot import experts, kv_cache
+from moehotspot import experts, generation, kv_cache
 
 
 def qwen_group8():
@@ -206,3 +209,30 @@ def test_graph_replay_gives_the_tokens_of_eager_decode(kind, device):
     with torch.nn.attention.sdpa_kernel(torch.nn.attention.SDPBackend.EFFICIENT_ATTENTION):
         eager = moehotspot.generate(model, ids, 12, kv_cache=kind, use_graph=False)
         assert torch.equal(moehotspot.generate(model, ids, 12, kv_cache=kind, use_graph=True), eager)
+
+
+def test_nothing_is_collected_while_a_graph_is_recorded(monkeypatch):
+    """Triton unloads a kernel when Python frees it, and CUDA then rejects the graph that is being recorded."""
+    freed = []
+
+    class Kernel:
+        def __init__(self):
+            self.me = self  # only the garbage collector frees it
+
+        def __del__(self):
+            freed.append(True)
+    monkeypatch.setattr(torch.cuda, "graph", contextlib.nullcontext)
+    before = gc.get_threshold()
+    gc.collect()
+    try:
+        gc.set_threshold(1, 1, 1)
+        with pytest.raises(KeyError), generation.recording(None):
+            Kernel()
+            kept = [[] for _ in range(5000)]
+            assert not freed and not gc.isenabled()
+            raise KeyError
+        assert gc.isenabled()
+        kept = [[] for _ in range(5000)]  # noqa: F841
+        assert freed
+    finally:
+        gc.set_threshold(*before)

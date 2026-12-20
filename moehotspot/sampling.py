@@ -14,6 +14,7 @@ import torch.nn.functional as F
 from transformers import DynamicCache, StaticCache
 
 from .experts import decode_can_be_recorded
+from .generation import recording
 
 WARMUP = 2  # decode steps before one is recorded in a CUDA graph
 CHECK_EVERY = 16  # steps between two checks whether every sequence has ended, or with slots whether any has
@@ -126,7 +127,7 @@ def sample(model, prompts, max_new_tokens, eos_token_id=None, temperature=1.0, g
         else:
             if graph is None:  # capturing runs nothing
                 graph = torch.cuda.CUDAGraph()
-                with torch.cuda.graph(graph):
+                with recording(graph):
                     decode()
             graph.replay()
     count = int(valid.sum(1).max())
@@ -206,7 +207,7 @@ class _Slots:
         else:
             if self.graph is None:  # capturing runs nothing
                 self.graph = torch.cuda.CUDAGraph()
-                with torch.cuda.graph(self.graph):
+                with recording(self.graph):
                     self.decode()
             self.graph.replay()
         self.at += 1
