@@ -33,10 +33,17 @@ name is the Slurm job id. Every number in `docs/experiment_log.md` is computed f
 | `grpo_clipped/` | 145 | GRPO on OLMoE with the clipped objective, 4 arms x 5 seeds x 200 steps: per-step logs, table and figure (`grpo.md`) | **final** |
 | `gpu_types/` | 146 | OLMoE on an H100 and a B200 (with its failed first run) and Qwen3 on an A100: equality suites, stress test, stock control; bits across GPU types (`bits_olmoe.md`, `bits_qwen.md`) | **final** |
 | `exact_scale/` | 147 | sampler against trainer over more than a million sampled tokens per model, three models: one line per round, and the stock control | **final** |
-| `olmoe_full/` | 148 | OLMoE's full setup on H200, A100 and L40S: per-token, total and first-token times of our loop, `generate()` and (H200) vLLM, with the tuning and the exactness gates (`full_setup.md`) | **final** for the H200; A100 and L40S replaced by 150 |
+| `olmoe_full/` | 148, 161 | OLMoE's full setup on H200, A100 and L40S: per-token, total and first-token times of our loop, `generate()` and (H200) vLLM, with the tuning and the exactness gates (`full_setup.md`); H100 and B200 added in 161 | **final** for the H200, H100 and B200; A100 and L40S replaced by 150 |
 | `olmoe_prompt_to_stock/` | 150 | the same on the A100 and L40S after `patch()` leaves large calls to stock there, and stock recorded in a CUDA graph; the bits compared with before (`full_setup.md`, `<gpu>/same_bits.txt`). L40S medians are distorted by a slow node: use the first process (153) | **final** |
 | `stock_recorded/` | 151 | stock recorded in a CUDA graph with either of its expert methods against ours on the H200, three models, batch 1-16 (`full_setup.md`) | **final** |
 | `sampler/` | 149 | `moehotspot.sample` against vLLM's default and batch-invariant modes on three models: throughput and agreement with one pass (`<model>/sampler.md`) | **final** |
+| `energy_generate/` | 154 | energy per new token of whole runs against `generate()`, three models on the H200 (`energy.md`) | **final** |
+| `scoring/` | 155 | time of one scoring pass with every invariant mode on the A100 and L40S (`<gpu>/consistency.md`); OLMoE's speed again on an L40S whose node was not quiet | **final** for scoring |
+| `grpo_long/` | 156 | GRPO with long answers, stock and invariant, 3 seeds (`harder.md`), and the pilot that chose the instruction (`pilot/`) | **final** |
+| `longer_outputs/` | 157 | 256 and 1,024 new tokens, three models on the H200 | **do not quote as speedups**: the first setting at each batch, always stock, was timed wrongly |
+| `grpo_vllm/` | 158 | GRPO with vLLM as the sampler, 2 arms x 3 seeds (`grpo_vllm.md`), and the gates (`check_*.txt`) | **final** |
+| `refill/` | 159 | `moehotspot.sample` with `slots` against groups and vLLM, three models (`<model>/sampler.md`) | **final** |
+| `rows_a100/` | 160 | batches of 128-512 on the A100 with row limits 128 and 512 (`full_setup.md`) | **final** |
 | `fused_tune_26360965/` | 94 | launch-config sweep of the fused kernels (source of the tuned configs) | report |
 | `bigbatch_26365263/` | 96 | batch 32-128 gates, per-layer vs vLLM, end to end | report (per-layer at 33-128 superseded by 104) |
 | `rows_26364746/` | 96, 97 | per-layer sweep 1-2048 rows incl. vLLM; cost-model fits | report |

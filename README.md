@@ -10,9 +10,10 @@ faster than stock Transformers.
 | Question | Result |
 |---|---|
 | Can scoring and decoding give the same bits? | Yes: 0 of 3,698,471 sampled tokens differ, over 1.1 million each on Mixtral-8x7B, Qwen3-30B-A3B and OLMoE-1B-7B (H200). Smaller tests also pass on an H100, B200, A100 and L40S |
-| What does that cost? | Against stock on an H200, scoring takes 0.94-1.12x the time, decoding 0.63-0.98x with our expert kernels. On an A100 or L40S exact scoring of long inputs is much slower (not timed) |
-| Does it make training better? | Not measurably: two GRPO experiments on OLMoE, 5 seeds each, +0.1 points in both. A step takes 9% and 13% less time. Higher learning rates, 3 seeds each, show no benefit either |
-| How fast is decoding? | On an H200 1.54-2.63x the fastest stock `generate()` on Mixtral, 1.94-4.58x on Qwen3, 2.03-4.93x on OLMoE. Whole runs on OLMoE are 1.63-4.26x faster on an A100 and 0.99-2.15x on an L40S. The vLLM engine is faster than ours |
+| What does that cost? | Against stock on an H200, scoring takes 0.94-1.12x the time, decoding 0.63-0.98x with our expert kernels. Exact scoring takes 1.4-8.2x stock's time on an A100 and 3.4-16.8x on an L40S |
+| Does it make training better? | Not measurably: two GRPO experiments on OLMoE, 5 seeds each, +0.1 points in both. A step takes 9% and 13% less time. Higher learning rates, longer answers and vLLM as the sampler, 3 seeds each, show no benefit either |
+| How fast is decoding? | On an H200 1.54-2.63x the fastest stock `generate()` on Mixtral, 1.94-4.58x on Qwen3, 2.03-4.93x on OLMoE. Whole runs on OLMoE are 1.39-3.92x faster on an H100, 1.27-2.69x on a B200, 1.63-4.26x on an A100 and 0.99-2.15x on an L40S. The vLLM engine is faster than ours |
+| Does it save energy? | On an H200 it takes 0.26-0.84x the energy per token of the fastest stock `generate()`, with the folded cache on Mixtral and Qwen3. With the normal cache it can take more |
 
 ## Use
 
@@ -35,6 +36,8 @@ batch = moehotspot.sample(model, prompts, max_new_tokens=256, eos_token_id=eos) 
 logprobs = moehotspot.score(model, batch)        # the same log-probs from one pass, with gradients
 moehotspot.unpatch_invariant(model)
 ```
+
+With `slots=128` `sample` gives the place of a finished answer to the next prompt, which is faster when answers differ in length.
 
 The kernels' launch settings are tuned for Mixtral. The Qwen3 and OLMoE speeds below use settings tuned per model and GPU, which `patch()`
 does not apply by itself. They change the speed, not the bits:
@@ -115,7 +118,13 @@ know why the first one failed. Log section 146, [results/gpu_types](results/gpu_
 `patch_invariant`. Other pairs, and the B200 with any of them, differ in all 64 sequences. Sampler and trainer need GPUs of one group.
 
 **The price on an A100 or L40S.** With `patch_invariant` our expert kernels take every call there, 32 tokens at a time on OLMoE, so long
-inputs are slow: a prompt computed this way took up to 11.6x (A100) and 17.2x (L40S) stock's time. Scoring itself was not timed there.
+inputs are slow. One pass over one sequence, time against stock, median of 3 processes (log section 155):
+
+| tokens | 256 | 1,024 | 2,048 | 4,096 |
+|---|---|---|---|---|
+| A100 | 1.42x | 4.84x | 6.80x | 8.20x |
+| L40S | 3.40x | 10.67x | 15.14x | 16.79x |
+
 `patch()` alone promises no equality there and leaves long calls to stock.
 
 ### What does not close the gap
@@ -163,9 +172,17 @@ One importance-corrected run lost 8 points in its last 20 steps and is included.
 (-1.97, +1.59, +0.53). At 1e-5 both collapse in every seed, to 3-23% for stock and 0-4% for `patch_invariant`: exact log-probs do not
 protect against a learning rate that is too high.
 
-Not covered: larger models, longer training, effects smaller than these intervals, and a separate serving engine as
-sampler, the setting of the published training collapses. Tables and figures: [clipped](results/grpo_clipped/grpo.md),
-[one update](results/grpo_olmoe/grpo.md), [higher learning rates](results/grpo_harder/harder.md), log sections 145, 141 and 152.
+**With vLLM as the sampler** (one update per batch, 3 seeds). vLLM draws the samples and Transformers trains, as RL frameworks do. The mean
+log-prob gap is 0.016 against 0.010 with Transformers' own sampler. Final accuracy is 54.9%, +0.3 points [-1.9, +2.5] against
+stock samples and +0.4 [-1.9, +2.8] against exact ones. Importance weights did not help (-1.7 [-4.1, +0.7]).
+
+**With longer answers** (up to 1,024 tokens, 3 seeds): +0.28 points for `patch_invariant` (+1.14, -1.06, +0.76), no collapse. The answers
+started at about 450 tokens, but training shortened them to 117-248, so this tests long answers only in the first steps.
+
+Not covered: larger models, longer training, training in which answers stay long, sampler and trainer on separate GPUs, and effects smaller than
+these intervals. Tables: [clipped](results/grpo_clipped/grpo.md), [one update](results/grpo_olmoe/grpo.md),
+[higher learning rates](results/grpo_harder/harder.md), [vLLM](results/grpo_vllm/grpo_vllm.md), [longer answers](results/grpo_long/harder.md),
+log sections 145, 141, 152, 158 and 156.
 
 ## Decoding speed (NVIDIA H200, BF16)
 
@@ -208,13 +225,26 @@ H200 and A100: median of 3 processes. **L40S: the first process only.** The node
 and 17.82 ms per token at batch 1) far more than ours (5.43, 5.65, 5.84), so the medians (2.55x at batch 1, 1.18x at batch 64, per token)
 flatter us. An earlier job with three steady processes agrees with the first one: 1.94x and 0.99x.
 
+**OLMoE on an H100 and a B200**, the same comparison, median of 3 processes (log section 161). The gain is smaller than on the H200:
+
+| batch | H100, per token | all 64 | B200, per token | all 64 |
+|---|---|---|---|---|
+| 1 | 4.16x | 3.92x | 2.80x | 2.69x |
+| 4 | 3.05x | 2.91x | 2.27x | 2.20x |
+| 16 | 2.38x | 2.28x | 2.12x | 2.04x |
+| 64 | 1.62x | 1.55x | 1.39x | 1.36x |
+| 128 | 1.48x | 1.39x | 1.31x | 1.27x |
+
 The first token takes at most 1.13x stock's time on the A100 and L40S (5.7 ms), and at most 1.05x from 4,096 prompt tokens on.
 
 `patch()` with the model's own `generate()` is slower than the fastest stock at some batches: on the H200 by 7-8% at batch 1-8 and
-1% from 64, on the A100 by 4-6% at batch 1-4, on the L40S by 8% at batch 1 and 9% at 64. It is level or faster elsewhere.
+1% from 64, on the A100 by 4-6% at batch 1-4, on the L40S by 8% at batch 1 and 9% at 64, on the H100
+by 2% from 64, on the B200 by 2-4% at batch 1-4 and 2% from 64. It is level or faster elsewhere.
 
-All times: [H200](results/olmoe_full/full_setup.md), [A100 and L40S](results/olmoe_prompt_to_stock/full_setup.md) (medians), log sections
-148, 150 and 153.
+All times: [H200, H100 and B200](results/olmoe_full/full_setup.md), [A100 and L40S](results/olmoe_prompt_to_stock/full_setup.md) (medians), log sections
+148, 150, 153 and 161.
+
+All speeds are for 64 new tokens. Longer outputs were run, but stock's times there are wrong, so there is no comparison yet (log section 157).
 
 **Where the gain comes from.** Three separate things, measured separately in our own static-cache loop:
 
@@ -229,9 +259,20 @@ All times: [H200](results/olmoe_full/full_setup.md), [A100 and L40S](results/olm
 - **Folded KV cache:** Transformers copies the cache 4x (Mixtral) or 8x (Qwen) at every step. Not copying it
   takes Mixtral at prompt 512, batch 128 from 88.28 to 31.54 ms.
 
-Our kernels read expert weights at 84-85% of peak memory bandwidth, stock at 42-52%. Energy per decoded token
-on Mixtral, filler text: 0.53-0.94x of stock in our static-cache loop without a graph, 0.68-0.94x of stock with the graph (log section 118).
-It was not measured against `generate()`, which is faster than that loop at batch 1.
+Our kernels read expert weights at 84-85% of peak memory bandwidth, stock at 42-52%.
+
+**Energy.** GPU energy per new token of a whole run on an H200, `moehotspot.generate` / fastest stock `generate()`, median of 3 processes:
+
+| batch | OLMoE, normal cache | Qwen3, folded | Qwen3, normal | Mixtral, folded | Mixtral, normal |
+|---|---|---|---|---|---|
+| 1 | 0.29x | 0.31x | 0.33x | 0.39x | 0.39x |
+| 16 | 0.51x | 0.26x | 0.32x | 0.69x | 0.73x |
+| 64 | 0.74x | 0.80x | **1.18x** | 0.79x | 0.96x |
+| 128 | 0.78x | 0.84x | **1.46x** | 0.82x | **1.10x** |
+
+With the normal cache ours takes more energy than stock at large batches, because it copies the cache at every step. At two points stock's slower
+setting needs less energy than its faster one; against that one ours takes 0.51x (Qwen3, batch 16) and 0.52x (Mixtral, batch 1), folded.
+[Table](results/energy_generate/energy.md), log section 154.
 
 ### Against vLLM and SonicMoE
 
@@ -251,14 +292,17 @@ MoEHotspot when you need Transformers itself.
 | | OLMoE | Mixtral | Qwen3 |
 |---|---|---|---|
 | over vLLM's batch-invariant mode, 256 tokens each, batch 1-128 | 0.75-1.09x | 1.03-1.09x | 0.58-0.96x |
-| the same, answers that end by themselves | 0.43x | 0.65x | 0.44x |
+| answers that end by themselves, 256 sequences, with `slots` | 0.86x | 0.98x | 0.60x |
+| the same, 1,024 sequences | 0.98x | 0.93x | 0.58x |
 | over vLLM's default, 256 tokens each, batch 1-128 | 0.54-0.67x | 0.61-0.85x | 0.40-0.59x |
-| the same, answers that end by themselves | 0.32x | 0.47x | 0.31x |
+| answers that end by themselves, 256 sequences, with `slots` | 0.57x | 0.68x | 0.43x |
+| the same, 1,024 sequences | 0.75x | 0.68x | 0.45x |
 
 vLLM's batch-invariant mode also agrees with its own one pass in every token, on all three models. It does not agree with a
 Transformers trainer: 1.5%, 47% and 59% of the log-probs are equal, no more than with vLLM's default. Ours equals the Transformers
-one pass in 100%. So ours is for training inside Transformers. `moehotspot.sample` waits for the longest answer of a batch, vLLM
-refills free places. Log section 149, [results/sampler](results/sampler/).
+one pass in 100%. So ours is for training inside Transformers. Without `slots`, `moehotspot.sample` waits for the longest answer of a
+batch; filling free places makes it 1.70x (OLMoE), 1.45x (Mixtral) and 1.37x (Qwen3) faster on 256 sequences, with the same exactness. Log sections 149 and 159,
+[results/sampler](results/sampler/), [results/refill](results/refill/).
 
 **One expert layer**, the kernels alone, on the same real decode calls (µs, mean of 3 layers, 3 processes). SonicMoE
 and vLLM's CuteDSL kernel (its default on an H200) ran with their own tuning, checked for every call:
@@ -304,7 +348,7 @@ same bits in one pass, in decoding and in any batch tested.
 | 3-128 | stable route sort, then one program per expert and tile, so each expert's weights are read once |
 | above 128 | stock Transformers |
 
-On GPUs where stock's bits depend on the number of rows, `patch()` hands over above 128 rows (A100) or 64 rows (L40S). With
+On GPUs where stock's bits depend on the number of rows, `patch()` hands over above 192 rows (A100, tuned on OLMoE) or 64 rows (L40S). With
 `patch_invariant` our kernels take every size there, in pieces, with stock's backward pass.
 
 Exactness comes from keeping stock's rounding points: BF16 after each projection and after SiLU, and an FP32
@@ -322,9 +366,9 @@ The backward pass differentiates stock's operations at the new forward's values,
 
 ## Limits
 
-- Mixtral and Qwen3 were timed on an H200 only, OLMoE also on an A100 and L40S. On the H100 and B200 only equality was checked. The
+- Mixtral and Qwen3 were timed on an H200 only, OLMoE also on an H100, B200, A100 and L40S. The
   million-token test ran on H200s.
-- On an A100 or L40S `patch_invariant` makes long inputs several times slower. On an L40S nothing is gained at batch 64 and little
+- On an A100 or L40S `patch_invariant` makes long inputs up to 8x and 17x slower. On an L40S nothing is gained at batch 64 and little
   above it (whole runs 1.09-1.13x).
 - Prefill is not accelerated. `moehotspot.generate` is greedy and needs prompts of equal length.
 - On an H200, calls the kernels do not take run stock's experts: more than 128 rows or 256 routes (top-8: more than 32 rows),

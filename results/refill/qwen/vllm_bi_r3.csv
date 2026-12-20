@@ -1,0 +1,3 @@
+sampler,what,batch,tokens_per_s,seconds,samples_s
+vllm-batch-invariant,rollouts,128,3934.78,16.7336,16.6161;16.8572;16.7336
+vllm-batch-invariant,more rollouts,128,4942.93,53.1223,53.1223

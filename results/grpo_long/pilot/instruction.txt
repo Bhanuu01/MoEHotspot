@@ -1,0 +1,2 @@
+
+Write a long and detailed solution of at least 400 words: restate the problem in your own words, plan the solution, carry out every step with an explanation, and check the result by working backwards. End your answer with one line: #### <number>

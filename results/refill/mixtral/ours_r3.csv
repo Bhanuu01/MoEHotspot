@@ -1,0 +1,4 @@
+sampler,what,batch,tokens_per_s,seconds,samples_s
+ours-invariant,rollouts,128,1492.99,37.7792,37.7792;37.6773;37.9269
+ours-invariant-refill,rollouts,128,2159.87,26.0030,26.0030;25.4123;27.2314
+ours-invariant-refill,more rollouts,128,2786.40,80.4395,80.4395

@@ -1,0 +1,47 @@
+{
+ "questions": 512,
+ "new_tokens": 1024,
+ "chosen": 3,
+ "rows": [
+  {
+   "instruction": "\nThink step by step. End your answer with one line: #### <number>",
+   "length": 124.1875,
+   "ended": 0.998046875,
+   "right": 0.55859375,
+   "above_256": 0.041015625,
+   "longest_prompt": 168
+  },
+  {
+   "instruction": "\nExplain the solution in detail to a beginner: first list what is given and what is asked, then do every calculation in its own step and say in full sentences why it is done. End your answer with one line: #### <number>",
+   "length": 297.216796875,
+   "ended": 1.0,
+   "right": 0.45703125,
+   "above_256": 0.603515625,
+   "longest_prompt": 201
+  },
+  {
+   "instruction": "\nSolve the problem step by step with full explanations. Then solve it a second time in a different way and compare the two results. End your answer with one line: #### <number>",
+   "length": 404.8515625,
+   "ended": 0.994140625,
+   "right": 0.384765625,
+   "above_256": 0.830078125,
+   "longest_prompt": 189
+  },
+  {
+   "instruction": "\nWrite a long and detailed solution of at least 400 words: restate the problem in your own words, plan the solution, carry out every step with an explanation, and check the result by working backwards. End your answer with one line: #### <number>",
+   "length": 475.9765625,
+   "ended": 0.990234375,
+   "right": 0.3203125,
+   "above_256": 0.978515625,
+   "longest_prompt": 204
+  },
+  {
+   "instruction": "\nThink aloud and at length before you answer. Go through the problem sentence by sentence and write down what each one means, compute step by step, then check every step again and correct any mistake. End your answer with one line: #### <number>",
+   "length": 251.16015625,
+   "ended": 0.998046875,
+   "right": 0.5,
+   "above_256": 0.357421875,
+   "longest_prompt": 202
+  }
+ ]
+}

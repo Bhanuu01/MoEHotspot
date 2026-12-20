@@ -1,0 +1,6 @@
+batch,energy_j_per_token,energy_run_s,energy_runs,first_token_ms,idle_watts,implementation,new_tokens,peak_gib,power_samples,prompt_length,prompts,same_sequences,status,total_s,tpot_ms,tpot_samples_ms,watts
+1,12.77901,2.02204,5.00000,45.371,117.9,generate,64,87.67,504.00000,128,real,1/1,ok,2.00640,31.1275,31.1275,404.47050
+1,9.45918,2.41550,5.00000,44.674,117.9,generate+grouped,64,87.05,602.00000,128,real,1/1,ok,2.41953,37.6961,37.6961,250.62573
+1,7.31449,2.01595,5.00000,36.165,117.9,generate+moehotspot,64,87.05,502.00000,128,real,1/1,ok,2.01010,31.3322,31.3322,232.21149
+1,4.98530,0.74108,14.00000,48.433,117.9,moehotspot,64,87.05,517.00000,128,real,1/1,ok,0.74142,10.9997,10.9997,430.53015
+1,4.93959,0.74074,14.00000,49.611,117.9,moehotspot+fkv,64,87.05,517.00000,128,real,0/1,ok,0.73859,10.9362,10.9362,426.78151

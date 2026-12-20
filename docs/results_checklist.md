@@ -438,9 +438,13 @@ slowed down, and the README's "several times slower" for scoring with `patch_inv
 
 | Needed | OLMoE | Qwen3 | Mixtral |
 |---|---|---|---|
-| Energy, H200, `jobs/run_energy.sbatch` | not run | not run | not run |
-| Scoring and speed, L40S, `jobs/run_scoring.sbatch` | not run | | |
-| Scoring, A100, `jobs/run_scoring.sbatch` | not run | | |
+| Energy, H200, `jobs/run_energy.sbatch` | done | done | done |
+| Scoring and speed, L40S, `jobs/run_scoring.sbatch` | scoring done; speed done, node not quiet | | |
+| Scoring, A100, `jobs/run_scoring.sbatch` | done | | |
+
+Result (log sections 154 and 155): energy 0.26-0.84x of the fastest stock with the cache that suits the model, but **more** than stock with the normal
+cache on Qwen3 at batch 64 and 128 and on Mixtral at 128, so the expectation was wrong. L40S: stock at batch 1 spread 1.16x, above the 1.10x of the rule,
+so the README keeps its numbers. Scoring takes 1.42-8.20x stock's time on the A100 and 3.40-16.79x on the L40S.
 
 ## Step 17. The training run again, with longer answers
 
@@ -467,7 +471,10 @@ A higher token limit alone would change nothing: 98% of the answers end before t
 
 | Needed | Pilot | Seed 0 | Seed 1 | Seed 2 |
 |---|---|---|---|---|
-| `jobs/run_grpo_long_pilot.sbatch`, `jobs/run_grpo_long.sbatch` | not run | not run | not run | not run |
+| `jobs/run_grpo_long_pilot.sbatch`, `jobs/run_grpo_long.sbatch` | done | done | done | done |
+
+Result (log section 156): **no signal**, +0.28 points (+1.14 / -1.06 / +0.76), no collapse. The answers started at about 450 tokens and shrank to
+117-248 during training, so only the first steps test long answers. The question stays open for training in which they stay long.
 
 ## Step 18. vLLM samples, Transformers trains
 
@@ -491,7 +498,10 @@ Question: so far one program did both. RL frameworks sample with vLLM, whose log
 
 | Needed | Seed 0 | Seed 1 | Seed 2 |
 |---|---|---|---|
-| Both gates, both arms: `jobs/run_grpo_vllm.sbatch` | not run | not run | not run |
+| Both gates, both arms: `jobs/run_grpo_vllm.sbatch` | done | done | done |
+
+Result (log section 158): **no signal** in any comparison. vLLM samples against step 4's `stock` +0.30 points and against `invariant` +0.40; `corrected`
+against `stock` -1.67. No collapse. The gap was 0.016, not the expected 0.025.
 
 ## Step 19. A finished answer makes room for the next prompt
 
@@ -512,7 +522,10 @@ that `moehotspot.sample` waits for the longest answer of a group. How much does 
 
 | Needed | OLMoE | Mixtral | Qwen3 |
 |---|---|---|---|
-| `jobs/run_refill.sbatch` | not run | not run | not run |
+| `jobs/run_refill.sbatch` | done | done | done |
+
+Result (log section 159): gate met, no log-prob differs. 1.70x (OLMoE), 1.45x (Mixtral) and 1.37x (Qwen3) over groups. Against vLLM's batch-invariant
+mode 0.86x, 0.98x and 0.60x at load 1, and 0.98x, 0.93x and 0.58x at load 2.
 
 ## Step 20. Longer outputs
 
@@ -530,7 +543,10 @@ small. What is left of it after 256 and 1,024 tokens?
 
 | Needed | OLMoE | Qwen3 | Mixtral |
 |---|---|---|---|
-| `jobs/run_longer.sbatch` | not run | not run | not run |
+| `jobs/run_longer.sbatch` | run, not usable against stock | run, not usable against stock | run, not usable against stock |
+
+Result (log section 157): **not answered.** With a warm-up of only 16 tokens the first setting timed at each batch took 41-55 ms per token too long, and that
+setting was always stock. The "Timing" row above was the mistake. The job script now warms up with the full length; it has not been run again.
 
 ## Step 21. The row limit on the A100
 
@@ -548,7 +564,9 @@ Question: on the A100 `patch()` hands calls of more than 128 rows to stock, and 
 
 | Needed | A100 |
 |---|---|
-| `jobs/run_rows.sbatch` | not run |
+| `jobs/run_rows.sbatch` | done |
+
+Result (log section 160): the rule holds at 160 and 192 in every process and fails at 256, so **the limit is now 192** on the A100, tuned on OLMoE.
 
 ## Step 22. Speed on the H100 and the B200
 
@@ -564,4 +582,7 @@ Question: step 10 showed that the bits are right on both; how fast is it there?
 
 | Needed | H100 | B200 |
 |---|---|---|
-| `jobs/run_olmoe_full.sbatch` | not run | not run |
+| `jobs/run_olmoe_full.sbatch` | done | done |
+
+Result (log section 161): gates passed. `moehotspot.generate` is 1.48-4.16x (H100) and 1.31-2.80x (B200) faster per token than the fastest stock
+`generate()`. The H100's ratios are lower than the H200's at every batch, which was not expected.

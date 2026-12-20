@@ -1,0 +1,2 @@
+mean |log-prob gap|: {'checkpoint': 0.020393211394548416, 'old samples, changed trainer': 0.10487531125545502, 'changed': 0.025300858542323112, 'checkpoint again': 0.020393211394548416}; tokens as the first time 100.0%; answers that ended 90.6%; seconds {'push_s': 0.28, 'load_s': 0.81, 'generate_s': 1.04, 'rest_s': 0.03}
+vLLM samples from the trainer's weights: False

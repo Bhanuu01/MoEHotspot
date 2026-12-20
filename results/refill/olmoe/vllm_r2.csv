@@ -1,0 +1,3 @@
+sampler,what,batch,tokens_per_s,seconds,samples_s
+vllm,rollouts,128,12104.75,2.8351,2.8351;3.1201;2.8169
+vllm,more rollouts,128,13169.71,10.6250,10.6250

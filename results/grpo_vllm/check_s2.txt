@@ -1,0 +1,4 @@
+weights changed by 5%: the old samples are 0.1049 away
+weights changed by 10%: the old samples are 0.2189 away
+mean |log-prob gap|: {'checkpoint': 0.020393211394548416, 'old samples, changed trainer': 0.21889899671077728, 'changed': 0.03643883392214775, 'checkpoint again': 0.020393211394548416}; tokens as the first time 100.0%; answers that ended 90.6%; seconds {'push_s': 0.28, 'load_s': 0.81, 'generate_s': 1.06, 'rest_s': 0.03}
+vLLM samples from the trainer's weights: True

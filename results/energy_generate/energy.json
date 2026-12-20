@@ -1,0 +1,746 @@
+{
+ "olmoe": {
+  "1": [
+   {
+    "arm": "generate",
+    "fastest_stock": true,
+    "processes": 3,
+    "j_per_token": 2.79915,
+    "watts": 161.9643,
+    "seconds": 1.10668,
+    "ratio": 1.0,
+    "ratio_range": [
+     1.0,
+     1.0
+    ],
+    "ratio_without_idle": 1.0
+   },
+   {
+    "arm": "generate+grouped",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 2.96768,
+    "watts": 145.69494,
+    "seconds": 1.30362,
+    "ratio": 1.0602075630101995,
+    "ratio_range": [
+     1.0472434674649167,
+     1.0618994942010533
+    ],
+    "ratio_without_idle": 0.71164589963297
+   },
+   {
+    "arm": "generate+moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 2.64574,
+    "watts": 141.70693,
+    "seconds": 1.19439,
+    "ratio": 0.9507037353982732,
+    "ratio_range": [
+     0.9442509333190433,
+     0.9576611370719329
+    ],
+    "ratio_without_idle": 0.5531736890613107
+   },
+   {
+    "arm": "moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.8265,
+    "watts": 219.6625,
+    "seconds": 0.24052,
+    "ratio": 0.2949216726506261,
+    "ratio_range": [
+     0.2890080913916776,
+     0.29916277857610823
+    ],
+    "ratio_without_idle": 0.5245808460018591
+   }
+  ],
+  "16": [
+   {
+    "arm": "generate",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.70482,
+    "watts": 532.54571,
+    "seconds": 1.35967,
+    "ratio": 2.371215179652806,
+    "ratio_range": [
+     2.3706616687305466,
+     2.4106155800460054
+    ],
+    "ratio_without_idle": 3.876333004912993
+   },
+   {
+    "arm": "generate+grouped",
+    "fastest_stock": true,
+    "processes": 3,
+    "j_per_token": 0.29724,
+    "watts": 232.50305,
+    "seconds": 1.28281,
+    "ratio": 1.0,
+    "ratio_range": [
+     1.0,
+     1.0
+    ],
+    "ratio_without_idle": 1.0
+   },
+   {
+    "arm": "generate+moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.24452,
+    "watts": 214.22873,
+    "seconds": 1.15788,
+    "ratio": 0.8394960002746593,
+    "ratio_range": [
+     0.8149643385816175,
+     0.8400548880484622
+    ],
+    "ratio_without_idle": 0.7560707444492787
+   },
+   {
+    "arm": "moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.15231,
+    "watts": 387.00779,
+    "seconds": 0.39825,
+    "ratio": 0.5097560159309213,
+    "ratio_range": [
+     0.4966182579737014,
+     0.5262414210738797
+    ],
+    "ratio_without_idle": 0.7351284260486692
+   }
+  ],
+  "64": [
+   {
+    "arm": "generate",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.63765,
+    "watts": 630.62706,
+    "seconds": 4.14084,
+    "ratio": 6.250857759043232,
+    "ratio_range": [
+     6.2470185728250245,
+     6.472590177297738
+    ],
+    "ratio_without_idle": 8.508427033297817
+   },
+   {
+    "arm": "generate+grouped",
+    "fastest_stock": true,
+    "processes": 3,
+    "j_per_token": 0.10201,
+    "watts": 299.20132,
+    "seconds": 1.35484,
+    "ratio": 1.0,
+    "ratio_range": [
+     1.0,
+     1.0
+    ],
+    "ratio_without_idle": 1.0
+   },
+   {
+    "arm": "generate+moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.10069,
+    "watts": 301.55597,
+    "seconds": 1.34471,
+    "ratio": 0.9848484848484849,
+    "ratio_range": [
+     0.9682384079992157,
+     1.0259832891787242
+    ],
+    "ratio_without_idle": 0.9593105244130616
+   },
+   {
+    "arm": "moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.07561,
+    "watts": 467.03357,
+    "seconds": 0.66151,
+    "ratio": 0.7391006842619745,
+    "ratio_range": [
+     0.7390451916478776,
+     0.771958426737314
+    ],
+    "ratio_without_idle": 0.9231900613002484
+   }
+  ],
+  "128": [
+   {
+    "arm": "generate",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.63065,
+    "watts": 659.0304,
+    "seconds": 7.84203,
+    "ratio": 10.108681567865242,
+    "ratio_range": [
+     9.908091123330715,
+     10.110897743638983
+    ],
+    "ratio_without_idle": 12.321686463212272
+   },
+   {
+    "arm": "generate+grouped",
+    "fastest_stock": true,
+    "processes": 3,
+    "j_per_token": 0.06249,
+    "watts": 366.82781,
+    "seconds": 1.40349,
+    "ratio": 1.0,
+    "ratio_range": [
+     1.0,
+     1.0
+    ],
+    "ratio_without_idle": 1.0
+   },
+   {
+    "arm": "generate+moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.06244,
+    "watts": 358.20717,
+    "seconds": 1.41882,
+    "ratio": 0.9809897879025924,
+    "ratio_range": [
+     0.9691150584093455,
+     1.0165208940719144
+    ],
+    "ratio_without_idle": 0.9666368763010332
+   },
+   {
+    "arm": "moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.04847,
+    "watts": 517.05856,
+    "seconds": 0.76946,
+    "ratio": 0.775644103056489,
+    "ratio_range": [
+     0.7668499607227023,
+     0.7845804988662131
+    ],
+    "ratio_without_idle": 0.8860163071683823
+   }
+  ]
+ },
+ "qwen": {
+  "1": [
+   {
+    "arm": "generate",
+    "fastest_stock": true,
+    "processes": 3,
+    "j_per_token": 7.69514,
+    "watts": 157.37242,
+    "seconds": 3.12945,
+    "ratio": 1.0,
+    "ratio_range": [
+     1.0,
+     1.0
+    ],
+    "ratio_without_idle": 1.0
+   },
+   {
+    "arm": "generate+grouped",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 8.51022,
+    "watts": 142.73014,
+    "seconds": 3.79091,
+    "ratio": 1.0984464054815282,
+    "ratio_range": [
+     1.0912574174065166,
+     1.1059213997406154
+    ],
+    "ratio_without_idle": 0.7244136713461538
+   },
+   {
+    "arm": "generate+moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 7.52372,
+    "watts": 140.61163,
+    "seconds": 3.42152,
+    "ratio": 0.9736549121635083,
+    "ratio_range": [
+     0.9511862808859043,
+     0.9777236021696811
+    ],
+    "ratio_without_idle": 0.5958704491039273
+   },
+   {
+    "arm": "moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 2.51465,
+    "watts": 212.57399,
+    "seconds": 0.76007,
+    "ratio": 0.32528193119293475,
+    "ratio_range": [
+     0.31694445704836377,
+     0.3287328392978289
+    ],
+    "ratio_without_idle": 0.6068784970405017
+   },
+   {
+    "arm": "moehotspot+fkv",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 2.41694,
+    "watts": 205.4897,
+    "seconds": 0.75276,
+    "ratio": 0.31383704519995737,
+    "ratio_range": [
+     0.30676301102590864,
+     0.3147217111285599
+    ],
+    "ratio_without_idle": 0.5593049569189811
+   }
+  ],
+  "16": [
+   {
+    "arm": "generate",
+    "fastest_stock": true,
+    "processes": 3,
+    "j_per_token": 1.64857,
+    "watts": 514.37234,
+    "seconds": 3.25844,
+    "ratio": 1.0,
+    "ratio_range": [
+     1.0,
+     1.0
+    ],
+    "ratio_without_idle": 1.0
+   },
+   {
+    "arm": "generate+grouped",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.84579,
+    "watts": 226.07509,
+    "seconds": 3.8267,
+    "ratio": 0.5130446386868619,
+    "ratio_range": [
+     0.5012890653368515,
+     0.5177208770932996
+    ],
+    "ratio_without_idle": 0.31143287613826576
+   },
+   {
+    "arm": "generate+moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.70775,
+    "watts": 208.48192,
+    "seconds": 3.43941,
+    "ratio": 0.4283267568810671,
+    "ratio_range": [
+     0.4074864882898512,
+     0.4325959053501714
+    ],
+    "ratio_without_idle": 0.23835234441781952
+   },
+   {
+    "arm": "moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.52636,
+    "watts": 389.20297,
+    "seconds": 1.37841,
+    "ratio": 0.3192827723420904,
+    "ratio_range": [
+     0.3163959427727614,
+     0.32179842005901865
+    ],
+    "ratio_without_idle": 0.2866615020850387
+   },
+   {
+    "arm": "moehotspot+fkv",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.42747,
+    "watts": 366.748,
+    "seconds": 1.19039,
+    "ratio": 0.25932171288574446,
+    "ratio_range": [
+     0.2587027040112324,
+     0.2600132235816495
+    ],
+    "ratio_without_idle": 0.22753397384786622
+   }
+  ],
+  "64": [
+   {
+    "arm": "generate+grouped",
+    "fastest_stock": true,
+    "processes": 3,
+    "j_per_token": 0.28365,
+    "watts": 294.80535,
+    "seconds": 3.94181,
+    "ratio": 1.0,
+    "ratio_range": [
+     1.0,
+     1.0
+    ],
+    "ratio_without_idle": 1.0
+   },
+   {
+    "arm": "generate+moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.2846,
+    "watts": 290.22107,
+    "seconds": 4.01661,
+    "ratio": 1.0105059051648158,
+    "ratio_range": [
+     1.003137006097776,
+     1.0194697894963718
+    ],
+    "ratio_without_idle": 1.0002450803957668
+   },
+   {
+    "arm": "moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.33455,
+    "watts": 494.6298,
+    "seconds": 2.77196,
+    "ratio": 1.1791970674280075,
+    "ratio_range": [
+     1.1729948880662788,
+     1.2061929736331634
+    ],
+    "ratio_without_idle": 1.5122418765777559
+   },
+   {
+    "arm": "moehotspot+fkv",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.22537,
+    "watts": 459.09467,
+    "seconds": 2.01775,
+    "ratio": 0.7993301604089547,
+    "ratio_range": [
+     0.7943674879278135,
+     0.802176880523026
+    ],
+    "ratio_without_idle": 0.9931034549753021
+   }
+  ],
+  "128": [
+   {
+    "arm": "generate+grouped",
+    "fastest_stock": true,
+    "processes": 3,
+    "j_per_token": 0.17477,
+    "watts": 343.86,
+    "seconds": 4.17185,
+    "ratio": 1.0,
+    "ratio_range": [
+     1.0,
+     1.0
+    ],
+    "ratio_without_idle": 1.0
+   },
+   {
+    "arm": "generate+moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.17517,
+    "watts": 342.90476,
+    "seconds": 4.18486,
+    "ratio": 1.0033945112479143,
+    "ratio_range": [
+     0.9896610169491525,
+     1.0148194770269496
+    ],
+    "ratio_without_idle": 1.0023883901359611
+   },
+   {
+    "arm": "moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.25493,
+    "watts": 538.47707,
+    "seconds": 3.87681,
+    "ratio": 1.4577444641528865,
+    "ratio_range": [
+     1.4402824858757062,
+     1.4674069386111273
+    ],
+    "ratio_without_idle": 1.7444024521887957
+   },
+   {
+    "arm": "moehotspot+fkv",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.14665,
+    "watts": 510.60336,
+    "seconds": 2.35469,
+    "ratio": 0.8391028208502603,
+    "ratio_range": [
+     0.826271186440678,
+     0.8453483689085785
+    ],
+    "ratio_without_idle": 0.9882587344122327
+   }
+  ]
+ },
+ "mixtral": {
+  "1": [
+   {
+    "arm": "generate",
+    "fastest_stock": true,
+    "processes": 3,
+    "j_per_token": 12.80934,
+    "watts": 404.4705,
+    "seconds": 2.02204,
+    "ratio": 1.0,
+    "ratio_range": [
+     1.0,
+     1.0
+    ],
+    "ratio_without_idle": 1.0
+   },
+   {
+    "arm": "generate+grouped",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 9.53161,
+    "watts": 250.62573,
+    "seconds": 2.4155,
+    "ratio": 0.7441140605214632,
+    "ratio_range": [
+     0.7402122699645748,
+     0.752498620559262
+    ],
+    "ratio_without_idle": 0.5535637279000072
+   },
+   {
+    "arm": "generate+moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 7.29112,
+    "watts": 230.01958,
+    "seconds": 2.02476,
+    "ratio": 0.5692034093872128,
+    "ratio_range": [
+     0.5615855658408029,
+     0.5723831501814304
+    ],
+    "ratio_without_idle": 0.38937906406380945
+   },
+   {
+    "arm": "moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 4.97557,
+    "watts": 428.43328,
+    "seconds": 0.74326,
+    "ratio": 0.3883752012203595,
+    "ratio_range": [
+     0.38397224912506805,
+     0.3901162922636417
+    ],
+    "ratio_without_idle": 0.39830236983632844
+   },
+   {
+    "arm": "moehotspot+fkv",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 4.93936,
+    "watts": 426.76288,
+    "seconds": 0.74074,
+    "ratio": 0.3856061280284542,
+    "ratio_range": [
+     0.3811369678542076,
+     0.3865393328591182
+    ],
+    "ratio_without_idle": 0.39485294293888074
+   }
+  ],
+  "16": [
+   {
+    "arm": "generate+grouped",
+    "fastest_stock": true,
+    "processes": 3,
+    "j_per_token": 1.51328,
+    "watts": 561.1602,
+    "seconds": 2.75869,
+    "ratio": 1.0,
+    "ratio_range": [
+     1.0,
+     1.0
+    ],
+    "ratio_without_idle": 1.0
+   },
+   {
+    "arm": "generate+moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 1.0883,
+    "watts": 509.09095,
+    "seconds": 2.19776,
+    "ratio": 0.7220342567138931,
+    "ratio_range": [
+     0.7086713812125567,
+     0.7232911308277673
+    ],
+    "ratio_without_idle": 0.7022437878753659
+   },
+   {
+    "arm": "moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 1.11126,
+    "watts": 604.94372,
+    "seconds": 1.87174,
+    "ratio": 0.7323978936129546,
+    "ratio_range": [
+     0.728867096637767,
+     0.7417073738078622
+    ],
+    "ratio_without_idle": 0.7450313078784189
+   },
+   {
+    "arm": "moehotspot+fkv",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 1.04125,
+    "watts": 609.88317,
+    "seconds": 1.74939,
+    "ratio": 0.6920214003256571,
+    "ratio_range": [
+     0.6850569106762715,
+     0.6982382639035737
+    ],
+    "ratio_without_idle": 0.7077354895434528
+   }
+  ],
+  "64": [
+   {
+    "arm": "generate+grouped",
+    "fastest_stock": true,
+    "processes": 3,
+    "j_per_token": 0.46827,
+    "watts": 606.88933,
+    "seconds": 3.1604,
+    "ratio": 1.0,
+    "ratio_range": [
+     1.0,
+     1.0
+    ],
+    "ratio_without_idle": 1.0
+   },
+   {
+    "arm": "generate+moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.38775,
+    "watts": 629.85114,
+    "seconds": 2.51906,
+    "ratio": 0.8280479210711769,
+    "ratio_range": [
+     0.8231273687348294,
+     0.8374641496511279
+    ],
+    "ratio_without_idle": 0.8355758757142796
+   },
+   {
+    "arm": "moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.44706,
+    "watts": 668.30088,
+    "seconds": 2.73957,
+    "ratio": 0.956701339839904,
+    "ratio_range": [
+     0.9518800834646339,
+     0.9585922651461763
+    ],
+    "ratio_without_idle": 0.9781141198486358
+   },
+   {
+    "arm": "moehotspot+fkv",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.37164,
+    "watts": 680.70127,
+    "seconds": 2.23628,
+    "ratio": 0.7912958310267002,
+    "ratio_range": [
+     0.7848463493283789,
+     0.7979966611018363
+    ],
+    "ratio_without_idle": 0.811782059322492
+   }
+  ],
+  "128": [
+   {
+    "arm": "generate+grouped",
+    "fastest_stock": true,
+    "processes": 3,
+    "j_per_token": 0.2862,
+    "watts": 632.99633,
+    "seconds": 3.70307,
+    "ratio": 1.0,
+    "ratio_range": [
+     1.0,
+     1.0
+    ],
+    "ratio_without_idle": 1.0
+   },
+   {
+    "arm": "generate+moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.24604,
+    "watts": 677.33302,
+    "seconds": 2.9757,
+    "ratio": 0.8596785464709993,
+    "ratio_range": [
+     0.8572922111866179,
+     0.8636028766883003
+    ],
+    "ratio_without_idle": 0.8726528464741103
+   },
+   {
+    "arm": "moehotspot",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.31495,
+    "watts": 679.60285,
+    "seconds": 3.79331,
+    "ratio": 1.1048938782669706,
+    "ratio_range": [
+     1.0845443457048267,
+     1.1110412299091543
+    ],
+    "ratio_without_idle": 1.1226988675489875
+   },
+   {
+    "arm": "moehotspot+fkv",
+    "fastest_stock": false,
+    "processes": 3,
+    "j_per_token": 0.23485,
+    "watts": 689.49106,
+    "seconds": 2.79032,
+    "ratio": 0.821745948771563,
+    "ratio_range": [
+     0.8120195667365478,
+     0.8238905455183301
+    ],
+    "ratio_without_idle": 0.8375563359730861
+   }
+  ]
+ }
+}

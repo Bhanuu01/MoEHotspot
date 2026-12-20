@@ -1,0 +1,131 @@
+{
+ "model": "/scratch/sa9876/models/OLMoE-1B-7B-0924-Instruct",
+ "env": {
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "torch": "2.15.0+cu134",
+  "triton": "3.9.0",
+  "transformers": "5.22.2"
+ },
+ "results": [
+  {
+   "what": "one pass",
+   "mode": "stock",
+   "length": 256,
+   "ms": 43.37865998968482
+  },
+  {
+   "what": "one pass",
+   "mode": "minimal",
+   "length": 256,
+   "ms": 46.64489603601396
+  },
+  {
+   "what": "one pass",
+   "mode": "grouped",
+   "length": 256,
+   "ms": 48.89260698109865
+  },
+  {
+   "what": "one pass",
+   "mode": "kernels",
+   "length": 256,
+   "ms": 61.38327601365745
+  },
+  {
+   "what": "one pass",
+   "mode": "stock",
+   "length": 256,
+   "ms": 43.10348094440997
+  },
+  {
+   "what": "one pass",
+   "mode": "stock",
+   "length": 1024,
+   "ms": 47.075649024918675
+  },
+  {
+   "what": "one pass",
+   "mode": "minimal",
+   "length": 1024,
+   "ms": 50.94934406224638
+  },
+  {
+   "what": "one pass",
+   "mode": "grouped",
+   "length": 1024,
+   "ms": 53.25548897963017
+  },
+  {
+   "what": "one pass",
+   "mode": "kernels",
+   "length": 1024,
+   "ms": 228.24662597849965
+  },
+  {
+   "what": "one pass",
+   "mode": "stock",
+   "length": 1024,
+   "ms": 46.99335910845548
+  },
+  {
+   "what": "one pass",
+   "mode": "stock",
+   "length": 2048,
+   "ms": 66.49256299715489
+  },
+  {
+   "what": "one pass",
+   "mode": "minimal",
+   "length": 2048,
+   "ms": 66.179163986817
+  },
+  {
+   "what": "one pass",
+   "mode": "grouped",
+   "length": 2048,
+   "ms": 68.17406509071589
+  },
+  {
+   "what": "one pass",
+   "mode": "kernels",
+   "length": 2048,
+   "ms": 454.1901859920472
+  },
+  {
+   "what": "one pass",
+   "mode": "stock",
+   "length": 2048,
+   "ms": 66.49787502828985
+  },
+  {
+   "what": "one pass",
+   "mode": "stock",
+   "length": 4096,
+   "ms": 110.99316109903157
+  },
+  {
+   "what": "one pass",
+   "mode": "minimal",
+   "length": 4096,
+   "ms": 105.75583309400827
+  },
+  {
+   "what": "one pass",
+   "mode": "grouped",
+   "length": 4096,
+   "ms": 108.35051303729415
+  },
+  {
+   "what": "one pass",
+   "mode": "kernels",
+   "length": 4096,
+   "ms": 911.8059480097145
+  },
+  {
+   "what": "one pass",
+   "mode": "stock",
+   "length": 4096,
+   "ms": 111.00486700888723
+  }
+ ]
+}

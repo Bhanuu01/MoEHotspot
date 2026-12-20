@@ -4632,3 +4632,186 @@ No GPU run. Every speed, equality and training number in the README was computed
 **Breakdown by component (sections 137, 139).** Recomputed from the local `components.pt` files, whose SHA-256 start as logged: `tools/mismatch_report.py` writes the same `components.md` byte for byte on all three models.
 
 **Not recomputed,** as their raw tensors are not in this folder: the router ties, the bits across GPU types and the sampler's agreement with vLLM. For these only the stored summaries were compared.
+
+## 154. Jobs 27262775-27262777: energy against `generate()` (2026-12-20)
+
+How much energy does a generated token take with ours and with the fastest stock `generate()`? Energy had only been measured against our own static-cache loop (section 153). Plan: `docs/results_checklist.md`, step 16. Commit 208ca73, H200, one job per model. Whole runs back to back for at least 10 s per point: GSM8K prompts of 128 tokens, 64 new tokens, graph capture included. Energy is the GPU's power (`nvidia-smi`, every 20 ms) x time; the CPU is not counted. Table: `results/energy_generate/energy.md`.
+
+Joules per token, ours / fastest stock, median of 3 processes (lowest-highest); below 1 ours uses less:
+
+| batch | OLMoE, normal cache | Qwen3, normal cache | Qwen3, folded cache | Mixtral, normal cache | Mixtral, folded cache |
+|---|---|---|---|---|---|
+| 1 | 0.29x (0.29-0.30) | 0.33x (0.32-0.33) | 0.31x (0.31-0.31) | 0.39x (0.38-0.39) | 0.39x (0.38-0.39) |
+| 16 | 0.51x (0.50-0.53) | 0.32x (0.32-0.32) | 0.26x (0.26-0.26) | 0.73x (0.73-0.74) | 0.69x (0.69-0.70) |
+| 64 | 0.74x (0.74-0.77) | **1.18x** (1.17-1.21) | 0.80x (0.79-0.80) | 0.96x (0.95-0.96) | 0.79x (0.78-0.80) |
+| 128 | 0.78x (0.77-0.78) | **1.46x** (1.44-1.47) | 0.84x (0.83-0.85) | **1.10x** (1.08-1.11) | 0.82x (0.81-0.82) |
+
+- **The expectation was wrong.** Ours was expected to use less at every point. With the normal static cache it uses more on Qwen3 at batch 64 and 128 and on Mixtral at 128, where copying the cache at every step costs more than the kernels save. The folded cache does not copy and saves at every point.
+- **The fastest stock is not always the one with the least energy.** Qwen3 at batch 16 and Mixtral at batch 1 use less with `grouped_mm`, which is slower there. Against that one ours takes 0.51x (Qwen3) and 0.52x (Mixtral), both with the folded cache. Everywhere else the two are the same setting.
+- **`patch()` alone:** 0.95-0.98x on OLMoE, 0.43-1.01x on Qwen3, 0.57-0.86x on Mixtral.
+- Much of the saving at batch 1 is time: the GPU idles at about 121 W (OLMoE job), which a shorter run pays for less long. `energy.md` has a column without it.
+
+These ratios replace 0.53-0.94x in the README, as planned. GPU time: 1.19 hours.
+
+## 155. Jobs 27262804 and 27291511: the L40S again, and scoring speed on the L40S and A100 (2026-12-20)
+
+Step 16 also asked for OLMoE's speed on a quiet L40S and for the time of scoring with `patch_invariant` on these two GPUs, which had never been timed. Commits 208ca73 (L40S) and 8c4d80a (A100).
+
+**L40S speed: the node was not quiet, so the README keeps its numbers.** The rule was: stock at batch 1 (all 64 tokens), slowest process at most 1.10x the fastest. Stock took 0.812, 0.758 and 0.698 s, 1.16x; ours 0.387, 0.384 and 0.377 s. The node's load fell from 26 to 7 while the job ran. The cluster does not let a job exclude a node. By the rule there is no third try. The new medians agree with the numbers kept (fastest stock / ours, all 64 tokens, new median against section 153's first process): 1.97x and 1.89x at batch 1, 2.22x and 2.15x at 4, 1.84x and 1.76x at 16, 1.00x and 0.99x at 64, 1.13x and 1.13x at 128.
+
+**Scoring**, one pass over one sequence of OLMoE, ms, median of 3 processes; in brackets time / stock's. `kernels` is what `patch_invariant` uses on these GPUs; `minimal` and `grouped` do not give equal bits there (section 144):
+
+| tokens | A100, stock | A100, `minimal` | A100, `grouped` | A100, `kernels` | L40S, stock | L40S, `minimal` | L40S, `grouped` | L40S, `kernels` |
+|---|---|---|---|---|---|---|---|---|
+| 256 | 43.24 | 1.08x | 1.13x | 61.38 (**1.42x**) | 37.33 | 1.08x | 1.11x | 127.04 (**3.40x**) |
+| 1,024 | 47.17 | 1.09x | 1.13x | 228.25 (**4.84x**) | 45.42 | 1.06x | 1.09x | 484.49 (**10.67x**) |
+| 2,048 | 66.85 | 1.00x | 1.02x | 454.58 (**6.80x**) | 63.88 | 1.00x | 1.02x | 967.02 (**15.14x**) |
+| 4,096 | 111.37 | 0.95x | 0.97x | 912.71 (**8.20x**) | 115.27 | 0.97x | 0.99x | 1,934.91 (**16.79x**) |
+
+So exact scoring costs 1.4-8.2x on the A100 and 3.4-16.8x on the L40S, against 0.94-1.12x on the H200. All of the extra time is our expert kernels, 32 rows at a time. Expected were 2-15x.
+
+Raw files: `results/scoring/`. GPU time: 0.97 hours, of which 0.07 for two failed starts on the A100 (section 162).
+
+## 156. Jobs 27291551, 27291552, 27291581, 27291582: training with longer answers (2026-12-20)
+
+Does stock's training fall behind or break when the answers are several times longer? Plan and rules: `docs/results_checklist.md`, step 17. Commit 8c4d80a. As section 141 (OLMoE, GSM8K, learning rate 1e-6, 200 steps, seeds 0-2), but with up to 1,024 new tokens and an instruction that asks for long answers.
+
+**Pilot.** Five instructions, 512 training questions each. Taken by the rule: "Write a long and detailed solution of at least 400 words ...": 476 tokens on average against 124 with the old instruction, 99.0% end, 32.0% right against 55.9%. Both arms fit with 4 sequences per backward pass.
+
+| arm | accuracy before | best, seeds 0 / 1 / 2 | final | collapsed | invariant minus stock, points |
+|---|---|---|---|---|---|
+| stock | 32.52% | 51.25 / 53.45 / 52.16 | 51.25 / 53.45 / 52.16 | 0 of 3 | |
+| invariant | 33.13% | 52.39 / 53.30 / 52.92 | 52.39 / 52.39 / 52.92 | 0 of 3 | +0.28 (+1.14 / -1.06 / +0.76) |
+
+**By the rule: no signal.** But the question is only partly answered:
+
+- **The answers did not stay long.** Mean tokens per answer in steps 0-19, 40-59, 100-119 and 180-199:
+
+| | stock, seed 0 | stock, 1 | stock, 2 | invariant, 0 | invariant, 1 | invariant, 2 |
+|---|---|---|---|---|---|---|
+| steps 0-19 | 449 | 453 | 448 | 452 | 458 | 466 |
+| steps 40-59 | 237 | 282 | 369 | 235 | 250 | 322 |
+| steps 100-119 | 186 | 225 | 228 | 144 | 117 | 258 |
+| steps 180-199 | 176 | 223 | 191 | 138 | 117 | 248 |
+
+  The reward counts only the result, and shorter answers are right more often, so training shortens them. Only the first 60 steps or so are a test of long answers. 250-400 tokens had been expected.
+- **The mismatch is larger than with short answers, not much:** mean log-prob gap per token 0.0131, 0.0142 and 0.0147 for stock (0.0101 in section 141); 21-23% of the tokens are equal and 1.4-1.6% have a ratio outside 0.8-1.2.
+- In the invariant arm all 17,868,080 sampled tokens have equal log-probs.
+- **Sampling time.** In the pilot's 5 training steps, where both arms wrote answers of the same length (473 and 471 tokens on average), stock's sampler took 17.8 s per step and the invariant one 11.5 s; training took 4.6 and 7.9 s.
+
+**Not shown:** training in which the answers stay long, for example with a reward for length or a harder task; larger models; more than 200 steps. Tables: `results/grpo_long/harder.md`, pilot in `results/grpo_long/pilot/`. GPU time: 6.20 hours.
+
+## 157. Jobs 27262806, 27262808, 27262811: longer outputs, not usable for the comparison with stock (2026-12-20)
+
+What is left of the speedup after 256 and 1,024 new tokens? Plan: step 20. Commit 208ca73, H200, 3 processes, raw files in `results/longer_outputs/`.
+
+**The tables in `results/longer_outputs/*/full_setup.md` must not be quoted as speedups.** They show 2.8-7.1x, and most of that is an error of the job script. Whichever setting was timed first at a batch size took 41-55 ms per token more than in the 64-token runs, at all 18 points:
+
+| first setting at this batch | OLMoE, batch 1 / 16 / 128 | Qwen3, 1 / 16 / 128 | Mixtral, 1 / 16 / 128 |
+|---|---|---|---|
+| 64 new tokens (sections 130, 133, 148), ms per token | 16.8 / 21.0 / 20.3 | 49.0 / 50.4 / 60.0 | 27.9 / 42.0 / 45.4 |
+| extra with 256 tokens | 41.0 / 44.0 / 44.1 | 42.1 / 46.1 / 42.2 | 42.8 / 41.5 / 42.3 |
+| extra with 1,024 tokens | 44.3 / 49.0 / 50.5 | 45.2 / 49.7 / 46.6 | 45.9 / 45.6 / 54.7 |
+
+- **Why:** the warm-up was 16 tokens instead of the full length, and only one run was timed. The first run that reaches a (batch, sequence length) pair seems to pay about 42 ms once; later settings reuse it. `grouped_mm` at batch 1 and 16, always second on OLMoE and Qwen3, takes the same time per token as with 64 tokens (within 1.7%). The extra does not depend on the model or its number of layers, which fits work done once per new shape. Which part of PyTorch or Transformers does it was not found out.
+- **What gave it away:** at batch 128 on OLMoE and Qwen3 `patch()` hands every call to stock's experts, so it must take stock's time, but stock looked 1.7-3.0x slower.
+- **Other results are not affected.** Every other `generate()` table and the energy runs warm up with the full length, and the repeated timings in each of those files agree.
+
+**What can be said from these runs:**
+
+- With `patch()` as stock's time, which is right at batch 128 on these two models, `moehotspot.generate` is 2.06x and 1.97x faster per token on OLMoE (256 and 1,024 tokens; 2.03x with 64) and 1.98x and 1.90x on Qwen3 with the folded cache (1.94x with 64). So there the gain holds for longer outputs.
+- The normal static cache does not suit long outputs at large batches: on Qwen3 at batch 128 it takes 78.8 ms per token over 256 tokens and 172.0 ms over 1,024, slower than `generate()` after `patch()` (61.0 and 63.3 ms). The folded cache takes 30.8 and 33.3 ms. On Mixtral at batch 128: 61.9 and 125.9 ms against 31.5 and 35.7 ms.
+
+The job script is corrected (full warm-up). A rerun of about 5 GPU hours is needed for the planned table and has not been started. GPU time: 2.80 hours.
+
+## 158. Jobs 27323854, 27323875, 27323896: vLLM samples, Transformers trains (2026-12-20)
+
+RL frameworks sample with a serving engine whose log-probs are further from the trainer's. Does that train worse than sampling without any mismatch? Plan and rules: `docs/results_checklist.md`, step 18. Commit 650e26b, one H200 per seed. vLLM 0.35 runs as a second process on the same GPU, gets the new weights before every batch and sleeps while the trainer works (`moe_vllm_sampler.py`). Everything else as in section 141.
+
+**Gates.** Every weight handed over is the checkpoint's, bit for bit. vLLM follows a change of the weights: mean log-prob gap 0.0204 before, 0.0364 with weights changed by 10% noise, 0.0204 after; its old samples are 0.219 away from the changed model.
+
+**One rule was changed after a failed gate, before any training.** The plan fixed 5% noise and asked that the old samples end up more than 0.18 away. 5% moves them only 0.105, whatever vLLM does, so the gate failed in all three jobs (`results/grpo_vllm/check_first_gate.txt`), while vLLM followed (0.0253, limit 0.06). Both limits stayed; the noise is now doubled until the trainer alone has moved far enough. No training result existed at that time.
+
+Final greedy accuracy on 1,319 test questions, seeds 0 / 1 / 2; brackets: 98.3% interval over seeds and questions:
+
+| arm | final accuracy, % | compared with | difference, points | by the rule |
+|---|---|---|---|---|
+| vLLM samples, uncorrected | 54.89 / 54.66 / 55.04 | Transformers samples (§141, stock) | +0.30 [-1.90, +2.53] | no signal |
+| | | no mismatch (§141, invariant) | +0.40 [-1.90, +2.81] | no signal |
+| vLLM samples, importance weights | 52.99 / 54.13 / 52.46 | vLLM samples, uncorrected | -1.67 [-4.09, +0.68] | no signal |
+
+- **Training with vLLM's samples is not measurably worse.** No run collapsed.
+- **Importance weights did not help.** That arm ended lower in all three seeds, by 0.53 to 2.58 points; the mean is below the 3 points the rule asks for and the interval contains 0. In section 141 the corrected arm was lower as well (-1.5 over five seeds).
+- **The mismatch is larger than with Transformers' sampler, less than expected:** mean gap 0.0157 per step (0.0101 in section 141, expected about 0.025), 9-14% equal tokens, ratio outside 0.8-1.2 for 1.8-2.0%.
+- **Time per step:** sampling 2.42 s, of which vLLM generates for 1.07 s and the rest is handing over weights (0.46), loading them (0.83) and sleeping; Transformers' stock sampler took 3.17 s, the invariant one 2.47 s.
+
+**Not shown:** vLLM's batch-invariant mode as the sampler, sampler and trainer on different GPUs, asynchronous training. Tables: `results/grpo_vllm/grpo_vllm.md`. GPU time: 3.55 hours, of which 0.55 for jobs that stopped at their tests or gates (section 162).
+
+## 159. Jobs 27262805, 27262807, 27262810: a finished answer makes room for the next prompt (2026-12-20)
+
+In section 149 our sampler was slow on rollouts, partly because it waits for the longest answer of each group. `moehotspot.sample(..., slots=128)` now lets a waiting prompt take a finished answer's place. Plan: step 19. Commit 208ca73, H200, 3 processes. Tables: `results/refill/<model>/sampler.md`.
+
+Tokens per second at most 128 at a time, temperature 1, log-probs returned. Load 1: 256 sequences, as in section 149. Load 2: 1,024 sequences:
+
+| | load | `sample`, groups | `sample`, `slots` | vLLM batch-invariant | vLLM default | slots / groups | slots / batch-invariant | slots / default |
+|---|---|---|---|---|---|---|---|---|
+| OLMoE | 1 | 4,039 | 6,884 | 8,042 | 12,105 | **1.70x** | 0.86x | 0.57x |
+| | 2 | | 9,795 | 9,960 | 13,109 | | 0.98x | 0.75x |
+| Mixtral | 1 | 1,493 | 2,160 | 2,215 | 3,172 | **1.45x** | 0.98x | 0.68x |
+| | 2 | | 2,786 | 2,985 | 4,072 | | 0.93x | 0.68x |
+| Qwen3 | 1 | 1,732 | 2,364 | 3,942 | 5,498 | **1.37x** | 0.60x | 0.43x |
+| | 2 | | 2,849 | 4,943 | 6,371 | | 0.58x | 0.45x |
+
+- **Gate met.** One pass gives the bits of every log-prob, also of sequences that joined later: 139,422 (OLMoE), 224,137 (Mixtral) and 265,000 (Qwen3) tokens, none different. Checked on one process per model.
+- **Still slower than vLLM at every point.** Against its batch-invariant mode, which also agrees with its own one pass, ours is close on Mixtral (0.93-0.98x) and OLMoE (0.86-0.98x) and far behind on Qwen3.
+- 1.4-1.9x over groups had been expected; Qwen3 is just below that.
+
+GPU time: 2.19 hours.
+
+## 160. Job 27262812: the A100's row limit (2026-12-20)
+
+On the A100 `patch()` handed calls of more than 128 rows to stock, where ours was still faster. From which batch on is stock faster? Plan and rule: step 21. Commit 208ca73, OLMoE, prompt 128, 64 new tokens, 3 processes. Table: `results/rows_a100/full_setup.md`.
+
+Ms per token after the first, median (lowest-highest); the ratio is the lowest and highest within one process:
+
+| batch | `generate()`, `grouped_mm` | `moehotspot.generate`, limit 128 | `moehotspot.generate`, limit 512 | stock / limit 512 | limit 128 / limit 512 |
+|---|---|---|---|---|---|
+| 160 | 65.33 (58.32-66.38) | 65.42 (58.60-68.11) | 44.20 (44.19-44.28) | 1.32-1.50x | 1.33-1.54x |
+| 192 | 65.77 (58.87-66.39) | 65.00 (58.97-67.64) | 52.36 (52.28-52.37) | 1.13-1.27x | 1.13-1.29x |
+| 256 | 66.00 (60.64-67.60) | 58.95 (51.78-65.77) | 68.30 (68.17-68.49) | 0.89-0.99x | 0.76-0.96x |
+| 384 | 67.24 (61.54-72.13) | 61.07 (54.95-69.00) | 100.14 (99.97-100.27) | 0.62-0.72x | 0.55-0.69x |
+| 512 | 74.39 (68.33-78.76) | 64.76 (58.68-70.82) | 133.05 (132.83-133.17) | 0.51-0.59x | 0.44-0.53x |
+
+**The limit is now 192 on the A100**, by the rule: at 160 and 192 ours is at least 1.05x faster than both others in every process, at 256 in none. (At 128 both limits run the same code, so only the comparison with stock applies: 1.62-1.86x.) Faster up to 256 had been expected. The limit is tuned on OLMoE, the model and text of this measurement; other models were not timed on an A100. The new default was not run on a GPU; the code path is the one timed here as "limit 512". GPU time: 0.65 hours.
+
+## 161. Jobs 27262813 and 27262814: OLMoE's full setup on an H100 and a B200 (2026-12-20)
+
+Sections 146 and 148 together on two more GPUs: the same job as on the H200, without vLLM. Plan: step 22. Commit 208ca73. Tables: `results/olmoe_full/full_setup.md`. The H100 job was preempted once and went on.
+
+**Gates with the settings tuned on each GPU:** 335 of 335 tests, 0 of 21,184 stress cases differ from stock, every equality suite of the invariant forward 64 of 64.
+
+Fastest stock `generate()` / `moehotspot.generate`, prompt 128, 3 processes; the H200 from section 148:
+
+| batch | H200, per token | all 64 | H100, per token | all 64 | B200, per token | all 64 |
+|---|---|---|---|---|---|---|
+| 1 | 4.93x | 4.59x | 4.16x | 3.92x | 2.80x | 2.69x |
+| 4 | 3.84x | 3.64x | 3.05x | 2.91x | 2.27x | 2.20x |
+| 16 | 3.44x | 3.24x | 2.38x | 2.28x | 2.12x | 2.04x |
+| 32 | 3.05x | 2.85x | 2.06x | 1.97x | 1.88x | 1.81x |
+| 64 | 2.15x | 2.02x | 1.62x | 1.55x | 1.39x | 1.36x |
+| 128 | 2.03x | 1.84x | 1.48x | 1.39x | 1.31x | 1.27x |
+
+- **Faster at every batch, but by less than on the H200.** For the H100 the same ratios as on the H200 had been expected; they are lower at every batch.
+- **The expert kernels alone** (our static-cache loop, CUDA graph on both sides, prompt 128): 1.18-1.25x on the H100 and 1.18-1.33x on the B200 up to batch 32, nothing from 64, where stock's experts run. On the H200 it was 1.27-1.39x.
+- **On the B200 at batch 1 the faster recorded stock is `batched_mm`** (3.17 against 3.48 ms); the 1.18x counts against it. At batch 2-16, and on the H100 at every batch, `grouped_mm` is faster.
+- **`patch()` alone**, all 64 tokens: on the H100 1.00x stock's time or less up to batch 32 and 1.02x from 64; on the B200 2-4% slower at batch 1-4, faster at 8-32 and 2% slower from 64.
+- The first token takes 0.97-1.05x stock's speed on both.
+
+GPU time: 1.63 hours, of which 0.51 before the preemption.
+
+## 162. Two bugs the jobs of steps 16 to 22 found (2026-12-20)
+
+- **Garbage collection could ruin a CUDA graph** (package, commit 8c4d80a). While a decode step is being recorded, Python's garbage collector may free an old Triton kernel; unloading it invalidates the graph ("operation failed due to a previous error during capture"). It stopped the A100 scoring job twice at the same test, and never showed in the other jobs' test runs. `generate`, `sample` and the tuner now keep the collector off while they record. The A100 job then passed.
+- **A failed pin left an error behind** (`moe_vllm_sampler.py`, commit 398b7aa). The weights shared with vLLM lie in pinned memory that was never released. A later file at the same address could not be pinned, and CUDA reported that at the next unrelated kernel. It stopped the first three vLLM jobs in their tests. Pinned files are now released, and the error is cleared.
+
+GPU time of sections 154-161: 19.2 hours, failed and preempted runs included.
