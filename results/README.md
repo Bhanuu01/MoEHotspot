@@ -26,6 +26,7 @@ name is the Slurm job id. Every number in `docs/experiment_log.md` is computed f
 | `consistency_olmoe/` | 139 | the same for OLMoE-1B-7B, with its exactness stress test (job 27105659) | **final** |
 | `grpo_pilot_27110034/` | 140 | GRPO pilot on OLMoE: 20 steps of two arms, for time, memory and evaluation noise | superseded by 141 |
 | `grpo_olmoe/` | 141 | GRPO on OLMoE, 4 arms x 5 seeds x 200 steps: per-step logs, table and figure (`grpo.md`) | **final** |
+| `grpo_harder/` | 152 | GRPO at learning rates 3e-6 and 1e-5, stock and invariant, 3 seeds: per-step logs and the verdict (`harder.md`) | **final** |
 | `fair_27138100/` | 142 | SonicMoE and vLLM's CuteDSL kernel, both tuned, against ours: per layer, whole model, proof of tuning (`fair.md`) | **final** |
 | `router_ties/` | 143 | Qwen3's expert choices from BF16 and from FP32 router logits: changed choices, log-prob gap, accuracy (`ties.md`) | **final** |
 | `other_gpu/` | 144 | OLMoE on an A100 and an L40S, with the H200 for comparison: equality suites, stock control, stress test, matmuls by shape | **final** |
@@ -33,7 +34,7 @@ name is the Slurm job id. Every number in `docs/experiment_log.md` is computed f
 | `gpu_types/` | 146 | OLMoE on an H100 and a B200 (with its failed first run) and Qwen3 on an A100: equality suites, stress test, stock control; bits across GPU types (`bits_olmoe.md`, `bits_qwen.md`) | **final** |
 | `exact_scale/` | 147 | sampler against trainer over more than a million sampled tokens per model, three models: one line per round, and the stock control | **final** |
 | `olmoe_full/` | 148 | OLMoE's full setup on H200, A100 and L40S: per-token, total and first-token times of our loop, `generate()` and (H200) vLLM, with the tuning and the exactness gates (`full_setup.md`) | **final** for the H200; A100 and L40S replaced by 150 |
-| `olmoe_prompt_to_stock/` | 150 | the same on the A100 and L40S after `patch()` leaves large calls to stock there, and stock recorded in a CUDA graph; the bits compared with before (`full_setup.md`, `same_bits.txt`) | **final** |
+| `olmoe_prompt_to_stock/` | 150 | the same on the A100 and L40S after `patch()` leaves large calls to stock there, and stock recorded in a CUDA graph; the bits compared with before (`full_setup.md`, `<gpu>/same_bits.txt`). L40S medians are distorted by a slow node: use the first process (153) | **final** |
 | `stock_recorded/` | 151 | stock recorded in a CUDA graph with either of its expert methods against ours on the H200, three models, batch 1-16 (`full_setup.md`) | **final** |
 | `sampler/` | 149 | `moehotspot.sample` against vLLM's default and batch-invariant modes on three models: throughput and agreement with one pass (`<model>/sampler.md`) | **final** |
 | `fused_tune_26360965/` | 94 | launch-config sweep of the fused kernels (source of the tuned configs) | report |

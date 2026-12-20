@@ -342,12 +342,15 @@ Result (log section 150):
 
 | Criterion | A100 | L40S |
 |---|---|---|
-| All 64 tokens, `moehotspot.generate`, at most 1.05x the fastest stock's time at every batch | **met**: 0.23-0.61x (1.63-4.26x faster) | **met**: 0.39-0.90x (1.11-2.55x faster) |
+| All 64 tokens, `moehotspot.generate`, at most 1.05x the fastest stock's time at every batch | **met**: 0.23-0.61x (1.63-4.26x faster) | **met**: 0.39-0.90x (1.11-2.55x faster); corrected below |
 | First token at most 1.05x stock's wherever the prompt is above the limit | **missed at 1 of 46 points**: 1.07x, 4.3 ms | **missed at 6 of 47 points**: 1.05-1.13x, 2.0-5.7 ms |
 
 All misses are small prompts (512 tokens at batch 1; 128 tokens at batch 1-16). Against the expectation: the A100 gains 1.63x at batch 128,
 not 1.8x; the L40S 2.12x and 1.95x at batch 16 and 32, not 1.7x, and 1.16x instead of level at 64. The added stock setting works: it
 can be recorded and is the fastest stock at batch 1-16 on the A100 and 1-2 on the L40S.
+
+Corrected (log section 153): the L40S medians are too high, as the node's CPU slowed down. The first process gives 0.99-2.15x, with 1.76x and 1.66x
+at batch 16 and 32 and 0.99x at 64, close to the expectation. The criterion is still met.
 
 ## Step 14. Stock's other expert method in a CUDA graph on the H200
 
@@ -402,4 +405,34 @@ when training is pushed harder? Published runs that show an effect use higher ra
 
 | Needed | 3e-6 | 1e-5 |
 |---|---|---|
-| `stock` and `invariant`, 3 seeds | open | open |
+| `stock` and `invariant`, 3 seeds | done, jobs 27231873, 27231875, 27231876 | done, same jobs |
+
+Result (log section 152): **no signal at either rate**, so there is no confirmation run. At 3e-6 no run collapses; `invariant` minus `stock` is
++0.05 points (-1.97, +1.59, +0.53). At 1e-5 all six runs collapse, `invariant` included, so the rate is too high for both and shows nothing.
+
+## Step 16. The numbers that were missing
+
+Written on 2026-12-19, before any run. **Not yet approved, nothing submitted.** Three jobs, about 3 GPU hours, at most 4.5.
+
+Found by the audit of log section 153: energy was only measured against our own static-cache loop, the L40S speeds come from a node that
+slowed down, and the README's "several times slower" for scoring with `patch_invariant` on the A100 and L40S was inferred from prompts, not measured.
+
+| Job | Question | Arms and points |
+|---|---|---|
+| H200, about 1.3 h, limit 2:00 | Energy per new token of a whole run, against the fastest stock `generate()` | OLMoE, Qwen3, Mixtral; batch 1, 16, 64, 128; prompt 128, 64 new tokens, GSM8K text. `generate`, `generate+grouped`, `patch()` alone, `moehotspot.generate`, and with the folded KV cache on Qwen3 and Mixtral. Shipped `generate` is left out where `batched_mm` is known to be several times slower (Qwen3 from 64, Mixtral from 16) |
+| L40S, about 1.2 h, limit 1:45 | OLMoE's speed again, hopefully on a quiet node; scoring speed | The `generate()` table of step 13, 3 processes; one pass over 256, 1,024, 2,048 and 4,096 tokens, stock and every invariant mode |
+| A100, about 0.4 h, limit 0:45 | Scoring speed | One pass, as on the L40S |
+
+| Item | Choice |
+|---|---|
+| Energy | Whole runs back to back for at least 10 s per point, prompt and graph capture included; mean power (`nvidia-smi`, every 20 ms) x time / new tokens. Idle power before loading is subtracted in a second column |
+| Repeats | 3 processes everywhere, tuned launch settings of steps 9 and 14 |
+| Energy, what is reported | Median over processes of ours / fastest stock within a process, at every point, also where ours uses more. This replaces 0.53-0.94x as the README's energy number; the old one stays in the log |
+| L40S, when the node counts as quiet | Stock at batch 1, all 64 tokens: slowest process at most 1.10x the fastest. Then the medians replace the first process of step 13, whatever they are. If not, the README keeps its numbers and the log says so. No third try |
+| Scoring | The README's sentence is replaced by the measured ratio of `kernels` to stock |
+| Gate | The package's tests first in each job; if they fail nothing is timed |
+| What to expect | Energy: ours lower at every point with `moehotspot.generate`, least at batch 128. L40S: 0.99-2.2x. Scoring: 2-15x stock's time |
+
+| Needed | H200 | L40S | A100 |
+|---|---|---|---|
+| Job `jobs/run_missing.sbatch` | not run | not run | not run |

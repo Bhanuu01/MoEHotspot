@@ -11,8 +11,8 @@ faster than stock Transformers.
 |---|---|
 | Can scoring and decoding give the same bits? | Yes: 0 of 3,698,471 sampled tokens differ, over 1.1 million each on Mixtral-8x7B, Qwen3-30B-A3B and OLMoE-1B-7B (H200). Smaller tests also pass on an H100, B200, A100 and L40S |
 | What does that cost? | Against stock on an H200, scoring takes 0.94-1.12x the time, decoding 0.63-0.98x with our expert kernels. On an A100 or L40S exact scoring of long inputs is much slower (not timed) |
-| Does it make training better? | Not measurably: two GRPO experiments on OLMoE, 5 seeds each, +0.1 points in both. A step takes 9% and 13% less time |
-| How fast is decoding? | On an H200 1.54-2.63x the fastest stock `generate()` on Mixtral, 1.94-4.58x on Qwen3, 2.03-4.93x on OLMoE. Whole runs on OLMoE are 1.63-4.26x faster on an A100 and 1.11-2.55x on an L40S. The vLLM engine is faster than ours |
+| Does it make training better? | Not measurably: two GRPO experiments on OLMoE, 5 seeds each, +0.1 points in both. A step takes 9% and 13% less time. Higher learning rates, 3 seeds each, show no benefit either |
+| How fast is decoding? | On an H200 1.54-2.63x the fastest stock `generate()` on Mixtral, 1.94-4.58x on Qwen3, 2.03-4.93x on OLMoE. Whole runs on OLMoE are 1.63-4.26x faster on an A100 and 0.99-2.15x on an L40S. The vLLM engine is faster than ours |
 
 ## Use
 
@@ -34,6 +34,14 @@ moehotspot.patch_invariant(model)
 batch = moehotspot.sample(model, prompts, max_new_tokens=256, eos_token_id=eos)  # tokens and their log-probs
 logprobs = moehotspot.score(model, batch)        # the same log-probs from one pass, with gradients
 moehotspot.unpatch_invariant(model)
+```
+
+The kernels' launch settings are tuned for Mixtral. The Qwen3 and OLMoE speeds below use settings tuned per model and GPU, which `patch()`
+does not apply by itself. They change the speed, not the bits:
+
+```bash
+python moehotspot_tune.py --model /path/to/model --env-out fused.env
+source fused.env    # before starting Python
 ```
 
 The two patches can be combined, with the normal KV cache: the folded one needs stock's attention. `patch` selects our
@@ -70,7 +78,8 @@ in both, one sequence at a time, the one pass equals decoding on 64 of 64 sequen
 router and experts instead, nothing changes (all 38 combinations: [Mixtral](results/consistency_mixtral/components.md),
 [Qwen](results/consistency_qwen/components.md), [OLMoE](results/consistency_olmoe/components.md)). On Qwen only the output
 projection matters, not q, k and v. On OLMoE RMSNorm is the whole cause. `patch_invariant(model, "minimal")` changes only
-these; it is enough for one sequence at a time on an H200, not for padded batches (4/64 on Mixtral and OLMoE, 5/64 on Qwen).
+these; it is enough for one sequence at a time on an H200, not for batches of 16: decoding gives 4/64 on Mixtral and OLMoE and 4-5/64 on
+Qwen, one padded pass 0/64 on Mixtral, 5/64 on Qwen and 4/64 on OLMoE.
 
 **Cost.** Time against stock (below 1 is faster; 3 processes on Mixtral and OLMoE, 2 on Qwen; OLMoE's context ends at 4,096):
 
@@ -82,7 +91,8 @@ these; it is enough for one sequence at a time on an H200, not for padded batche
 
 ### On other GPUs
 
-OLMoE on three GPU types, the same 64 sequences on each. Stock is the first three rows, `patch_invariant` the last:
+OLMoE on three GPU types, the same 64 sequences on each. Stock is the first three rows, `patch_invariant` the last. The answers were
+sampled on the L40S, those of the tables above on an H200, so the H200 has 28 equal sequences here and 26 there:
 
 | | H200 | A100 | L40S |
 |---|---|---|---|
@@ -132,7 +142,9 @@ updates per batch. The variants differ in where the old log-probs come from.
 | `patch_invariant`, the sampler's | 100% of 4.1 million checked | 0 | 44.1% → 52.1% | +0.1 [-1.9, +2.2] | 5.22 |
 
 - Exact log-probs make the recomputation unnecessary by construction, but leaving it out did no measurable harm
-  with stock's inexact ones either. About half of the 13% saved per step comes from leaving it out.
+  with stock's inexact ones either: that arm ended ahead of stock in all five seeds. The planned interval, over seeds and questions,
+  contains 0; a t interval over the seeds alone does not ([+0.05, +1.80] at 98.3%).
+  About half of the 13% saved per step comes from leaving it out.
 - The model's own updates move 1.3-1.6% of the tokens out of the clip range within a batch, more than the mismatch does.
   That is probably why the mismatch has no visible effect here.
 
@@ -147,9 +159,13 @@ updates per batch. The variants differ in where the old log-probs come from.
 
 One importance-corrected run lost 8 points in its last 20 steps and is included.
 
+**At higher learning rates** (one update per batch, stock against `patch_invariant`, 3 seeds): at 3e-6 the difference is +0.05 points
+(-1.97, +1.59, +0.53). At 1e-5 both collapse in every seed, to 3-23% for stock and 0-4% for `patch_invariant`: exact log-probs do not
+protect against a learning rate that is too high.
+
 Not covered: larger models, longer training, effects smaller than these intervals, and a separate serving engine as
 sampler, the setting of the published training collapses. Tables and figures: [clipped](results/grpo_clipped/grpo.md),
-[one update](results/grpo_olmoe/grpo.md), log sections 145 and 141.
+[one update](results/grpo_olmoe/grpo.md), [higher learning rates](results/grpo_harder/harder.md), log sections 145, 141 and 152.
 
 ## Decoding speed (NVIDIA H200, BF16)
 
@@ -182,17 +198,23 @@ first and for all 64 tokens with the prompt:
 
 | batch | H200, per token | all 64 | A100, per token | all 64 | L40S, per token | all 64 |
 |---|---|---|---|---|---|---|
-| 1 | 4.93x | 4.59x | 4.21x | 3.84x | 2.55x | 2.37x |
-| 4 | 3.84x | 3.64x | 3.19x | 2.93x | 2.68x | 2.55x |
-| 16 | 3.44x | 3.24x | 4.27x | 3.92x | 2.19x | 2.12x |
-| 64 | 2.15x | 2.02x | 3.02x | 2.76x | 1.18x | 1.16x |
-| 128 | 2.03x | 1.84x | 1.73x | 1.63x | 1.12x | 1.11x |
+| 1 | 4.93x | 4.59x | 4.21x | 3.84x | 1.99x | 1.89x |
+| 4 | 3.84x | 3.64x | 3.19x | 2.93x | 2.24x | 2.15x |
+| 16 | 3.44x | 3.24x | 4.27x | 3.92x | 1.81x | 1.76x |
+| 64 | 2.15x | 2.02x | 3.02x | 2.76x | 0.99x | 0.99x |
+| 128 | 2.03x | 1.84x | 1.73x | 1.63x | 1.16x | 1.13x |
 
-The L40S node slowed down between its three processes; the ratios within one process reach from 1.89x to 2.79x at batch 1 and from 0.99x to
-1.26x at batch 64. The first token takes at most 1.13x stock's time on the A100 and L40S (5.7 ms), and at most 1.05x from 4,096 prompt
-tokens on. `patch()` with the model's own `generate()` is 4-6% slower than the fastest stock on the A100 at batch 1-4 and 9% slower on the
-L40S at batch 1, level or faster elsewhere. All times: [H200](results/olmoe_full/full_setup.md),
-[A100 and L40S](results/olmoe_prompt_to_stock/full_setup.md), log sections 148 and 150.
+H200 and A100: median of 3 processes. **L40S: the first process only.** The node's CPU slowed down during the job, which hurt stock (10.79, 14.44
+and 17.82 ms per token at batch 1) far more than ours (5.43, 5.65, 5.84), so the medians (2.55x at batch 1, 1.18x at batch 64, per token)
+flatter us. An earlier job with three steady processes agrees with the first one: 1.94x and 0.99x.
+
+The first token takes at most 1.13x stock's time on the A100 and L40S (5.7 ms), and at most 1.05x from 4,096 prompt tokens on.
+
+`patch()` with the model's own `generate()` is slower than the fastest stock at some batches: on the H200 by 7-8% at batch 1-8 and
+1% from 64, on the A100 by 4-6% at batch 1-4, on the L40S by 8% at batch 1 and 9% at 64. It is level or faster elsewhere.
+
+All times: [H200](results/olmoe_full/full_setup.md), [A100 and L40S](results/olmoe_prompt_to_stock/full_setup.md) (medians), log sections
+148, 150 and 153.
 
 **Where the gain comes from.** Three separate things, measured separately in our own static-cache loop:
 
@@ -207,8 +229,9 @@ L40S at batch 1, level or faster elsewhere. All times: [H200](results/olmoe_full
 - **Folded KV cache:** Transformers copies the cache 4x (Mixtral) or 8x (Qwen) at every step. Not copying it
   takes Mixtral at prompt 512, batch 128 from 88.28 to 31.54 ms.
 
-Our kernels read expert weights at 84-85% of peak memory bandwidth, stock at 42-52%. Energy per token on Mixtral:
-0.53-0.94x of stock.
+Our kernels read expert weights at 84-85% of peak memory bandwidth, stock at 42-52%. Energy per decoded token
+on Mixtral, filler text: 0.53-0.94x of stock in our static-cache loop without a graph, 0.68-0.94x of stock with the graph (log section 118).
+It was not measured against `generate()`, which is faster than that loop at batch 1.
 
 ### Against vLLM and SonicMoE
 
@@ -265,7 +288,7 @@ On an H200:
 
 | Claim | Evidence |
 |---|---|
-| Each expert call equals stock | Mixtral: 0 of 72,640 stress cases (34.4 billion output elements) differ in any bit; Qwen: 0 of 27,840; OLMoE: 0 of 21,184. All row counts, cancellation, subnormal, Inf and NaN inputs, and real calls |
+| Each expert call equals stock | Stress cases in the range our kernels take: 0 of 40,640 differ in any bit on Mixtral (9.2 billion output elements), 0 of 18,624 on Qwen, 0 of 14,144 on OLMoE. Larger calls, which `patch()` leaves to stock, were run too, also without a difference (72,640, 27,840 and 21,184 cases in all). All row counts, cancellation, subnormal, Inf and NaN inputs, and real calls |
 | Whole-model decoding equals stock | With one attention backend pinned: tokens equal stock's in every Mixtral run (batch 1-128, prompt 128-8192: 36 of 36 with the normal and the folded KV cache, 27 of 27 with the expanded one, which runs out of memory in the rest); Qwen: the gate at batch 1, 8, 32 |
 | Generated tokens with default settings | Often differ from stock at larger batches, with or without our kernels, because PyTorch's default attention choice is not repeatable. In the runs of the tables above, `patch()` gave `generate()`'s tokens at batch 1-4 on both models; `moehotspot.generate` did on Qwen3 and did not on Mixtral at batch 1 (0 of 1 sequence, in all 3 processes) |
 
@@ -282,7 +305,7 @@ same bits in one pass, in decoding and in any batch tested.
 | above 128 | stock Transformers |
 
 On GPUs where stock's bits depend on the number of rows, `patch()` hands over above 128 rows (A100) or 64 rows (L40S). With
-`patch_invariant` our kernels take every size there, in pieces, with stock's gradients.
+`patch_invariant` our kernels take every size there, in pieces, with stock's backward pass.
 
 Exactness comes from keeping stock's rounding points: BF16 after each projection and after SiLU, and an FP32
 combine. With two experts per token the order of the two additions cannot matter. With more, the kernel stores
@@ -293,14 +316,16 @@ each expert's output and stock's own operations do the sum.
 `folded` (no copies; equal to stock when attention is pinned to one backend).
 
 **Invariant forward.** Projections, router, attention and RMSNorm run with a fixed tile size and a fixed order of
-additions, so nothing depends on the number of rows ([invariant.py](moehotspot/invariant.py)). Only the forward is changed;
-gradients are stock's.
+additions, so nothing depends on the number of rows ([invariant.py](moehotspot/invariant.py)). Only the forward is changed.
+The backward pass differentiates stock's operations at the new forward's values, so gradients are close to stock's but not bit-equal
+(tests on small models: cosine above 0.999, norm within 1%).
 
 ## Limits
 
 - Mixtral and Qwen3 were timed on an H200 only, OLMoE also on an A100 and L40S. On the H100 and B200 only equality was checked. The
   million-token test ran on H200s.
-- On an A100 or L40S `patch_invariant` makes long inputs several times slower. On an L40S little is gained from batch 64 on (1.11-1.16x).
+- On an A100 or L40S `patch_invariant` makes long inputs several times slower. On an L40S nothing is gained at batch 64 and little
+  above it (whole runs 1.09-1.13x).
 - Prefill is not accelerated. `moehotspot.generate` is greedy and needs prompts of equal length.
 - On an H200, calls the kernels do not take run stock's experts: more than 128 rows or 256 routes (top-8: more than 32 rows),
   tensors that are not BF16 or not contiguous, and calls that need gradients.
@@ -338,7 +363,7 @@ arithmetic on real weights is checked by `moehotspot_stress.py` and `moe_kv_exac
 | `moe_rl_*.py` | the first mismatch study, with vLLM as sampler (log section 127) |
 | `tools/` | tables and figures from the raw results |
 | `results/`, `jobs/` | raw results ([index](results/README.md)) and the Slurm scripts that made them (`jobs/README.md`) |
-| [docs/experiment_log.md](docs/experiment_log.md) | full experiment log with every command and caveat; corrections in section 128 |
+| [docs/experiment_log.md](docs/experiment_log.md) | full experiment log with every command and caveat; corrections in sections 128 and 153 |
 | [docs/results_checklist.md](docs/results_checklist.md) | what each step had to show, written before its run |
 | [docs/related_work.md](docs/related_work.md), [docs/references.md](docs/references.md) | what eight related papers do and what is new here; all references |
 
