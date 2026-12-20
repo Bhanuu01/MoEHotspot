@@ -451,7 +451,7 @@ def main():
             p.add_argument("--steps", type=int, default=64)
         if name == "speed":
             p.add_argument("--lengths", type=int, nargs="+", default=[256, 1024, 4096, 8192])
-            p.add_argument("--batches", type=int, nargs="+", default=[1, 16, 64])
+            p.add_argument("--batches", type=int, nargs="*", default=[1, 16, 64], help="no value: one pass only")
     args = ap.parse_args()
     commands[args.cmd](args)
 

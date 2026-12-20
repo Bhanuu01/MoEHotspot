@@ -89,8 +89,9 @@ def report(folder, title):
     if speeds:
         lines += [f"One pass, ms (processes: {len(speeds)}; in brackets, time / stock's).", ""]
         lines += speed(speeds, "one pass", "length", "ms")
-        lines += [f"Decoding from a CUDA graph, prompt 128, ms per token (processes: {len(speeds)}).", ""]
-        lines += speed(speeds, "decode", "batch", "ms_per_token")
+        if any(r["what"] == "decode" for run in speeds for r in run["results"]):
+            lines += [f"Decoding from a CUDA graph, prompt 128, ms per token (processes: {len(speeds)}).", ""]
+            lines += speed(speeds, "decode", "batch", "ms_per_token")
     if run := load(folder, "accuracy.json"):
         lines += ["Relative error of a row against FP64, mean / largest, over three layers.", ""] + accuracy(run)
     return "\n".join(lines).strip() + "\n"

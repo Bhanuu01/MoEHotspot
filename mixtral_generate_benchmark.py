@@ -15,6 +15,9 @@ stock experts to batched_mm for decoding:
 Time per output token = (time for all new tokens - time for one token) / (new tokens - 1),
 the definition used for vLLM in mixtral_vllm_e2e.py.
 
+--energy-seconds S repeats the whole generation for S more seconds per setting and samples the GPU's power:
+joules per new token = mean power * time / new tokens, the prompt and the capture of the graph included.
+
 Run on a CUDA GPU:
   python mixtral_generate_benchmark.py --batch-sizes 1,16,96,128 --real-text logs/gsm8k_test.jsonl
 """
@@ -31,6 +34,7 @@ import transformers
 import moehotspot
 from moehotspot.generation import eos_ids
 from mixtral_batch_baseline import make_prompts
+from moe_power import PowerSampler, idle_watts
 
 IMPLEMENTATIONS = ("generate", "generate+grouped", "generate+sonicmoe", "generate+moehotspot",
                    "moehotspot", "moehotspot+fkv")
@@ -96,6 +100,24 @@ def measure(model, ids, new_tokens, repeats, name):
             "total_s": statistics.median(totals), "tpot_samples_ms": per_token, "tokens": tokens}
 
 
+def measure_energy(model, ids, new_tokens, name, seconds, sampler):
+    """Whole generations back to back for at least `seconds`, after one that is not counted."""
+    with experts_for(model, name):
+        run(model, ids, new_tokens, name)
+        runs, start = 0, time.time()
+        while time.time() - start < seconds:
+            run(model, ids, new_tokens, name)
+            runs += 1
+        end = time.time()
+    time.sleep(0.1)  # the last samples arrive
+    watts = sampler.window(start, end)
+    if len(watts) < 10 * seconds:  # 50 per second are asked for
+        raise RuntimeError(f"only {len(watts)} power samples in {end - start:.1f} s")
+    mean, tokens = statistics.mean(watts), runs * len(ids) * new_tokens
+    return {"energy_j_per_token": mean * (end - start) / tokens, "watts": mean,
+            "energy_run_s": (end - start) / runs, "energy_runs": runs, "power_samples": len(watts)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
@@ -106,12 +128,15 @@ def main():
     parser.add_argument("--new-tokens", type=int, default=64)
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--real-text", default="", help="GSM8K test.jsonl; default: the filler prompts")
+    parser.add_argument("--energy-seconds", type=float, default=0, help="0: no energy")
     parser.add_argument("--output-csv", default="generate_benchmark.csv")
     args = parser.parse_args()
     names = args.implementations.split(",")
     if not set(names) <= set(IMPLEMENTATIONS) or args.new_tokens < 2:
         raise ValueError(f"implementations must be from {IMPLEMENTATIONS}, with at least 2 new tokens")
 
+    idle = idle_watts() if args.energy_seconds else None  # before the model is loaded
+    sampler = PowerSampler() if args.energy_seconds else None
     from transformers import AutoModelForCausalLM, AutoTokenizer
     tokenizer = AutoTokenizer.from_pretrained(args.model, local_files_only=True)
     model = AutoModelForCausalLM.from_pretrained(
@@ -130,6 +155,8 @@ def main():
             torch.cuda.reset_peak_memory_stats()
             try:
                 result = measure(model, ids, args.new_tokens, args.repeats, name)
+                peak = torch.cuda.max_memory_allocated() / 2**30
+                energy = measure_energy(model, ids, args.new_tokens, name, args.energy_seconds, sampler) if sampler else {}
             except Exception as error:  # out of memory or a missing package: report, go on
                 print(f"b{batch} {name}: FAILED {type(error).__name__}: {str(error)[:200]}", flush=True)
                 rows.append({**row, "status": f"failed: {type(error).__name__}"})
@@ -140,9 +167,12 @@ def main():
             same = int((result["tokens"] == reference).all(1).sum())
             row.update(status="ok", tpot_ms=f"{result['tpot_ms']:.4f}",
                        first_token_ms=f"{result['first_token_ms']:.3f}", total_s=f"{result['total_s']:.5f}",
-                       peak_gib=f"{torch.cuda.max_memory_allocated() / 2**30:.2f}",
+                       peak_gib=f"{peak:.2f}",
                        same_sequences=f"{same}/{batch}",
                        tpot_samples_ms=";".join(f"{v:.4f}" for v in result["tpot_samples_ms"]))
+            if energy:
+                row.update({k: f"{v:.5f}" for k, v in energy.items()}, idle_watts=f"{idle:.1f}")
+                print(f"b{batch} {name}: {energy['energy_j_per_token']:.4f} J/token, {energy['watts']:.0f} W", flush=True)
             rows.append(row)
             print(f"b{batch} {name}: {result['tpot_ms']:.3f} ms/token, first token "
                   f"{result['first_token_ms']:.1f} ms, peak {row['peak_gib']} GiB, sequences equal to the "
@@ -152,6 +182,8 @@ def main():
             writer = csv.DictWriter(handle, fieldnames=sorted({key for row in rows for key in row}))
             writer.writeheader()
             writer.writerows(rows)
+    if sampler:
+        sampler.stop()
     print(f"Saved {args.output_csv}", flush=True)
 
 
