@@ -9,7 +9,7 @@
 #SBATCH --output=logs/%x_%j.out
 #SBATCH --constraint=h200
 #SBATCH --mem=128G
-#SBATCH --time=2:00:00
+#SBATCH --time=3:30:00
 source "${WORK:?}/jobs/steps.sh"
 begin longer_${MODEL:?}
 model $MODEL
@@ -22,13 +22,14 @@ case $MODEL in  # shipped generate() only where it can be the fastest stock
   qwen) POINTS=("1,16 generate,generate+grouped,$OURS,moehotspot+fkv" "128 generate+grouped,$OURS,moehotspot+fkv") ;;
   mixtral) POINTS=("1 generate,generate+grouped,$OURS,moehotspot+fkv" "16,128 generate+grouped,$OURS,moehotspot+fkv") ;;
 esac
+# The warm-up has the full length: the first run that reaches a sequence length takes about 42 ms more for that step (log section 157).
 for R in 1 2 3; do
   for NEW in 256 1024; do
     for SPEC in "${POINTS[@]}"; do
       set -- $SPEC
       NAME=n$NEW/generate_b${1//,/-}_r$R.csv
       step $NAME python mixtral_generate_benchmark.py --model $M --real-text $TEXT --batch-sizes $1 --implementations $2 \
-        --new-tokens $NEW --repeats 1 --warmup-tokens 16 --output-csv $OUT/$NAME
+        --new-tokens $NEW --repeats 1 --output-csv $OUT/$NAME
     done
   done
 done
