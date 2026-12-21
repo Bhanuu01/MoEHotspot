@@ -18,7 +18,7 @@ ROW_LIMITS = dict(experts.MAX_ROWS_OF)
 
 @pytest.fixture(autouse=True)
 def kernels_up_to_128_rows(monkeypatch):
-    """An L40S hands over at 64 rows and an A100 at 192, for speed; these tests use one limit of 128 on every GPU."""
+    """An L40S hands over at 64 rows and an A100 at 160, for speed; these tests use one limit of 128 on every GPU."""
     monkeypatch.setattr(experts, "MAX_ROWS_OF", {})
 
 
@@ -208,7 +208,7 @@ def test_where_stock_depends_on_the_rows_patch_alone_leaves_large_calls_to_stock
 
 def test_row_limit_of_each_gpu(monkeypatch):
     monkeypatch.setattr(experts, "MAX_ROWS_OF", ROW_LIMITS)
-    for capability, limit in (((8, 0), 192), ((8, 9), 64), ((9, 0), 128), ((10, 0), 128)):
+    for capability, limit in (((8, 0), 160), ((8, 9), 64), ((9, 0), 128), ((10, 0), 128)):
         monkeypatch.setattr(torch.cuda, "get_device_capability", lambda device=None: capability)
         assert experts.max_rows(torch.device("cuda:0")) == limit
     assert experts.max_rows(torch.device("cpu")) == 128

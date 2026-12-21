@@ -22,7 +22,7 @@ from . import kernels
 
 NAME = "moehotspot"
 MAX_ROWS = 128  # H200: above about this stock is as fast or faster (log sections 96-97)
-MAX_ROWS_OF = {(8, 0): 192, (8, 9): 64}  # by GPU capability where it is another number: A100, L40S (log sections 160, 148, 150)
+MAX_ROWS_OF = {(8, 0): 160, (8, 9): 64}  # by GPU capability where it is another number: A100, L40S (log sections 164, 148, 150)
 EVERY_SIZE = "_moehotspot_every_size"  # set on the expert layers by patch_invariant where stock depends on the rows
 
 
