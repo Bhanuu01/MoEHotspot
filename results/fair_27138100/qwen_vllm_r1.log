@@ -1,0 +1,152 @@
+vllm 0.35.0, torch 2.14.0+cu130, NVIDIA H200
+2026-12-18 22:27:38,011 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:27:38,879 - INFO - autotune_cache.py:664 - flashinfer.jit: [Autotuner]: Preloaded 8/8 managed cache entries into memory
+[AutoTuner]: Tuning CuteDslFusedMoE::run_moe_sm90::Swiglu:   0%|          | 0/8 [00:00<?, ?profile/s][AutoTuner]: Tuning CuteDslFusedMoE::run_moe_sm90::Swiglu:  12%|█▎        | 1/8 [00:17<01:59, 17.09s/profile][AutoTuner]: Tuning CuteDslFusedMoE::run_moe_sm90::Swiglu:  25%|██▌       | 2/8 [00:17<00:42,  7.11s/profile][AutoTuner]: Tuning CuteDslFusedMoE::run_moe_sm90::Swiglu:  38%|███▊      | 3/8 [00:17<00:19,  3.92s/profile][AutoTuner]: Tuning CuteDslFusedMoE::run_moe_sm90::Swiglu:  50%|█████     | 4/8 [00:17<00:09,  2.43s/profile][AutoTuner]: Tuning CuteDslFusedMoE::run_moe_sm90::Swiglu:  62%|██████▎   | 5/8 [00:17<00:04,  1.64s/profile][AutoTuner]: Tuning CuteDslFusedMoE::run_moe_sm90::Swiglu:  75%|███████▌  | 6/8 [00:17<00:02,  1.16s/profile][AutoTuner]: Tuning CuteDslFusedMoE::run_moe_sm90::Swiglu:  88%|████████▊ | 7/8 [00:18<00:00,  1.15profile/s][AutoTuner]: Tuning CuteDslFusedMoE::run_moe_sm90::Swiglu: 100%|██████████| 8/8 [00:33<00:00,  5.44s/profile][AutoTuner]: Tuning CuteDslFusedMoE::run_moe_sm90::Swiglu: 100%|██████████| 8/8 [00:33<00:00,  4.18s/profile]
+2026-12-18 22:28:12,406 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+2026-12-18 22:28:14,151 - INFO - autotune_cache.py:664 - flashinfer.jit: [Autotuner]: Preloaded 44/44 managed cache entries into memory
+2026-12-18 22:28:14,151 - INFO - autotuner.py:2990 - flashinfer.jit: [Autotuner]: Config cache hit for CuteDslFusedMoE::run_moe_sm90::Swiglu (runner=CuteDslFusedMoESm90Runner, source=managed cache)
+b1 layer 0 vllm-triton: 30.3 us (30.1-30.3), equal to stock False, error 2.6e-03
+b1 layer 0 vllm-cutedsl-untuned: 38.5 us (38.5-38.6), equal to stock False, error 3.3e-03
+b1 layer 0 vllm-cutedsl-engine: 30.5 us (30.4-30.6), equal to stock False, error 3.3e-03
+b1 layer 0 vllm-cutedsl-tuned: 30.5 us (30.2-30.5), equal to stock False, error 3.3e-03
+2026-12-18 22:28:15,480 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:15,483 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b2 layer 0 vllm-triton: 47.9 us (47.8-48.0), equal to stock False, error 2.7e-03
+b2 layer 0 vllm-cutedsl-untuned: 57.1 us (57.0-57.1), equal to stock False, error 3.3e-03
+b2 layer 0 vllm-cutedsl-engine: 49.6 us (49.6-49.7), equal to stock False, error 3.3e-03
+b2 layer 0 vllm-cutedsl-tuned: 49.7 us (49.7-49.8), equal to stock False, error 3.3e-03
+2026-12-18 22:28:17,444 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:17,446 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b4 layer 0 vllm-triton: 79.6 us (79.2-79.8), equal to stock False, error 2.6e-03
+b4 layer 0 vllm-cutedsl-untuned: 101.9 us (101.6-101.9), equal to stock False, error 3.1e-03
+b4 layer 0 vllm-cutedsl-engine: 83.5 us (83.4-83.5), equal to stock False, error 3.1e-03
+b4 layer 0 vllm-cutedsl-tuned: 82.1 us (82.0-82.2), equal to stock False, error 3.1e-03
+2026-12-18 22:28:19,463 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:19,465 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b8 layer 0 vllm-triton: 127.9 us (127.8-128.0), equal to stock False, error 2.7e-03
+b8 layer 0 vllm-cutedsl-untuned: 160.6 us (160.5-160.7), equal to stock False, error 3.8e-03
+b8 layer 0 vllm-cutedsl-engine: 135.3 us (135.3-135.4), equal to stock False, error 3.8e-03
+b8 layer 0 vllm-cutedsl-tuned: 135.4 us (135.3-135.4), equal to stock False, error 3.8e-03
+2026-12-18 22:28:21,583 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:21,586 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b16 layer 0 vllm-triton: 189.4 us (189.4-189.5), equal to stock False, error 2.8e-03
+b16 layer 0 vllm-cutedsl-untuned: 229.2 us (229.2-230.4), equal to stock False, error 3.7e-03
+b16 layer 0 vllm-cutedsl-engine: 190.3 us (190.2-190.4), equal to stock False, error 3.7e-03
+b16 layer 0 vllm-cutedsl-tuned: 190.3 us (190.1-190.4), equal to stock False, error 3.7e-03
+2026-12-18 22:28:23,808 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:23,811 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b32 layer 0 vllm-triton: 217.4 us (217.2-217.5), equal to stock False, error 2.7e-03
+b32 layer 0 vllm-cutedsl-untuned: 270.5 us (269.6-270.6), equal to stock False, error 3.7e-03
+b32 layer 0 vllm-cutedsl-engine: 226.8 us (226.8-227.1), equal to stock False, error 3.7e-03
+b32 layer 0 vllm-cutedsl-tuned: 222.4 us (222.4-222.4), equal to stock False, error 3.7e-03
+2026-12-18 22:28:25,907 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:25,909 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b64 layer 0 vllm-triton: 272.0 us (271.6-272.5), equal to stock False, error 2.7e-03
+b64 layer 0 vllm-cutedsl-untuned: 316.0 us (316.0-318.1), equal to stock False, error 3.6e-03
+b64 layer 0 vllm-cutedsl-engine: 259.1 us (259.0-259.2), equal to stock False, error 3.6e-03
+b64 layer 0 vllm-cutedsl-tuned: 259.2 us (258.9-259.2), equal to stock False, error 3.6e-03
+2026-12-18 22:28:28,151 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:28,155 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b128 layer 0 vllm-triton: 272.8 us (272.8-273.0), equal to stock False, error 2.7e-03
+b128 layer 0 vllm-cutedsl-untuned: 337.8 us (335.0-352.0), equal to stock False, error 3.4e-03
+b128 layer 0 vllm-cutedsl-engine: 281.5 us (281.3-281.7), equal to stock False, error 3.4e-03
+b128 layer 0 vllm-cutedsl-tuned: 274.0 us (273.9-274.1), equal to stock False, error 3.4e-03
+2026-12-18 22:28:30,905 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:30,907 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b1 layer 23 vllm-triton: 30.2 us (30.1-30.5), equal to stock False, error 3.4e-03
+b1 layer 23 vllm-cutedsl-untuned: 37.9 us (37.8-37.9), equal to stock False, error 5.1e-03
+b1 layer 23 vllm-cutedsl-engine: 30.4 us (30.3-30.5), equal to stock False, error 5.1e-03
+b1 layer 23 vllm-cutedsl-tuned: 30.4 us (30.4-30.4), equal to stock False, error 5.1e-03
+2026-12-18 22:28:32,122 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:32,124 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b2 layer 23 vllm-triton: 48.0 us (47.8-48.1), equal to stock False, error 3.4e-03
+b2 layer 23 vllm-cutedsl-untuned: 56.7 us (56.7-56.8), equal to stock False, error 4.9e-03
+b2 layer 23 vllm-cutedsl-engine: 49.8 us (49.7-49.9), equal to stock False, error 4.9e-03
+b2 layer 23 vllm-cutedsl-tuned: 49.6 us (49.6-49.9), equal to stock False, error 4.9e-03
+2026-12-18 22:28:33,357 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:33,359 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b4 layer 23 vllm-triton: 79.7 us (79.6-79.7), equal to stock False, error 3.3e-03
+b4 layer 23 vllm-cutedsl-untuned: 101.4 us (101.3-101.7), equal to stock False, error 4.9e-03
+b4 layer 23 vllm-cutedsl-engine: 83.7 us (83.6-83.7), equal to stock False, error 4.9e-03
+b4 layer 23 vllm-cutedsl-tuned: 82.3 us (82.3-82.3), equal to stock False, error 4.9e-03
+2026-12-18 22:28:34,611 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:34,613 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b8 layer 23 vllm-triton: 119.9 us (119.9-120.0), equal to stock False, error 3.4e-03
+b8 layer 23 vllm-cutedsl-untuned: 145.7 us (145.3-145.7), equal to stock False, error 5.1e-03
+b8 layer 23 vllm-cutedsl-engine: 117.2 us (117.2-117.3), equal to stock False, error 5.1e-03
+b8 layer 23 vllm-cutedsl-tuned: 117.1 us (117.1-117.2), equal to stock False, error 5.1e-03
+2026-12-18 22:28:35,878 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:35,880 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b16 layer 23 vllm-triton: 165.7 us (165.7-165.9), equal to stock False, error 3.3e-03
+b16 layer 23 vllm-cutedsl-untuned: 197.2 us (197.2-197.8), equal to stock False, error 5.0e-03
+b16 layer 23 vllm-cutedsl-engine: 162.9 us (162.8-162.9), equal to stock False, error 5.0e-03
+b16 layer 23 vllm-cutedsl-tuned: 162.8 us (162.8-162.9), equal to stock False, error 5.0e-03
+2026-12-18 22:28:37,161 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:37,164 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b32 layer 23 vllm-triton: 187.0 us (186.8-187.0), equal to stock False, error 3.3e-03
+b32 layer 23 vllm-cutedsl-untuned: 228.3 us (228.3-229.4), equal to stock False, error 4.9e-03
+b32 layer 23 vllm-cutedsl-engine: 191.7 us (191.6-191.8), equal to stock False, error 4.9e-03
+b32 layer 23 vllm-cutedsl-tuned: 190.0 us (189.9-190.0), equal to stock False, error 4.9e-03
+2026-12-18 22:28:38,452 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:38,454 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b64 layer 23 vllm-triton: 248.7 us (247.8-248.8), equal to stock False, error 3.3e-03
+b64 layer 23 vllm-cutedsl-untuned: 277.1 us (277.0-277.7), equal to stock False, error 4.9e-03
+b64 layer 23 vllm-cutedsl-engine: 233.7 us (233.7-233.8), equal to stock False, error 4.9e-03
+b64 layer 23 vllm-cutedsl-tuned: 233.8 us (233.8-233.8), equal to stock False, error 4.9e-03
+2026-12-18 22:28:39,767 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:39,770 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b128 layer 23 vllm-triton: 256.9 us (256.8-257.3), equal to stock False, error 3.3e-03
+b128 layer 23 vllm-cutedsl-untuned: 313.4 us (308.5-314.9), equal to stock False, error 5.0e-03
+b128 layer 23 vllm-cutedsl-engine: 255.1 us (255.1-255.3), equal to stock False, error 5.0e-03
+b128 layer 23 vllm-cutedsl-tuned: 257.3 us (257.1-257.3), equal to stock False, error 5.0e-03
+2026-12-18 22:28:41,613 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:41,615 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b1 layer 47 vllm-triton: 30.1 us (30.1-30.3), equal to stock False, error 2.4e-03
+b1 layer 47 vllm-cutedsl-untuned: 38.3 us (38.2-38.3), equal to stock False, error 3.7e-03
+b1 layer 47 vllm-cutedsl-engine: 30.4 us (30.2-30.4), equal to stock False, error 3.7e-03
+b1 layer 47 vllm-cutedsl-tuned: 30.3 us (30.2-30.3), equal to stock False, error 3.7e-03
+2026-12-18 22:28:42,868 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:42,871 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b2 layer 47 vllm-triton: 45.7 us (45.6-45.8), equal to stock False, error 1.7e-03
+b2 layer 47 vllm-cutedsl-untuned: 56.1 us (56.1-56.1), equal to stock False, error 3.1e-03
+b2 layer 47 vllm-cutedsl-engine: 47.3 us (47.3-47.6), equal to stock False, error 3.1e-03
+b2 layer 47 vllm-cutedsl-tuned: 47.7 us (47.6-47.7), equal to stock False, error 3.1e-03
+2026-12-18 22:28:44,103 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:44,105 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b4 layer 47 vllm-triton: 76.8 us (76.8-76.9), equal to stock False, error 2.4e-03
+b4 layer 47 vllm-cutedsl-untuned: 100.2 us (100.1-100.2), equal to stock False, error 2.9e-03
+b4 layer 47 vllm-cutedsl-engine: 80.3 us (80.3-80.4), equal to stock False, error 2.9e-03
+b4 layer 47 vllm-cutedsl-tuned: 80.2 us (80.2-80.2), equal to stock False, error 2.9e-03
+2026-12-18 22:28:45,354 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:45,357 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b8 layer 47 vllm-triton: 129.4 us (129.4-129.4), equal to stock False, error 2.3e-03
+b8 layer 47 vllm-cutedsl-untuned: 162.2 us (162.0-162.6), equal to stock False, error 3.4e-03
+b8 layer 47 vllm-cutedsl-engine: 136.2 us (136.1-136.4), equal to stock False, error 3.4e-03
+b8 layer 47 vllm-cutedsl-tuned: 136.1 us (136.1-136.2), equal to stock False, error 3.4e-03
+2026-12-18 22:28:46,625 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:46,627 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b16 layer 47 vllm-triton: 174.2 us (174.2-174.4), equal to stock False, error 2.7e-03
+b16 layer 47 vllm-cutedsl-untuned: 211.0 us (210.5-211.2), equal to stock False, error 3.1e-03
+b16 layer 47 vllm-cutedsl-engine: 176.4 us (176.3-176.5), equal to stock False, error 3.1e-03
+b16 layer 47 vllm-cutedsl-tuned: 176.3 us (176.3-176.5), equal to stock False, error 3.1e-03
+2026-12-18 22:28:47,915 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:47,917 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b32 layer 47 vllm-triton: 198.9 us (198.7-199.1), equal to stock False, error 2.6e-03
+b32 layer 47 vllm-cutedsl-untuned: 243.5 us (243.0-243.8), equal to stock False, error 3.2e-03
+b32 layer 47 vllm-cutedsl-engine: 202.1 us (201.9-202.2), equal to stock False, error 3.2e-03
+b32 layer 47 vllm-cutedsl-tuned: 203.2 us (203.2-203.3), equal to stock False, error 3.2e-03
+2026-12-18 22:28:49,213 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:49,215 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b64 layer 47 vllm-triton: 240.4 us (240.0-240.4), equal to stock False, error 2.7e-03
+b64 layer 47 vllm-cutedsl-untuned: 270.0 us (268.5-270.7), equal to stock False, error 2.9e-03
+b64 layer 47 vllm-cutedsl-engine: 228.1 us (227.9-228.3), equal to stock False, error 2.9e-03
+b64 layer 47 vllm-cutedsl-tuned: 228.2 us (228.1-228.5), equal to stock False, error 2.9e-03
+2026-12-18 22:28:50,539 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:28:50,541 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b128 layer 47 vllm-triton: 246.3 us (246.0-246.3), equal to stock False, error 2.6e-03
+b128 layer 47 vllm-cutedsl-untuned: 291.5 us (291.1-291.9), equal to stock False, error 2.9e-03
+b128 layer 47 vllm-cutedsl-engine: 241.3 us (241.3-241.4), equal to stock False, error 2.9e-03
+b128 layer 47 vllm-cutedsl-tuned: 238.4 us (238.3-238.4), equal to stock False, error 2.9e-03
+vllm-cutedsl-engine: 312 lookups found a tuned setting, 0 did not
+vllm-cutedsl-tuned: 312 lookups found a tuned setting, 0 did not
+Saved logs/fair_27138100/qwen_vllm_r1.json

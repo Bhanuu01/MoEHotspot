@@ -1,0 +1,114 @@
+GPU: NVIDIA H200
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-default+dyn', 'stock-grouped_mm+graph', 'stock-grouped_mm+graph+xkv', 'hybrid@adaptive-all-fused/128+graph', 'hybrid@adaptive-all-fused/128+graph+xkv', 'hybrid@adaptive-all-fused/128+graph+fkv'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:52,  5.53it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.07it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:14, 19.25it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 21.65it/s]Loading weights:  13%|█▎        | 39/291 [00:01<00:11, 22.11it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.96it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:09, 23.64it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.14it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.05it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.21it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 24.09it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 24.01it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.95it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 24.12it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.71it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.75it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.73it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 24.00it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.60it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:05, 22.90it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.24it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.50it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 22.87it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 23.13it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 21.19it/s]Loading weights:  76%|███████▋  | 222/291 [00:09<00:03, 21.77it/s]Loading weights:  78%|███████▊  | 228/291 [00:10<00:03, 16.54it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:03, 15.30it/s]Loading weights:  85%|████████▍ | 246/291 [00:11<00:03, 14.20it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:02, 13.86it/s]Loading weights:  91%|█████████ | 264/291 [00:13<00:02, 13.49it/s]Loading weights:  91%|█████████▏| 266/291 [00:13<00:01, 13.72it/s]Loading weights:  94%|█████████▍| 273/291 [00:14<00:01, 12.62it/s]Loading weights:  95%|█████████▍| 275/291 [00:14<00:01, 13.01it/s]Loading weights:  97%|█████████▋| 282/291 [00:14<00:00, 13.35it/s]Loading weights: 100%|██████████| 291/291 [00:14<00:00, 19.88it/s]
+Default Transformers experts implementation: grouped_mm
+SDPA backend: efficient
+
+=== batch=1; prompt=2048; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 143.33 ms, decode 2145.09 ms, total 2.2884 s
+  run 2: TTFT 123.90 ms, decode 2126.33 ms, total 2.2502 s
+  run 3: TTFT 123.95 ms, decode 2117.33 ms, total 2.2413 s
+  median: TTFT 123.95 ms, TPOT 33.751 ms, total 2.2502 s, 28.44 output tok/s; capture 0 ms; peak 87.78 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-default+dyn:
+  run 1: TTFT 124.04 ms, decode 1871.17 ms, total 1.9952 s
+  run 2: TTFT 123.49 ms, decode 1848.87 ms, total 1.9724 s
+  run 3: TTFT 124.39 ms, decode 1853.30 ms, total 1.9777 s
+  median: TTFT 124.04 ms, TPOT 29.418 ms, total 1.9777 s, 32.36 output tok/s; capture 0 ms; peak 87.77 GiB; vs reference: 1.14x total, 1.15x TPOT; tokens: exact match
+stock-grouped_mm+graph:
+  run 1: TTFT 126.11 ms, decode 1117.23 ms, total 1.2433 s
+  run 2: TTFT 124.20 ms, decode 1116.84 ms, total 1.2410 s
+  run 3: TTFT 123.85 ms, decode 1115.46 ms, total 1.2393 s
+  median: TTFT 124.20 ms, TPOT 17.728 ms, total 1.2410 s, 51.57 output tok/s; capture 258 ms; peak 87.78 GiB; vs reference: 1.81x total, 1.90x TPOT; tokens: exact match
+stock-grouped_mm+graph+xkv:
+  run 1: TTFT 128.52 ms, decode 1039.49 ms, total 1.1680 s
+  run 2: TTFT 126.92 ms, decode 1039.64 ms, total 1.1666 s
+  run 3: TTFT 126.58 ms, decode 1039.57 ms, total 1.1662 s
+  median: TTFT 126.92 ms, TPOT 16.501 ms, total 1.1666 s, 54.86 output tok/s; capture 217 ms; peak 88.56 GiB; vs reference: 1.93x total, 2.05x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 125.96 ms, decode 864.38 ms, total 0.9903 s
+  run 2: TTFT 124.43 ms, decode 863.87 ms, total 0.9883 s
+  run 3: TTFT 124.33 ms, decode 864.67 ms, total 0.9890 s
+  median: TTFT 124.43 ms, TPOT 13.720 ms, total 0.9890 s, 64.71 output tok/s; capture 203 ms; peak 87.78 GiB; vs reference: 2.28x total, 2.46x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph+xkv:
+  run 1: TTFT 128.12 ms, decode 783.83 ms, total 0.9120 s
+  run 2: TTFT 127.68 ms, decode 783.71 ms, total 0.9114 s
+  run 3: TTFT 128.60 ms, decode 784.04 ms, total 0.9126 s
+  median: TTFT 128.12 ms, TPOT 12.442 ms, total 0.9120 s, 70.18 output tok/s; capture 197 ms; peak 88.56 GiB; vs reference: 2.47x total, 2.71x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph+fkv:
+  run 1: TTFT 126.50 ms, decode 780.37 ms, total 0.9069 s
+  run 2: TTFT 124.56 ms, decode 780.46 ms, total 0.9050 s
+  run 3: TTFT 124.79 ms, decode 780.13 ms, total 0.9049 s
+  median: TTFT 124.79 ms, TPOT 12.387 ms, total 0.9050 s, 70.72 output tok/s; capture 204 ms; peak 87.78 GiB; vs reference: 2.49x total, 2.72x TPOT; tokens: exact match
+
+=== batch=8; prompt=2048; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 865.40 ms, decode 2922.49 ms, total 3.7879 s
+  run 2: TTFT 870.66 ms, decode 2919.32 ms, total 3.7900 s
+  run 3: TTFT 868.93 ms, decode 2923.30 ms, total 3.7922 s
+  median: TTFT 868.93 ms, TPOT 46.389 ms, total 3.7900 s, 135.09 output tok/s; capture 0 ms; peak 93.32 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-default+dyn:
+  run 1: TTFT 869.75 ms, decode 2336.58 ms, total 3.2063 s
+  run 2: TTFT 871.20 ms, decode 2335.21 ms, total 3.2064 s
+  run 3: TTFT 866.09 ms, decode 2336.11 ms, total 3.2022 s
+  median: TTFT 869.75 ms, TPOT 37.081 ms, total 3.2063 s, 159.68 output tok/s; capture 0 ms; peak 93.25 GiB; vs reference: 1.18x total, 1.25x TPOT; tokens: exact match
+stock-grouped_mm+graph:
+  run 1: TTFT 863.05 ms, decode 2737.97 ms, total 3.6010 s
+  run 2: TTFT 866.90 ms, decode 2732.25 ms, total 3.5991 s
+  run 3: TTFT 864.48 ms, decode 2732.79 ms, total 3.5973 s
+  median: TTFT 864.48 ms, TPOT 43.378 ms, total 3.5991 s, 142.26 output tok/s; capture 1020 ms; peak 93.32 GiB; vs reference: 1.05x total, 1.07x TPOT; tokens: exact match
+stock-grouped_mm+graph+xkv:
+  run 1: TTFT 886.45 ms, decode 2142.08 ms, total 3.0285 s
+  run 2: TTFT 891.07 ms, decode 2140.56 ms, total 3.0316 s
+  run 3: TTFT 893.67 ms, decode 2137.98 ms, total 3.0316 s
+  median: TTFT 891.07 ms, TPOT 33.977 ms, total 3.0316 s, 168.89 output tok/s; capture 1013 ms; peak 99.53 GiB; vs reference: 1.25x total, 1.37x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 860.21 ms, decode 2060.83 ms, total 2.9210 s
+  run 2: TTFT 871.33 ms, decode 2057.44 ms, total 2.9288 s
+  run 3: TTFT 870.48 ms, decode 2057.31 ms, total 2.9278 s
+  median: TTFT 870.48 ms, TPOT 32.658 ms, total 2.9278 s, 174.88 output tok/s; capture 982 ms; peak 93.32 GiB; vs reference: 1.29x total, 1.42x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph+xkv:
+  run 1: TTFT 888.43 ms, decode 1466.63 ms, total 2.3551 s
+  run 2: TTFT 896.01 ms, decode 1466.03 ms, total 2.3620 s
+  run 3: TTFT 887.84 ms, decode 1461.95 ms, total 2.3498 s
+  median: TTFT 888.43 ms, TPOT 23.270 ms, total 2.3551 s, 217.40 output tok/s; capture 994 ms; peak 99.53 GiB; vs reference: 1.61x total, 1.99x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph+fkv:
+  run 1: TTFT 862.70 ms, decode 1383.61 ms, total 2.2463 s
+  run 2: TTFT 866.90 ms, decode 1384.17 ms, total 2.2511 s
+  run 3: TTFT 866.00 ms, decode 1384.70 ms, total 2.2507 s
+  median: TTFT 866.00 ms, TPOT 21.971 ms, total 2.2507 s, 227.48 output tok/s; capture 953 ms; peak 93.32 GiB; vs reference: 1.68x total, 2.11x TPOT; tokens: exact match
+
+=== batch=32; prompt=2048; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 3630.15 ms, decode 5828.08 ms, total 9.4582 s
+  run 2: TTFT 3620.92 ms, decode 5828.79 ms, total 9.4497 s
+  run 3: TTFT 3625.61 ms, decode 5835.21 ms, total 9.4608 s
+  median: TTFT 3625.61 ms, TPOT 92.521 ms, total 9.4582 s, 216.53 output tok/s; capture 0 ms; peak 112.31 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-default+dyn:
+  run 1: TTFT 3622.29 ms, decode 3504.46 ms, total 7.1268 s
+  run 2: TTFT 3636.32 ms, decode 3504.74 ms, total 7.1411 s
+  run 3: TTFT 3636.07 ms, decode 3503.49 ms, total 7.1396 s
+  median: TTFT 3636.07 ms, TPOT 55.626 ms, total 7.1396 s, 286.85 output tok/s; capture 0 ms; peak 112.03 GiB; vs reference: 1.32x total, 1.66x TPOT; tokens: exact match
+stock-grouped_mm+graph:
+  run 1: TTFT 3630.28 ms, decode 5656.99 ms, total 9.2873 s
+  run 2: TTFT 3616.12 ms, decode 5660.37 ms, total 9.2765 s
+  run 3: TTFT 3621.66 ms, decode 5654.65 ms, total 9.2763 s
+  median: TTFT 3621.66 ms, TPOT 89.794 ms, total 9.2765 s, 220.77 output tok/s; capture 3875 ms; peak 112.31 GiB; vs reference: 1.02x total, 1.03x TPOT; tokens: exact match
+stock-grouped_mm+graph+xkv:
+  FAILED: OutOfMemoryError: CUDA out of memory. Tried to allocate 3.50 GiB. GPU 0 has a total capacity of 139.81 GiB of which 2.04 GiB is free. Including non-PyTorch memory, this process has 137.77 GiB memory in use. Of the allocated memory 127.44 GiB is allocated by PyTorch, and 9.60 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 3622.94 ms, decode 5042.31 ms, total 8.6653 s
+  run 2: TTFT 3619.56 ms, decode 5048.45 ms, total 8.6680 s
+  run 3: TTFT 3621.38 ms, decode 5045.46 ms, total 8.6668 s
+  median: TTFT 3621.38 ms, TPOT 80.087 ms, total 8.6668 s, 236.30 output tok/s; capture 3856 ms; peak 112.31 GiB; vs reference: 1.09x total, 1.16x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph+xkv:
+  FAILED: OutOfMemoryError: CUDA out of memory. Tried to allocate 3.50 GiB. GPU 0 has a total capacity of 139.81 GiB of which 2.04 GiB is free. Including non-PyTorch memory, this process has 137.77 GiB memory in use. Of the allocated memory 127.44 GiB is allocated by PyTorch, and 9.60 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+hybrid@adaptive-all-fused/128+graph+fkv:
+  run 1: TTFT 3631.34 ms, decode 1913.57 ms, total 5.5449 s
+  run 2: TTFT 3622.02 ms, decode 1914.60 ms, total 5.5366 s
+  run 3: TTFT 3618.65 ms, decode 1912.16 ms, total 5.5308 s
+  median: TTFT 3622.02 ms, TPOT 30.374 ms, total 5.5366 s, 369.90 output tok/s; capture 3761 ms; peak 112.31 GiB; vs reference: 1.71x total, 3.05x TPOT; tokens: exact match
+
+Saved logs/kvexp_26981673/speed_efficient_p2048_r2.csv

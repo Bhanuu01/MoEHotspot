@@ -1,0 +1,93 @@
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:50,  5.71it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:18, 15.31it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:13, 20.09it/s]Loading weights:  10%|█         | 30/291 [00:01<00:11, 21.93it/s]Loading weights:  13%|█▎        | 39/291 [00:01<00:11, 22.67it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 23.01it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 23.07it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.13it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:08, 24.30it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.38it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.62it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 23.71it/s]Loading weights:  38%|███▊      | 111/291 [00:04<00:07, 23.77it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 24.32it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.56it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.67it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.43it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 23.77it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.79it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.91it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.33it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.79it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 23.96it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 23.93it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 21.69it/s]Loading weights:  78%|███████▊  | 228/291 [00:10<00:03, 19.96it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:03, 17.23it/s]Loading weights:  85%|████████▍ | 246/291 [00:11<00:02, 16.61it/s]Loading weights:  85%|████████▌ | 248/291 [00:11<00:02, 16.71it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:02, 15.50it/s]Loading weights:  88%|████████▊ | 257/291 [00:12<00:02, 15.84it/s]Loading weights:  91%|█████████ | 264/291 [00:12<00:01, 15.24it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:01, 14.22it/s]Loading weights:  97%|█████████▋| 282/291 [00:13<00:00, 14.57it/s]Loading weights: 100%|██████████| 291/291 [00:13<00:00, 20.83it/s]
+torch 2.15.0+cu134, transformers 5.22.2, NVIDIA H200, experts {'': 'grouped_mm'}
+b1 generate: 28.290 ms/token, first token 44.8 ms, peak 87.67 GiB, sequences equal to the first implementation 1/1
+b1 generate+grouped: 34.557 ms/token, first token 44.5 ms, peak 87.05 GiB, sequences equal to the first implementation 1/1
+Traceback (most recent call last):
+  File "/share/apps/anaconda3/2025.06/lib/python3.13/multiprocessing/forkserver.py", line 279, in main
+    code = _serve_one(child_r, fds,
+                      unused_fds,
+                      old_handlers)
+  File "/share/apps/anaconda3/2025.06/lib/python3.13/multiprocessing/forkserver.py", line 319, in _serve_one
+    code = spawn._main(child_r, parent_sentinel)
+  File "/share/apps/anaconda3/2025.06/lib/python3.13/multiprocessing/spawn.py", line 132, in _main
+    self = reduction.pickle.load(from_parent)
+ModuleNotFoundError: No module named '_sonic_moe_cuda_ac54cd5'
+quack autotune: 22/22 configs failed for gemm_tuned('False', 'torch.Size([256, 14336])', '[2, 1]', 'torch.bfloat16', 'torch.Size([8, 14336, 4096])', '[2, 1, 2]', 'torch.bfloat16', 'torch.Size([256, 4096])', '[2, 1]', 'torch.bfloat16', 'torch.Size([9])', '[1]', 'torch.int32'); set QUACK_PRINT_AUTOTUNING=1 for details
+quack autotune: 21/22 configs failed for gemm_tuned('False', 'torch.Size([2, 14336])', '[2, 1]', 'torch.bfloat16', 'torch.Size([8, 14336, 4096])', '[2, 1, 2]', 'torch.bfloat16', 'torch.Size([2, 4096])', '[2, 1]', 'torch.bfloat16', 'torch.Size([9])', '[1]', 'torch.int32'); set QUACK_PRINT_AUTOTUNING=1 for details
+quack cache: async compile failed for _compile_gemm_act [c6f205ca132b]: pool worker died: BrokenProcessPool: A process in the process pool was terminated abruptly while the future was running or pending.; recompiling in-process for a real traceback
+quack cache: async compile failed for _compile_gemm_act [eacd60aa2b0e]: pool worker died: BrokenProcessPool: A process in the process pool was terminated abruptly while the future was running or pending.; recompiling in-process for a real traceback
+quack cache: async compile failed for _compile_gemm_act [2e002bb215bf]: pool worker died: BrokenProcessPool: A process in the process pool was terminated abruptly while the future was running or pending.; recompiling in-process for a real traceback
+quack cache: async compile failed for _compile_gemm_act [ddc7a50e8208]: pool worker died: BrokenProcessPool: A process in the process pool was terminated abruptly while the future was running or pending.; recompiling in-process for a real traceback
+quack cache: async compile failed for _compile_gemm_act [1b2ea15ac554]: pool worker died: BrokenProcessPool: A process in the process pool was terminated abruptly while the future was running or pending.; recompiling in-process for a real traceback
+quack cache: async compile failed for _compile_gemm_act [2763f9b17d89]: pool worker died: BrokenProcessPool: A process in the process pool was terminated abruptly while the future was running or pending.; recompiling in-process for a real traceback
+quack cache: async compile failed for _compile_gemm_act [c9ff4162bded]: pool worker died: BrokenProcessPool: A process in the process pool was terminated abruptly while the future was running or pending.; recompiling in-process for a real traceback
+quack cache: async compile failed for _compile_gemm_act [6232c179dd1f]: pool worker died: BrokenProcessPool: A process in the process pool was terminated abruptly while the future was running or pending.; recompiling in-process for a real traceback
+quack cache: async compile failed for _compile_gemm_act [3092a04ec03a]: pool worker died: BrokenProcessPool: A process in the process pool was terminated abruptly while the future was running or pending.; recompiling in-process for a real traceback
+b1 generate+sonicmoe: 54.782 ms/token, first token 55.6 ms, peak 101.07 GiB, sequences equal to the first implementation 1/1
+b1 generate+moehotspot: 27.308 ms/token, first token 32.0 ms, peak 94.11 GiB, sequences equal to the first implementation 1/1
+b1 moehotspot: 10.710 ms/token, first token 46.9 ms, peak 94.11 GiB, sequences equal to the first implementation 1/1
+b1 moehotspot+fkv: 10.689 ms/token, first token 45.6 ms, peak 94.11 GiB, sequences equal to the first implementation 1/1
+b2 generate: 38.664 ms/token, first token 45.4 ms, peak 95.41 GiB, sequences equal to the first implementation 2/2
+b2 generate+grouped: 35.854 ms/token, first token 45.1 ms, peak 94.15 GiB, sequences equal to the first implementation 2/2
+quack autotune: 21/22 configs failed for gemm_tuned('False', 'torch.Size([512, 14336])', '[2, 1]', 'torch.bfloat16', 'torch.Size([8, 14336, 4096])', '[2, 1, 2]', 'torch.bfloat16', 'torch.Size([512, 4096])', '[2, 1]', 'torch.bfloat16', 'torch.Size([9])', '[1]', 'torch.int32'); set QUACK_PRINT_AUTOTUNING=1 for details
+quack autotune: 21/22 configs failed for gemm_tuned('False', 'torch.Size([4, 14336])', '[2, 1]', 'torch.bfloat16', 'torch.Size([8, 14336, 4096])', '[2, 1, 2]', 'torch.bfloat16', 'torch.Size([4, 4096])', '[2, 1]', 'torch.bfloat16', 'torch.Size([9])', '[1]', 'torch.int32'); set QUACK_PRINT_AUTOTUNING=1 for details
+b2 generate+sonicmoe: 57.064 ms/token, first token 55.8 ms, peak 101.13 GiB, sequences equal to the first implementation 1/2
+b2 generate+moehotspot: 30.173 ms/token, first token 45.3 ms, peak 94.15 GiB, sequences equal to the first implementation 2/2
+b2 moehotspot: 14.647 ms/token, first token 60.0 ms, peak 94.17 GiB, sequences equal to the first implementation 2/2
+b2 moehotspot+fkv: 14.474 ms/token, first token 58.1 ms, peak 94.17 GiB, sequences equal to the first implementation 1/2
+b4 generate: 66.137 ms/token, first token 59.8 ms, peak 96.77 GiB, sequences equal to the first implementation 4/4
+b4 generate+grouped: 35.323 ms/token, first token 59.1 ms, peak 94.25 GiB, sequences equal to the first implementation 4/4
+quack autotune: 21/22 configs failed for gemm_tuned('False', 'torch.Size([1024, 14336])', '[2, 1]', 'torch.bfloat16', 'torch.Size([8, 14336, 4096])', '[2, 1, 2]', 'torch.bfloat16', 'torch.Size([1024, 4096])', '[2, 1]', 'torch.bfloat16', 'torch.Size([9])', '[1]', 'torch.int32'); set QUACK_PRINT_AUTOTUNING=1 for details
+quack autotune: 21/22 configs failed for gemm_tuned('False', 'torch.Size([8, 14336])', '[2, 1]', 'torch.bfloat16', 'torch.Size([8, 14336, 4096])', '[2, 1, 2]', 'torch.bfloat16', 'torch.Size([8, 4096])', '[2, 1]', 'torch.bfloat16', 'torch.Size([9])', '[1]', 'torch.int32'); set QUACK_PRINT_AUTOTUNING=1 for details
+b4 generate+sonicmoe: 54.211 ms/token, first token 57.2 ms, peak 101.22 GiB, sequences equal to the first implementation 3/4
+b4 generate+moehotspot: 29.927 ms/token, first token 59.3 ms, peak 94.25 GiB, sequences equal to the first implementation 4/4
+b4 moehotspot: 18.930 ms/token, first token 71.4 ms, peak 94.31 GiB, sequences equal to the first implementation 4/4
+b4 moehotspot+fkv: 18.497 ms/token, first token 71.3 ms, peak 94.31 GiB, sequences equal to the first implementation 3/4
+b8 generate: 123.997 ms/token, first token 73.2 ms, peak 99.49 GiB, sequences equal to the first implementation 8/8
+b8 generate+grouped: 38.937 ms/token, first token 72.8 ms, peak 94.44 GiB, sequences equal to the first implementation 6/8
+quack autotune: 21/22 configs failed for gemm_tuned('False', 'torch.Size([2048, 14336])', '[2, 1]', 'torch.bfloat16', 'torch.Size([8, 14336, 4096])', '[2, 1, 2]', 'torch.bfloat16', 'torch.Size([2048, 4096])', '[2, 1]', 'torch.bfloat16', 'torch.Size([9])', '[1]', 'torch.int32'); set QUACK_PRINT_AUTOTUNING=1 for details
+quack autotune: 21/22 configs failed for gemm_tuned('False', 'torch.Size([16, 14336])', '[2, 1]', 'torch.bfloat16', 'torch.Size([8, 14336, 4096])', '[2, 1, 2]', 'torch.bfloat16', 'torch.Size([16, 4096])', '[2, 1]', 'torch.bfloat16', 'torch.Size([9])', '[1]', 'torch.int32'); set QUACK_PRINT_AUTOTUNING=1 for details
+b8 generate+sonicmoe: 55.287 ms/token, first token 67.4 ms, peak 94.32 GiB, sequences equal to the first implementation 4/8
+b8 generate+moehotspot: 30.595 ms/token, first token 72.4 ms, peak 87.38 GiB, sequences equal to the first implementation 6/8
+b8 moehotspot: 23.621 ms/token, first token 83.7 ms, peak 87.46 GiB, sequences equal to the first implementation 5/8
+b8 moehotspot+fkv: 22.531 ms/token, first token 84.4 ms, peak 87.46 GiB, sequences equal to the first implementation 6/8
+b16 generate: 240.419 ms/token, first token 120.3 ms, peak 97.87 GiB, sequences equal to the first implementation 16/16
+b16 generate+grouped: 41.252 ms/token, first token 120.1 ms, peak 87.77 GiB, sequences equal to the first implementation 9/16
+quack autotune: 21/22 configs failed for gemm_tuned('False', 'torch.Size([4096, 14336])', '[2, 1]', 'torch.bfloat16', 'torch.Size([8, 14336, 4096])', '[2, 1, 2]', 'torch.bfloat16', 'torch.Size([4096, 4096])', '[2, 1]', 'torch.bfloat16', 'torch.Size([9])', '[1]', 'torch.int32'); set QUACK_PRINT_AUTOTUNING=1 for details
+quack autotune: 21/22 configs failed for gemm_tuned('False', 'torch.Size([32, 14336])', '[2, 1]', 'torch.bfloat16', 'torch.Size([8, 14336, 4096])', '[2, 1, 2]', 'torch.bfloat16', 'torch.Size([32, 4096])', '[2, 1]', 'torch.bfloat16', 'torch.Size([9])', '[1]', 'torch.int32'); set QUACK_PRINT_AUTOTUNING=1 for details
+b16 generate+sonicmoe: 56.268 ms/token, first token 106.7 ms, peak 94.66 GiB, sequences equal to the first implementation 7/16
+b16 generate+moehotspot: 30.598 ms/token, first token 119.0 ms, peak 87.77 GiB, sequences equal to the first implementation 11/16
+b16 moehotspot: 26.834 ms/token, first token 127.1 ms, peak 87.92 GiB, sequences equal to the first implementation 9/16
+b16 moehotspot+fkv: 24.793 ms/token, first token 126.2 ms, peak 87.92 GiB, sequences equal to the first implementation 12/16
+b32 generate: 466.119 ms/token, first token 217.1 ms, peak 108.75 GiB, sequences equal to the first implementation 32/32
+b32 generate+grouped: 42.267 ms/token, first token 216.9 ms, peak 88.56 GiB, sequences equal to the first implementation 24/32
+quack autotune: 21/22 configs failed for gemm_tuned('False', 'torch.Size([8192, 14336])', '[2, 1]', 'torch.bfloat16', 'torch.Size([8, 14336, 4096])', '[2, 1, 2]', 'torch.bfloat16', 'torch.Size([8192, 4096])', '[2, 1]', 'torch.bfloat16', 'torch.Size([9])', '[1]', 'torch.int32'); set QUACK_PRINT_AUTOTUNING=1 for details
+quack autotune: 21/22 configs failed for gemm_tuned('False', 'torch.Size([64, 14336])', '[2, 1]', 'torch.bfloat16', 'torch.Size([8, 14336, 4096])', '[2, 1, 2]', 'torch.bfloat16', 'torch.Size([64, 4096])', '[2, 1]', 'torch.bfloat16', 'torch.Size([9])', '[1]', 'torch.int32'); set QUACK_PRINT_AUTOTUNING=1 for details
+b32 generate+sonicmoe: 54.754 ms/token, first token 194.2 ms, peak 95.32 GiB, sequences equal to the first implementation 16/32
+b32 generate+moehotspot: 30.121 ms/token, first token 217.3 ms, peak 88.56 GiB, sequences equal to the first implementation 20/32
+b32 moehotspot: 30.983 ms/token, first token 218.1 ms, peak 88.84 GiB, sequences equal to the first implementation 27/32
+b32 moehotspot+fkv: 26.691 ms/token, first token 218.3 ms, peak 88.84 GiB, sequences equal to the first implementation 22/32
+b64 generate: 931.353 ms/token, first token 410.6 ms, peak 130.50 GiB, sequences equal to the first implementation 64/64
+b64 generate+grouped: 42.976 ms/token, first token 410.0 ms, peak 90.12 GiB, sequences equal to the first implementation 41/64
+quack autotune: 21/22 configs failed for gemm_tuned('False', 'torch.Size([16384, 14336])', '[2, 1]', 'torch.bfloat16', 'torch.Size([8, 14336, 4096])', '[2, 1, 2]', 'torch.bfloat16', 'torch.Size([16384, 4096])', '[2, 1]', 'torch.bfloat16', 'torch.Size([9])', '[1]', 'torch.int32'); set QUACK_PRINT_AUTOTUNING=1 for details
+quack autotune: 21/22 configs failed for gemm_tuned('False', 'torch.Size([128, 14336])', '[2, 1]', 'torch.bfloat16', 'torch.Size([8, 14336, 4096])', '[2, 1, 2]', 'torch.bfloat16', 'torch.Size([128, 4096])', '[2, 1]', 'torch.bfloat16', 'torch.Size([9])', '[1]', 'torch.int32'); set QUACK_PRINT_AUTOTUNING=1 for details
+b64 generate+sonicmoe: 53.158 ms/token, first token 375.1 ms, peak 96.65 GiB, sequences equal to the first implementation 34/64
+b64 generate+moehotspot: 31.315 ms/token, first token 411.1 ms, peak 90.12 GiB, sequences equal to the first implementation 39/64
+b64 moehotspot: 36.165 ms/token, first token 411.0 ms, peak 90.68 GiB, sequences equal to the first implementation 41/64
+b64 moehotspot+fkv: 27.625 ms/token, first token 412.3 ms, peak 90.68 GiB, sequences equal to the first implementation 43/64
+b96 generate: FAILED OutOfMemoryError: CUDA out of memory. Tried to allocate 21.00 GiB. GPU 0 has a total capacity of 139.81 GiB of which 5.64 GiB is free. Including non-PyTorch memory, this process has 134.16 GiB memory in use. Of the all
+b96 generate+grouped: 44.710 ms/token, first token 607.4 ms, peak 91.69 GiB, sequences equal to the first implementation 96/96
+quack autotune: 21/22 configs failed for gemm_tuned('False', 'torch.Size([24576, 14336])', '[2, 1]', 'torch.bfloat16', 'torch.Size([8, 14336, 4096])', '[2, 1, 2]', 'torch.bfloat16', 'torch.Size([24576, 4096])', '[2, 1]', 'torch.bfloat16', 'torch.Size([9])', '[1]', 'torch.int32'); set QUACK_PRINT_AUTOTUNING=1 for details
+quack autotune: 21/22 configs failed for gemm_tuned('False', 'torch.Size([192, 14336])', '[2, 1]', 'torch.bfloat16', 'torch.Size([8, 14336, 4096])', '[2, 1, 2]', 'torch.bfloat16', 'torch.Size([192, 4096])', '[2, 1]', 'torch.bfloat16', 'torch.Size([9])', '[1]', 'torch.int32'); set QUACK_PRINT_AUTOTUNING=1 for details
+b96 generate+sonicmoe: 53.390 ms/token, first token 559.9 ms, peak 97.98 GiB, sequences equal to the first implementation 57/96
+b96 generate+moehotspot: 30.960 ms/token, first token 619.4 ms, peak 91.69 GiB, sequences equal to the first implementation 63/96
+b96 moehotspot: 41.171 ms/token, first token 617.6 ms, peak 92.53 GiB, sequences equal to the first implementation 70/96
+b96 moehotspot+fkv: 28.483 ms/token, first token 631.8 ms, peak 92.53 GiB, sequences equal to the first implementation 65/96
+b128 generate: FAILED OutOfMemoryError: CUDA out of memory. Tried to allocate 56.00 GiB. GPU 0 has a total capacity of 139.81 GiB of which 46.76 GiB is free. Including non-PyTorch memory, this process has 93.04 GiB memory in use. Of the all
+b128 generate+grouped: 44.646 ms/token, first token 819.9 ms, peak 93.25 GiB, sequences equal to the first implementation 128/128
+quack autotune: 21/22 configs failed for gemm_tuned('False', 'torch.Size([32768, 14336])', '[2, 1]', 'torch.bfloat16', 'torch.Size([8, 14336, 4096])', '[2, 1, 2]', 'torch.bfloat16', 'torch.Size([32768, 4096])', '[2, 1]', 'torch.bfloat16', 'torch.Size([9])', '[1]', 'torch.int32'); set QUACK_PRINT_AUTOTUNING=1 for details
+b128 generate+sonicmoe: 54.008 ms/token, first token 735.9 ms, peak 99.31 GiB, sequences equal to the first implementation 72/128
+b128 generate+moehotspot: 31.977 ms/token, first token 834.1 ms, peak 93.25 GiB, sequences equal to the first implementation 85/128
+b128 moehotspot: 46.477 ms/token, first token 830.4 ms, peak 94.38 GiB, sequences equal to the first implementation 94/128
+b128 moehotspot+fkv: 29.697 ms/token, first token 843.0 ms, peak 94.38 GiB, sequences equal to the first implementation 88/128
+Saved logs/generate_26981673/generate_filler_r1.csv

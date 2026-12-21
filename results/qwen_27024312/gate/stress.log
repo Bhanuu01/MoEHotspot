@@ -1,0 +1,70 @@
+Loading weights:   0%|          | 0/531 [00:00<?, ?it/s]Loading weights:   1%|          | 4/531 [00:00<00:15, 34.60it/s]Loading weights:   3%|▎         | 15/531 [00:00<00:10, 51.08it/s]Loading weights:   5%|▍         | 26/531 [00:00<00:09, 53.78it/s]Loading weights:   7%|▋         | 37/531 [00:00<00:09, 54.87it/s]Loading weights:   9%|▉         | 48/531 [00:00<00:08, 55.65it/s]Loading weights:  11%|█         | 59/531 [00:01<00:08, 55.94it/s]Loading weights:  13%|█▎        | 70/531 [00:01<00:08, 56.16it/s]Loading weights:  15%|█▌        | 81/531 [00:01<00:08, 56.16it/s]Loading weights:  17%|█▋        | 92/531 [00:01<00:07, 55.81it/s]Loading weights:  19%|█▉        | 103/531 [00:01<00:07, 55.96it/s]Loading weights:  21%|██▏       | 114/531 [00:02<00:07, 56.01it/s]Loading weights:  24%|██▎       | 125/531 [00:02<00:07, 56.15it/s]Loading weights:  26%|██▌       | 136/531 [00:02<00:07, 56.20it/s]Loading weights:  28%|██▊       | 147/531 [00:02<00:06, 56.36it/s]Loading weights:  30%|██▉       | 158/531 [00:02<00:06, 56.38it/s]Loading weights:  32%|███▏      | 169/531 [00:03<00:06, 56.53it/s]Loading weights:  34%|███▍      | 180/531 [00:03<00:06, 56.64it/s]Loading weights:  36%|███▌      | 191/531 [00:03<00:05, 56.77it/s]Loading weights:  38%|███▊      | 202/531 [00:03<00:05, 56.88it/s]Loading weights:  40%|████      | 213/531 [00:03<00:05, 56.87it/s]Loading weights:  42%|████▏     | 224/531 [00:04<00:05, 56.66it/s]Loading weights:  44%|████▍     | 235/531 [00:04<00:05, 56.76it/s]Loading weights:  46%|████▋     | 246/531 [00:04<00:05, 56.70it/s]Loading weights:  48%|████▊     | 257/531 [00:04<00:04, 56.68it/s]Loading weights:  50%|█████     | 268/531 [00:04<00:04, 56.69it/s]Loading weights:  53%|█████▎    | 279/531 [00:04<00:04, 56.74it/s]Loading weights:  55%|█████▍    | 290/531 [00:05<00:04, 56.87it/s]Loading weights:  57%|█████▋    | 301/531 [00:05<00:04, 56.98it/s]Loading weights:  59%|█████▉    | 312/531 [00:05<00:03, 57.03it/s]Loading weights:  61%|██████    | 323/531 [00:05<00:03, 57.15it/s]Loading weights:  63%|██████▎   | 334/531 [00:05<00:03, 57.21it/s]Loading weights:  65%|██████▍   | 345/531 [00:06<00:03, 57.21it/s]Loading weights:  67%|██████▋   | 356/531 [00:06<00:03, 57.25it/s]Loading weights:  69%|██████▉   | 367/531 [00:06<00:02, 57.21it/s]Loading weights:  71%|███████   | 378/531 [00:06<00:02, 57.22it/s]Loading weights:  73%|███████▎  | 389/531 [00:06<00:02, 57.15it/s]Loading weights:  75%|███████▌  | 400/531 [00:07<00:02, 57.19it/s]Loading weights:  77%|███████▋  | 411/531 [00:07<00:02, 57.34it/s]Loading weights:  79%|███████▉  | 422/531 [00:07<00:01, 57.33it/s]Loading weights:  82%|████████▏ | 433/531 [00:07<00:01, 57.32it/s]Loading weights:  84%|████████▎ | 444/531 [00:07<00:01, 57.19it/s]Loading weights:  86%|████████▌ | 455/531 [00:08<00:01, 57.13it/s]Loading weights:  88%|████████▊ | 466/531 [00:08<00:01, 57.21it/s]Loading weights:  90%|████████▉ | 477/531 [00:08<00:00, 57.27it/s]Loading weights:  92%|█████████▏| 488/531 [00:08<00:00, 57.22it/s]Loading weights:  94%|█████████▍| 499/531 [00:08<00:00, 57.19it/s]Loading weights:  96%|█████████▌| 510/531 [00:09<00:00, 57.07it/s]Loading weights:  98%|█████████▊| 521/531 [00:09<00:00, 57.23it/s]Loading weights: 100%|██████████| 531/531 [00:09<00:00, 57.66it/s]
+Qwen3MoeForCausalLM: 48 expert layers, 128 experts, hidden 2048, intermediate 768
+C real batch 1 done, cases 192, mismatches 0
+C real batch 2 done, cases 288, mismatches 0
+C real batch 3 done, cases 384, mismatches 0
+C real batch 8 done, cases 480, mismatches 0
+C real batch 16 done, cases 576, mismatches 0
+C real batch 32 done, cases 672, mismatches 0
+C real batch 64 done, cases 768, mismatches 0
+top-k 8, gate dtype torch.bfloat16, activation std (layer 0, decode) 0.1453
+grouped_mm layer 0 done, cases 4864, mismatches 0, 392 s
+grouped_mm layer 7 done, cases 5760, mismatches 0, 393 s
+grouped_mm layer 15 done, cases 6784, mismatches 0, 394 s
+grouped_mm layer 23 done, cases 7808, mismatches 0, 395 s
+grouped_mm layer 24 done, cases 11904, mismatches 0, 398 s
+grouped_mm layer 31 done, cases 12800, mismatches 0, 398 s
+grouped_mm layer 39 done, cases 13824, mismatches 0, 399 s
+grouped_mm layer 47 done, cases 18816, mismatches 0, 403 s
+batched_mm layer 0 done, cases 20864, mismatches 0, 405 s
+batched_mm layer 7 done, cases 21312, mismatches 0, 405 s
+batched_mm layer 15 done, cases 21824, mismatches 0, 406 s
+batched_mm layer 23 done, cases 22336, mismatches 0, 406 s
+batched_mm layer 24 done, cases 24384, mismatches 0, 408 s
+batched_mm layer 31 done, cases 24832, mismatches 0, 408 s
+batched_mm layer 39 done, cases 25344, mismatches 0, 409 s
+batched_mm layer 47 done, cases 27840, mismatches 0, 411 s
+{
+ "C real calls (stock range)": {
+  "cases": 192,
+  "elements": 37748736,
+  "mismatches": 0
+ },
+ "C real calls": {
+  "cases": 576,
+  "elements": 12189696,
+  "mismatches": 0
+ },
+ "B grouped_mm": {
+  "cases": 6144,
+  "elements": 207618048,
+  "mismatches": 0
+ },
+ "B grouped_mm (stock range)": {
+  "cases": 6144,
+  "elements": 610271232,
+  "mismatches": 0
+ },
+ "A grouped_mm": {
+  "cases": 2880,
+  "elements": 97320960,
+  "mismatches": 0
+ },
+ "A grouped_mm (stock range)": {
+  "cases": 2880,
+  "elements": 286064640,
+  "mismatches": 0
+ },
+ "B batched_mm": {
+  "cases": 6144,
+  "elements": 207618048,
+  "mismatches": 0
+ },
+ "A batched_mm": {
+  "cases": 2880,
+  "elements": 97320960,
+  "mismatches": 0
+ }
+}
+TOTAL cases 27840 (18624 in the kernels' range), output elements 1556152320, mismatches 0
+exact for all cases: True

@@ -1,0 +1,40 @@
+GPU: NVIDIA H200
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-default+dyn', 'stock-grouped_mm+graph', 'stock-grouped_mm+graph+xkv', 'hybrid@adaptive-all-fused/128+graph', 'hybrid@adaptive-all-fused/128+graph+xkv', 'hybrid@adaptive-all-fused/128+graph+fkv'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:50,  5.66it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:16, 16.52it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.72it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 21.25it/s]Loading weights:  13%|█▎        | 39/291 [00:01<00:11, 22.00it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.50it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.84it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 22.87it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.00it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.35it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.44it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 23.23it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.29it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.62it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:07, 22.93it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.43it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.13it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 23.40it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.14it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.89it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.50it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.99it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 23.17it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 23.56it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 21.86it/s]Loading weights:  76%|███████▋  | 222/291 [00:09<00:03, 22.57it/s]Loading weights:  78%|███████▊  | 228/291 [00:10<00:03, 16.92it/s]Loading weights:  79%|███████▉  | 230/291 [00:10<00:03, 17.01it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:03, 15.13it/s]Loading weights:  82%|████████▏ | 239/291 [00:11<00:03, 15.38it/s]Loading weights:  85%|████████▍ | 246/291 [00:11<00:03, 13.97it/s]Loading weights:  85%|████████▌ | 248/291 [00:11<00:02, 14.38it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:02, 13.24it/s]Loading weights:  91%|█████████ | 264/291 [00:13<00:02, 12.87it/s]Loading weights:  91%|█████████▏| 266/291 [00:13<00:01, 13.19it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:01, 12.43it/s]Loading weights:  95%|█████████▍| 275/291 [00:14<00:01, 12.91it/s]Loading weights:  97%|█████████▋| 282/291 [00:14<00:00, 13.45it/s]Loading weights: 100%|██████████| 291/291 [00:14<00:00, 19.95it/s]
+Default Transformers experts implementation: grouped_mm
+SDPA backend: efficient
+
+=== batch=128; prompt=512; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 3474.34 ms, decode 6415.94 ms, total 9.8903 s
+  run 2: TTFT 3465.84 ms, decode 6413.16 ms, total 9.8790 s
+  run 3: TTFT 3471.85 ms, decode 6414.90 ms, total 9.8867 s
+  median: TTFT 3471.85 ms, TPOT 101.824 ms, total 9.8867 s, 828.58 output tok/s; capture 0 ms; peak 113.15 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-default+dyn:
+  run 1: TTFT 3462.58 ms, decode 3746.27 ms, total 7.2089 s
+  run 2: TTFT 3472.31 ms, decode 3743.32 ms, total 7.2156 s
+  run 3: TTFT 3468.15 ms, decode 3744.07 ms, total 7.2122 s
+  median: TTFT 3468.15 ms, TPOT 59.430 ms, total 7.2122 s, 1135.85 output tok/s; capture 0 ms; peak 112.03 GiB; vs reference: 1.37x total, 1.71x TPOT; tokens: exact match
+stock-grouped_mm+graph:
+  run 1: TTFT 3467.35 ms, decode 6206.75 ms, total 9.6741 s
+  run 2: TTFT 3468.59 ms, decode 6212.35 ms, total 9.6809 s
+  run 3: TTFT 3475.36 ms, decode 6211.28 ms, total 9.6866 s
+  median: TTFT 3468.59 ms, TPOT 98.592 ms, total 9.6809 s, 846.20 output tok/s; capture 3757 ms; peak 113.15 GiB; vs reference: 1.02x total, 1.03x TPOT; tokens: exact match
+stock-grouped_mm+graph+xkv:
+  FAILED: OutOfMemoryError: CUDA out of memory. Tried to allocate 3.50 GiB. GPU 0 has a total capacity of 139.81 GiB of which 1.93 GiB is free. Including non-PyTorch memory, this process has 137.88 GiB memory in use. Of the allocated memory 130.18 GiB is allocated by PyTorch, and 6.96 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 3474.62 ms, decode 5579.20 ms, total 9.0538 s
+  run 2: TTFT 3465.06 ms, decode 5579.56 ms, total 9.0446 s
+  run 3: TTFT 3471.63 ms, decode 5576.93 ms, total 9.0486 s
+  median: TTFT 3471.63 ms, TPOT 88.559 ms, total 9.0486 s, 905.34 output tok/s; capture 3728 ms; peak 113.15 GiB; vs reference: 1.09x total, 1.15x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph+xkv:
+  FAILED: OutOfMemoryError: CUDA out of memory. Tried to allocate 3.50 GiB. GPU 0 has a total capacity of 139.81 GiB of which 1.93 GiB is free. Including non-PyTorch memory, this process has 137.88 GiB memory in use. Of the allocated memory 130.18 GiB is allocated by PyTorch, and 6.96 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+hybrid@adaptive-all-fused/128+graph+fkv:
+  run 1: TTFT 3463.67 ms, decode 1991.65 ms, total 5.4553 s
+  run 2: TTFT 3464.07 ms, decode 1992.46 ms, total 5.4565 s
+  run 3: TTFT 3470.83 ms, decode 1993.54 ms, total 5.4644 s
+  median: TTFT 3464.07 ms, TPOT 31.626 ms, total 5.4565 s, 1501.32 output tok/s; capture 3614 ms; peak 113.15 GiB; vs reference: 1.81x total, 3.22x TPOT; tokens: exact match
+
+Saved logs/kvexp_26981673/speed_efficient_p512_r1.csv

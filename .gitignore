@@ -7,6 +7,8 @@ triton_cache/
 models/
 logs/
 *.log
+# ... except the logs of the runs, which are evidence
+!results/**/*.log
 
 # Raw tensors of the runs (generations, scores, router logits, saved tokens): kept on the cluster
 # and locally, not in git. The JSON, CSV, logs and tables made from them are in git.

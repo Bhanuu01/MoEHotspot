@@ -1,0 +1,231 @@
+GPU: NVIDIA H200
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-default', 'stock-default+dyn', 'stock-grouped_mm+graph', 'stock-grouped_mm+graph+xkv', 'hybrid@adaptive-all-fused/128+graph', 'hybrid@adaptive-all-fused/128+graph+xkv', 'hybrid@adaptive-all-fused/128+graph+fkv'] (reference: stock-default)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:49,  5.81it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:16, 17.27it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.35it/s]Loading weights:  10%|█         | 30/291 [00:01<00:11, 21.78it/s]Loading weights:  13%|█▎        | 39/291 [00:01<00:11, 22.89it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.54it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 23.34it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.30it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.48it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:09, 22.63it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.94it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 24.55it/s]Loading weights:  38%|███▊      | 111/291 [00:04<00:07, 24.06it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.68it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.70it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.44it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.84it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 23.80it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.80it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 24.12it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.46it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.88it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 23.72it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 23.77it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 22.35it/s]Loading weights:  77%|███████▋  | 225/291 [00:09<00:02, 25.97it/s]Loading weights:  79%|███████▊  | 229/291 [00:10<00:03, 17.05it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:03, 15.79it/s]Loading weights:  85%|████████▍ | 246/291 [00:11<00:02, 15.74it/s]Loading weights:  86%|████████▌ | 249/291 [00:11<00:02, 16.86it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:02, 14.88it/s]Loading weights:  88%|████████▊ | 257/291 [00:12<00:02, 15.16it/s]Loading weights:  91%|█████████ | 264/291 [00:12<00:01, 14.54it/s]Loading weights:  91%|█████████▏| 266/291 [00:12<00:01, 14.92it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:01, 13.19it/s]Loading weights:  95%|█████████▍| 275/291 [00:13<00:01, 13.66it/s]Loading weights:  97%|█████████▋| 282/291 [00:14<00:00, 13.51it/s]Loading weights: 100%|██████████| 291/291 [00:14<00:00, 20.66it/s]
+Default Transformers experts implementation: grouped_mm
+SDPA backend: efficient
+
+=== batch=1; prompt=128; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 63.97 ms, decode 2234.14 ms, total 2.2981 s
+  run 2: TTFT 43.34 ms, decode 2239.35 ms, total 2.2827 s
+  run 3: TTFT 43.37 ms, decode 2238.50 ms, total 2.2819 s
+  median: TTFT 43.37 ms, TPOT 35.532 ms, total 2.2827 s, 28.04 output tok/s; capture 0 ms; peak 87.05 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-default+dyn:
+  run 1: TTFT 42.77 ms, decode 1993.59 ms, total 2.0364 s
+  run 2: TTFT 42.85 ms, decode 1965.91 ms, total 2.0088 s
+  run 3: TTFT 42.89 ms, decode 1993.51 ms, total 2.0364 s
+  median: TTFT 42.85 ms, TPOT 31.643 ms, total 2.0364 s, 31.43 output tok/s; capture 0 ms; peak 87.05 GiB; vs reference: 1.12x total, 1.12x TPOT; tokens: exact match
+stock-grouped_mm+graph:
+  run 1: TTFT 44.62 ms, decode 927.52 ms, total 0.9721 s
+  run 2: TTFT 43.32 ms, decode 926.86 ms, total 0.9702 s
+  run 3: TTFT 43.38 ms, decode 926.77 ms, total 0.9702 s
+  median: TTFT 43.38 ms, TPOT 14.712 ms, total 0.9702 s, 65.97 output tok/s; capture 174 ms; peak 87.05 GiB; vs reference: 2.35x total, 2.42x TPOT; tokens: exact match
+stock-grouped_mm+graph+xkv:
+  run 1: TTFT 45.29 ms, decode 1000.72 ms, total 1.0460 s
+  run 2: TTFT 43.63 ms, decode 1000.44 ms, total 1.0441 s
+  run 3: TTFT 43.81 ms, decode 1000.36 ms, total 1.0442 s
+  median: TTFT 43.81 ms, TPOT 15.880 ms, total 1.0442 s, 61.29 output tok/s; capture 151 ms; peak 87.13 GiB; vs reference: 2.19x total, 2.24x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 44.84 ms, decode 623.96 ms, total 0.6688 s
+  run 2: TTFT 43.42 ms, decode 623.51 ms, total 0.6669 s
+  run 3: TTFT 43.38 ms, decode 623.39 ms, total 0.6668 s
+  median: TTFT 43.42 ms, TPOT 9.897 ms, total 0.6669 s, 95.96 output tok/s; capture 125 ms; peak 87.05 GiB; vs reference: 3.42x total, 3.59x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph+xkv:
+  run 1: TTFT 45.24 ms, decode 615.96 ms, total 0.6612 s
+  run 2: TTFT 44.06 ms, decode 615.79 ms, total 0.6599 s
+  run 3: TTFT 43.64 ms, decode 615.49 ms, total 0.6591 s
+  median: TTFT 44.06 ms, TPOT 9.774 ms, total 0.6599 s, 96.99 output tok/s; capture 121 ms; peak 87.13 GiB; vs reference: 3.46x total, 3.64x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph+fkv:
+  run 1: TTFT 44.99 ms, decode 613.40 ms, total 0.6584 s
+  run 2: TTFT 43.84 ms, decode 613.60 ms, total 0.6574 s
+  run 3: TTFT 43.21 ms, decode 613.40 ms, total 0.6566 s
+  median: TTFT 43.84 ms, TPOT 9.737 ms, total 0.6574 s, 97.35 output tok/s; capture 127 ms; peak 87.05 GiB; vs reference: 3.47x total, 3.65x TPOT; tokens: exact match
+
+=== batch=4; prompt=128; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 57.78 ms, decode 2261.82 ms, total 2.3196 s
+  run 2: TTFT 57.83 ms, decode 2257.79 ms, total 2.3156 s
+  run 3: TTFT 57.78 ms, decode 2253.90 ms, total 2.3117 s
+  median: TTFT 57.78 ms, TPOT 35.838 ms, total 2.3156 s, 110.55 output tok/s; capture 0 ms; peak 87.25 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-default+dyn:
+  run 1: TTFT 57.79 ms, decode 1972.79 ms, total 2.0306 s
+  run 2: TTFT 57.68 ms, decode 1963.44 ms, total 2.0211 s
+  run 3: TTFT 57.92 ms, decode 2018.33 ms, total 2.0762 s
+  median: TTFT 57.79 ms, TPOT 31.314 ms, total 2.0306 s, 126.07 output tok/s; capture 0 ms; peak 87.19 GiB; vs reference: 1.14x total, 1.14x TPOT; tokens: exact match
+stock-grouped_mm+graph:
+  run 1: TTFT 60.07 ms, decode 1785.67 ms, total 1.8457 s
+  run 2: TTFT 58.44 ms, decode 1785.65 ms, total 1.8441 s
+  run 3: TTFT 58.08 ms, decode 1785.64 ms, total 1.8437 s
+  median: TTFT 58.44 ms, TPOT 28.344 ms, total 1.8441 s, 138.82 output tok/s; capture 167 ms; peak 87.25 GiB; vs reference: 1.26x total, 1.26x TPOT; tokens: exact match
+stock-grouped_mm+graph+xkv:
+  run 1: TTFT 60.94 ms, decode 1758.47 ms, total 1.8194 s
+  run 2: TTFT 59.03 ms, decode 1758.66 ms, total 1.8177 s
+  run 3: TTFT 59.02 ms, decode 1758.91 ms, total 1.8179 s
+  median: TTFT 59.03 ms, TPOT 27.915 ms, total 1.8179 s, 140.82 output tok/s; capture 164 ms; peak 87.51 GiB; vs reference: 1.27x total, 1.28x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 60.07 ms, decode 1142.60 ms, total 1.2027 s
+  run 2: TTFT 58.34 ms, decode 1142.60 ms, total 1.2009 s
+  run 3: TTFT 58.14 ms, decode 1142.49 ms, total 1.2006 s
+  median: TTFT 58.34 ms, TPOT 18.136 ms, total 1.2009 s, 213.17 output tok/s; capture 142 ms; peak 87.25 GiB; vs reference: 1.93x total, 1.98x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph+xkv:
+  run 1: TTFT 60.70 ms, decode 1111.46 ms, total 1.1722 s
+  run 2: TTFT 59.95 ms, decode 1111.22 ms, total 1.1712 s
+  run 3: TTFT 58.86 ms, decode 1111.23 ms, total 1.1701 s
+  median: TTFT 59.95 ms, TPOT 17.639 ms, total 1.1712 s, 218.58 output tok/s; capture 143 ms; peak 87.51 GiB; vs reference: 1.98x total, 2.03x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph+fkv:
+  run 1: TTFT 59.54 ms, decode 1105.42 ms, total 1.1650 s
+  run 2: TTFT 58.09 ms, decode 1105.33 ms, total 1.1634 s
+  run 3: TTFT 58.05 ms, decode 1105.41 ms, total 1.1635 s
+  median: TTFT 58.09 ms, TPOT 17.546 ms, total 1.1635 s, 220.03 output tok/s; capture 134 ms; peak 87.25 GiB; vs reference: 1.99x total, 2.04x TPOT; tokens: exact match
+
+=== batch=16; prompt=128; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 117.89 ms, decode 2719.76 ms, total 2.8377 s
+  run 2: TTFT 118.25 ms, decode 2719.45 ms, total 2.8377 s
+  run 3: TTFT 118.13 ms, decode 2719.80 ms, total 2.8379 s
+  median: TTFT 118.13 ms, TPOT 43.171 ms, total 2.8377 s, 360.86 output tok/s; capture 0 ms; peak 87.92 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-default+dyn:
+  run 1: TTFT 118.09 ms, decode 2550.40 ms, total 2.6685 s
+  run 2: TTFT 117.77 ms, decode 2550.24 ms, total 2.6680 s
+  run 3: TTFT 117.12 ms, decode 2551.19 ms, total 2.6683 s
+  median: TTFT 117.77 ms, TPOT 40.482 ms, total 2.6683 s, 383.76 output tok/s; capture 0 ms; peak 87.77 GiB; vs reference: 1.06x total, 1.07x TPOT; tokens: exact match
+stock-grouped_mm+graph:
+  run 1: TTFT 119.92 ms, decode 2556.16 ms, total 2.6761 s
+  run 2: TTFT 119.58 ms, decode 2556.17 ms, total 2.6758 s
+  run 3: TTFT 117.92 ms, decode 2555.67 ms, total 2.6736 s
+  median: TTFT 119.58 ms, TPOT 40.574 ms, total 2.6758 s, 382.70 output tok/s; capture 250 ms; peak 87.92 GiB; vs reference: 1.06x total, 1.06x TPOT; tokens: exact match
+stock-grouped_mm+graph+xkv:
+  run 1: TTFT 121.36 ms, decode 2436.61 ms, total 2.5580 s
+  run 2: TTFT 120.38 ms, decode 2436.75 ms, total 2.5571 s
+  run 3: TTFT 120.71 ms, decode 2436.80 ms, total 2.5575 s
+  median: TTFT 120.71 ms, TPOT 38.679 ms, total 2.5575 s, 400.39 output tok/s; capture 237 ms; peak 89.09 GiB; vs reference: 1.11x total, 1.12x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 120.29 ms, decode 1676.95 ms, total 1.7972 s
+  run 2: TTFT 118.96 ms, decode 1676.35 ms, total 1.7953 s
+  run 3: TTFT 118.54 ms, decode 1676.84 ms, total 1.7954 s
+  median: TTFT 118.96 ms, TPOT 26.617 ms, total 1.7954 s, 570.35 output tok/s; capture 204 ms; peak 87.92 GiB; vs reference: 1.58x total, 1.62x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph+xkv:
+  run 1: TTFT 122.86 ms, decode 1555.78 ms, total 1.6786 s
+  run 2: TTFT 120.93 ms, decode 1555.74 ms, total 1.6767 s
+  run 3: TTFT 120.98 ms, decode 1555.89 ms, total 1.6769 s
+  median: TTFT 120.98 ms, TPOT 24.695 ms, total 1.6769 s, 610.66 output tok/s; capture 206 ms; peak 89.09 GiB; vs reference: 1.69x total, 1.75x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph+fkv:
+  run 1: TTFT 120.26 ms, decode 1512.95 ms, total 1.6332 s
+  run 2: TTFT 118.48 ms, decode 1512.88 ms, total 1.6314 s
+  run 3: TTFT 118.53 ms, decode 1512.77 ms, total 1.6313 s
+  median: TTFT 118.53 ms, TPOT 24.014 ms, total 1.6314 s, 627.70 output tok/s; capture 201 ms; peak 87.92 GiB; vs reference: 1.74x total, 1.80x TPOT; tokens: exact match
+
+=== batch=64; prompt=128; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 409.23 ms, decode 3350.92 ms, total 3.7601 s
+  run 2: TTFT 408.45 ms, decode 3352.64 ms, total 3.7611 s
+  run 3: TTFT 408.51 ms, decode 3351.70 ms, total 3.7602 s
+  median: TTFT 408.51 ms, TPOT 53.202 ms, total 3.7602 s, 1089.30 output tok/s; capture 0 ms; peak 90.68 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-default+dyn:
+  run 1: TTFT 411.61 ms, decode 2834.26 ms, total 3.2459 s
+  run 2: TTFT 409.11 ms, decode 2834.26 ms, total 3.2434 s
+  run 3: TTFT 408.59 ms, decode 2834.12 ms, total 3.2427 s
+  median: TTFT 409.11 ms, TPOT 44.988 ms, total 3.2434 s, 1262.88 output tok/s; capture 0 ms; peak 90.12 GiB; vs reference: 1.16x total, 1.18x TPOT; tokens: exact match
+stock-grouped_mm+graph:
+  run 1: TTFT 411.55 ms, decode 3149.93 ms, total 3.5615 s
+  run 2: TTFT 409.32 ms, decode 3149.87 ms, total 3.5592 s
+  run 3: TTFT 408.31 ms, decode 3149.93 ms, total 3.5582 s
+  median: TTFT 409.32 ms, TPOT 49.999 ms, total 3.5592 s, 1150.82 output tok/s; capture 567 ms; peak 90.68 GiB; vs reference: 1.06x total, 1.06x TPOT; tokens: exact match
+stock-grouped_mm+graph+xkv:
+  run 1: TTFT 419.82 ms, decode 2682.98 ms, total 3.1028 s
+  run 2: TTFT 420.42 ms, decode 2682.69 ms, total 3.1031 s
+  run 3: TTFT 420.98 ms, decode 2683.03 ms, total 3.1040 s
+  median: TTFT 420.42 ms, TPOT 42.587 ms, total 3.1031 s, 1319.97 output tok/s; capture 552 ms; peak 95.37 GiB; vs reference: 1.21x total, 1.25x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 414.44 ms, decode 2348.41 ms, total 2.7629 s
+  run 2: TTFT 406.66 ms, decode 2348.62 ms, total 2.7553 s
+  run 3: TTFT 410.71 ms, decode 2349.10 ms, total 2.7598 s
+  median: TTFT 410.71 ms, TPOT 37.280 ms, total 2.7598 s, 1484.16 output tok/s; capture 532 ms; peak 90.68 GiB; vs reference: 1.36x total, 1.43x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph+xkv:
+  run 1: TTFT 429.25 ms, decode 1880.06 ms, total 2.3093 s
+  run 2: TTFT 419.79 ms, decode 1880.56 ms, total 2.3004 s
+  run 3: TTFT 421.70 ms, decode 1880.30 ms, total 2.3020 s
+  median: TTFT 421.70 ms, TPOT 29.846 ms, total 2.3020 s, 1779.32 output tok/s; capture 521 ms; peak 95.37 GiB; vs reference: 1.63x total, 1.78x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph+fkv:
+  run 1: TTFT 415.66 ms, decode 1688.20 ms, total 2.1039 s
+  run 2: TTFT 412.02 ms, decode 1689.25 ms, total 2.1013 s
+  run 3: TTFT 410.56 ms, decode 1689.20 ms, total 2.0998 s
+  median: TTFT 412.02 ms, TPOT 26.813 ms, total 2.1013 s, 1949.30 output tok/s; capture 504 ms; peak 90.68 GiB; vs reference: 1.79x total, 1.98x TPOT; tokens: exact match
+
+=== batch=96; prompt=128; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 611.05 ms, decode 3753.04 ms, total 4.3641 s
+  run 2: TTFT 609.78 ms, decode 3755.87 ms, total 4.3656 s
+  run 3: TTFT 608.26 ms, decode 3752.32 ms, total 4.3606 s
+  median: TTFT 609.78 ms, TPOT 59.572 ms, total 4.3641 s, 1407.85 output tok/s; capture 0 ms; peak 92.53 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-default+dyn:
+  run 1: TTFT 608.67 ms, decode 2997.53 ms, total 3.6062 s
+  run 2: TTFT 611.93 ms, decode 2995.75 ms, total 3.6077 s
+  run 3: TTFT 608.82 ms, decode 2998.36 ms, total 3.6072 s
+  median: TTFT 608.82 ms, TPOT 47.580 ms, total 3.6072 s, 1703.27 output tok/s; capture 0 ms; peak 91.69 GiB; vs reference: 1.21x total, 1.25x TPOT; tokens: exact match
+stock-grouped_mm+graph:
+  run 1: TTFT 609.61 ms, decode 3564.95 ms, total 4.1746 s
+  run 2: TTFT 608.85 ms, decode 3561.62 ms, total 4.1705 s
+  run 3: TTFT 607.87 ms, decode 3565.61 ms, total 4.1735 s
+  median: TTFT 608.85 ms, TPOT 56.586 ms, total 4.1735 s, 1472.15 output tok/s; capture 780 ms; peak 92.53 GiB; vs reference: 1.05x total, 1.05x TPOT; tokens: exact match
+stock-grouped_mm+graph+xkv:
+  run 1: TTFT 627.92 ms, decode 2866.33 ms, total 3.4943 s
+  run 2: TTFT 629.84 ms, decode 2866.95 ms, total 3.4968 s
+  run 3: TTFT 630.86 ms, decode 2867.63 ms, total 3.4985 s
+  median: TTFT 629.84 ms, TPOT 45.507 ms, total 3.4968 s, 1757.04 output tok/s; capture 768 ms; peak 99.56 GiB; vs reference: 1.25x total, 1.31x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 624.16 ms, decode 2735.58 ms, total 3.3597 s
+  run 2: TTFT 611.29 ms, decode 2738.22 ms, total 3.3495 s
+  run 3: TTFT 608.68 ms, decode 2736.43 ms, total 3.3451 s
+  median: TTFT 611.29 ms, TPOT 43.435 ms, total 3.3495 s, 1834.30 output tok/s; capture 742 ms; peak 92.53 GiB; vs reference: 1.30x total, 1.37x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph+xkv:
+  run 1: TTFT 627.69 ms, decode 2035.34 ms, total 2.6630 s
+  run 2: TTFT 627.92 ms, decode 2035.47 ms, total 2.6634 s
+  run 3: TTFT 641.76 ms, decode 2035.90 ms, total 2.6777 s
+  median: TTFT 627.92 ms, TPOT 32.309 ms, total 2.6634 s, 2306.83 output tok/s; capture 741 ms; peak 99.56 GiB; vs reference: 1.64x total, 1.84x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph+fkv:
+  run 1: TTFT 622.81 ms, decode 1752.12 ms, total 2.3749 s
+  run 2: TTFT 631.08 ms, decode 1754.73 ms, total 2.3858 s
+  run 3: TTFT 622.39 ms, decode 1753.87 ms, total 2.3763 s
+  median: TTFT 622.81 ms, TPOT 27.839 ms, total 2.3763 s, 2585.58 output tok/s; capture 708 ms; peak 92.53 GiB; vs reference: 1.84x total, 2.14x TPOT; tokens: exact match
+
+=== batch=128; prompt=128; new tokens=64; repeats=3 ===
+stock-default:
+  run 1: TTFT 824.34 ms, decode 4088.67 ms, total 4.9130 s
+  run 2: TTFT 824.51 ms, decode 4089.42 ms, total 4.9139 s
+  run 3: TTFT 821.18 ms, decode 4087.54 ms, total 4.9087 s
+  median: TTFT 824.34 ms, TPOT 64.900 ms, total 4.9130 s, 1667.41 output tok/s; capture 0 ms; peak 94.38 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-default+dyn:
+  run 1: TTFT 822.31 ms, decode 3104.13 ms, total 3.9264 s
+  run 2: TTFT 823.73 ms, decode 3105.05 ms, total 3.9288 s
+  run 3: TTFT 820.33 ms, decode 3101.67 ms, total 3.9220 s
+  median: TTFT 822.31 ms, TPOT 49.272 ms, total 3.9264 s, 2086.36 output tok/s; capture 0 ms; peak 93.25 GiB; vs reference: 1.25x total, 1.32x TPOT; tokens: exact match
+stock-grouped_mm+graph:
+  run 1: TTFT 806.94 ms, decode 3901.47 ms, total 4.7084 s
+  run 2: TTFT 822.69 ms, decode 3907.45 ms, total 4.7301 s
+  run 3: TTFT 822.47 ms, decode 3899.83 ms, total 4.7223 s
+  median: TTFT 822.47 ms, TPOT 61.928 ms, total 4.7223 s, 1734.75 output tok/s; capture 1016 ms; peak 94.38 GiB; vs reference: 1.04x total, 1.05x TPOT; tokens: exact match
+stock-grouped_mm+graph+xkv:
+  run 1: TTFT 836.94 ms, decode 2977.33 ms, total 3.8143 s
+  run 2: TTFT 847.46 ms, decode 2972.97 ms, total 3.8204 s
+  run 3: TTFT 848.22 ms, decode 2975.27 ms, total 3.8235 s
+  median: TTFT 847.46 ms, TPOT 47.226 ms, total 3.8204 s, 2144.27 output tok/s; capture 1002 ms; peak 103.75 GiB; vs reference: 1.29x total, 1.37x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph:
+  run 1: TTFT 807.66 ms, decode 3152.31 ms, total 3.9600 s
+  run 2: TTFT 821.51 ms, decode 3150.70 ms, total 3.9722 s
+  run 3: TTFT 830.37 ms, decode 3147.64 ms, total 3.9780 s
+  median: TTFT 821.51 ms, TPOT 50.011 ms, total 3.9722 s, 2062.33 output tok/s; capture 989 ms; peak 94.38 GiB; vs reference: 1.24x total, 1.30x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph+xkv:
+  run 1: TTFT 833.93 ms, decode 2225.83 ms, total 3.0598 s
+  run 2: TTFT 855.78 ms, decode 2219.46 ms, total 3.0752 s
+  run 3: TTFT 853.99 ms, decode 2219.14 ms, total 3.0731 s
+  median: TTFT 853.99 ms, TPOT 35.230 ms, total 3.0731 s, 2665.69 output tok/s; capture 980 ms; peak 103.75 GiB; vs reference: 1.60x total, 1.84x TPOT; tokens: exact match
+hybrid@adaptive-all-fused/128+graph+fkv:
+  run 1: TTFT 815.13 ms, decode 1854.97 ms, total 2.6701 s
+  run 2: TTFT 838.33 ms, decode 1843.24 ms, total 2.6816 s
+  run 3: TTFT 841.49 ms, decode 1842.65 ms, total 2.6841 s
+  median: TTFT 838.33 ms, TPOT 29.258 ms, total 2.6816 s, 3054.93 output tok/s; capture 938 ms; peak 94.38 GiB; vs reference: 1.83x total, 2.22x TPOT; tokens: exact match
+
+Saved logs/kvexp_26981673/speed_efficient_p128_r3.csv

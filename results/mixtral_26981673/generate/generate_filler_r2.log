@@ -1,0 +1,57 @@
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:49,  5.78it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:16, 16.71it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:13, 20.33it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 21.21it/s]Loading weights:  13%|█▎        | 39/291 [00:01<00:11, 22.42it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.44it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:09, 23.51it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.86it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.61it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:09, 22.75it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.37it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 23.32it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.53it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.59it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.66it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.76it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.13it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 23.72it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 22.66it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 24.27it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 24.15it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 24.10it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.19it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.45it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 22.15it/s]Loading weights:  78%|███████▊  | 228/291 [00:10<00:03, 19.20it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:03, 17.64it/s]Loading weights:  85%|████████▍ | 246/291 [00:11<00:02, 16.62it/s]Loading weights:  88%|████████▊ | 255/291 [00:12<00:02, 15.53it/s]Loading weights:  91%|█████████ | 264/291 [00:12<00:01, 15.43it/s]Loading weights:  94%|█████████▍| 273/291 [00:13<00:01, 14.77it/s]Loading weights:  95%|█████████▍| 275/291 [00:13<00:01, 15.10it/s]Loading weights:  97%|█████████▋| 282/291 [00:13<00:00, 14.72it/s]Loading weights: 100%|██████████| 291/291 [00:13<00:00, 20.79it/s]
+torch 2.15.0+cu134, transformers 5.22.2, NVIDIA H200, experts {'': 'grouped_mm'}
+b1 generate: 29.059 ms/token, first token 45.2 ms, peak 87.67 GiB, sequences equal to the first implementation 1/1
+b1 generate+grouped: 36.515 ms/token, first token 44.9 ms, peak 87.05 GiB, sequences equal to the first implementation 1/1
+b1 generate+sonicmoe: 52.221 ms/token, first token 58.5 ms, peak 87.25 GiB, sequences equal to the first implementation 1/1
+b1 generate+moehotspot: 26.992 ms/token, first token 31.8 ms, peak 87.05 GiB, sequences equal to the first implementation 1/1
+b1 moehotspot: 10.664 ms/token, first token 44.3 ms, peak 87.05 GiB, sequences equal to the first implementation 1/1
+b1 moehotspot+fkv: 10.621 ms/token, first token 45.0 ms, peak 87.05 GiB, sequences equal to the first implementation 1/1
+b2 generate: 38.853 ms/token, first token 46.0 ms, peak 88.35 GiB, sequences equal to the first implementation 2/2
+b2 generate+grouped: 35.001 ms/token, first token 45.5 ms, peak 87.09 GiB, sequences equal to the first implementation 2/2
+b2 generate+sonicmoe: 53.732 ms/token, first token 55.9 ms, peak 87.07 GiB, sequences equal to the first implementation 1/2
+b2 generate+moehotspot: 26.795 ms/token, first token 45.4 ms, peak 87.09 GiB, sequences equal to the first implementation 2/2
+b2 moehotspot: 14.504 ms/token, first token 59.1 ms, peak 87.11 GiB, sequences equal to the first implementation 2/2
+b2 moehotspot+fkv: 14.333 ms/token, first token 58.5 ms, peak 87.11 GiB, sequences equal to the first implementation 1/2
+b4 generate: 66.416 ms/token, first token 59.9 ms, peak 89.73 GiB, sequences equal to the first implementation 4/4
+b4 generate+grouped: 36.885 ms/token, first token 59.4 ms, peak 87.19 GiB, sequences equal to the first implementation 4/4
+b4 generate+sonicmoe: 53.335 ms/token, first token 54.1 ms, peak 87.13 GiB, sequences equal to the first implementation 3/4
+b4 generate+moehotspot: 28.963 ms/token, first token 59.3 ms, peak 87.19 GiB, sequences equal to the first implementation 4/4
+b4 moehotspot: 18.819 ms/token, first token 72.2 ms, peak 87.25 GiB, sequences equal to the first implementation 4/4
+b4 moehotspot+fkv: 18.578 ms/token, first token 72.9 ms, peak 87.25 GiB, sequences equal to the first implementation 3/4
+b8 generate: 123.906 ms/token, first token 73.4 ms, peak 92.43 GiB, sequences equal to the first implementation 8/8
+b8 generate+grouped: 38.170 ms/token, first token 72.9 ms, peak 87.38 GiB, sequences equal to the first implementation 5/8
+b8 generate+sonicmoe: 53.580 ms/token, first token 67.4 ms, peak 87.23 GiB, sequences equal to the first implementation 8/8
+b8 generate+moehotspot: 28.674 ms/token, first token 72.6 ms, peak 87.38 GiB, sequences equal to the first implementation 6/8
+b8 moehotspot: 23.526 ms/token, first token 84.5 ms, peak 87.46 GiB, sequences equal to the first implementation 8/8
+b8 moehotspot+fkv: 22.486 ms/token, first token 82.7 ms, peak 87.46 GiB, sequences equal to the first implementation 6/8
+b16 generate: 240.449 ms/token, first token 120.2 ms, peak 97.87 GiB, sequences equal to the first implementation 16/16
+b16 generate+grouped: 41.258 ms/token, first token 119.3 ms, peak 87.77 GiB, sequences equal to the first implementation 7/16
+b16 generate+sonicmoe: 55.689 ms/token, first token 107.3 ms, peak 87.46 GiB, sequences equal to the first implementation 5/16
+b16 generate+moehotspot: 28.985 ms/token, first token 119.1 ms, peak 87.77 GiB, sequences equal to the first implementation 9/16
+b16 moehotspot: 26.691 ms/token, first token 125.6 ms, peak 87.92 GiB, sequences equal to the first implementation 8/16
+b16 moehotspot+fkv: 24.648 ms/token, first token 124.8 ms, peak 87.92 GiB, sequences equal to the first implementation 10/16
+b32 generate: 466.327 ms/token, first token 216.4 ms, peak 108.75 GiB, sequences equal to the first implementation 32/32
+b32 generate+grouped: 42.426 ms/token, first token 216.5 ms, peak 88.56 GiB, sequences equal to the first implementation 27/32
+b32 generate+sonicmoe: 53.771 ms/token, first token 192.6 ms, peak 87.93 GiB, sequences equal to the first implementation 17/32
+b32 generate+moehotspot: 29.317 ms/token, first token 217.5 ms, peak 88.56 GiB, sequences equal to the first implementation 25/32
+b32 moehotspot: 31.025 ms/token, first token 217.8 ms, peak 88.84 GiB, sequences equal to the first implementation 28/32
+b32 moehotspot+fkv: 26.694 ms/token, first token 220.0 ms, peak 88.84 GiB, sequences equal to the first implementation 23/32
+b64 generate: 931.831 ms/token, first token 410.6 ms, peak 130.51 GiB, sequences equal to the first implementation 64/64
+b64 generate+grouped: 43.171 ms/token, first token 410.5 ms, peak 90.12 GiB, sequences equal to the first implementation 39/64
+b64 generate+sonicmoe: 55.794 ms/token, first token 376.4 ms, peak 88.87 GiB, sequences equal to the first implementation 36/64
+b64 generate+moehotspot: 30.738 ms/token, first token 413.6 ms, peak 90.12 GiB, sequences equal to the first implementation 44/64
+b64 moehotspot: 36.218 ms/token, first token 411.7 ms, peak 90.68 GiB, sequences equal to the first implementation 42/64
+b64 moehotspot+fkv: 27.757 ms/token, first token 412.5 ms, peak 90.68 GiB, sequences equal to the first implementation 39/64
+b96 generate: FAILED OutOfMemoryError: CUDA out of memory. Tried to allocate 21.00 GiB. GPU 0 has a total capacity of 139.81 GiB of which 5.64 GiB is free. Including non-PyTorch memory, this process has 134.16 GiB memory in use. Of the all
+b96 generate+grouped: 44.923 ms/token, first token 609.2 ms, peak 91.69 GiB, sequences equal to the first implementation 96/96
+b96 generate+sonicmoe: 54.203 ms/token, first token 555.7 ms, peak 89.81 GiB, sequences equal to the first implementation 52/96
+b96 generate+moehotspot: 31.218 ms/token, first token 615.1 ms, peak 91.69 GiB, sequences equal to the first implementation 70/96
+b96 moehotspot: 41.195 ms/token, first token 614.0 ms, peak 92.53 GiB, sequences equal to the first implementation 66/96
+b96 moehotspot+fkv: 28.453 ms/token, first token 624.3 ms, peak 92.53 GiB, sequences equal to the first implementation 65/96
+b128 generate: FAILED OutOfMemoryError: CUDA out of memory. Tried to allocate 56.00 GiB. GPU 0 has a total capacity of 139.81 GiB of which 47.64 GiB is free. Including non-PyTorch memory, this process has 92.17 GiB memory in use. Of the all
+b128 generate+grouped: 44.773 ms/token, first token 820.2 ms, peak 93.25 GiB, sequences equal to the first implementation 128/128
+b128 generate+sonicmoe: 54.015 ms/token, first token 734.5 ms, peak 90.75 GiB, sequences equal to the first implementation 63/128
+b128 generate+moehotspot: 32.171 ms/token, first token 831.3 ms, peak 93.25 GiB, sequences equal to the first implementation 89/128
+b128 moehotspot: 46.496 ms/token, first token 832.7 ms, peak 94.38 GiB, sequences equal to the first implementation 80/128
+b128 moehotspot+fkv: 29.703 ms/token, first token 840.4 ms, peak 94.38 GiB, sequences equal to the first implementation 81/128
+Saved logs/generate_26981673/generate_filler_r2.csv

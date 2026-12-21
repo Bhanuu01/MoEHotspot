@@ -76,7 +76,7 @@ Our contributions are:
   \item \textbf{Exactness at no cost in speed.} \texttt{patch\_invariant} gives the same bits in one pass, in decoding
   and in any batch tested: 0 differing tokens in more than 1.1 million sampled tokens on each model. On an H200 exact
   decoding is faster than stock's inexact decoding, scoring costs at most 12\%, and RL steps take 9 to 13\% less time.
-  \item \textbf{Triton expert kernels that match stock bit for bit} (0 differences in 73,408 stress cases), used with a CUDA
+  \item \textbf{Triton expert kernels that match stock bit for bit} (0 differences in 121,664 stress cases), used with a CUDA
   graph and a ``folded'' KV cache: 1.54 to 4.93\x\ faster decoding than stock on an H200, up to 6.12\x\ with long outputs,
   and 0.26 to 0.84\x\ the energy per token.
   \item \textbf{A measured answer on training.} In 64 GRPO runs with designs fixed before the runs (two objectives,
@@ -140,8 +140,7 @@ is closest to our work: it builds a bit-equal sampler and trainer for Qwen3-30B-
 training without it degrades. None of these papers switches operations one at a time to find the cause, and none reports
 that the cause depends on the GPU type. VeXact gives no number for its cost.
 
-\paragraph{MoE kernels.} MegaBlocks~\citep{gale2023megablocks}, vLLM's fused MoE kernels~\citep{kwon2023vllm} and SonicMoE
-aim at speed for training or serving; none reproduces the bits of Transformers' own expert layer. We write ours in
+\paragraph{MoE kernels.} MegaBlocks~\citep{gale2023megablocks}, vLLM's fused MoE kernels~\citep{kwon2023vllm} and SonicMoE~\citep{guo2026sonicmoe} aim at speed for training or serving; none reproduces the bits of Transformers' own expert layer. We write ours in
 Triton~\citep{tillet2019triton}.
 
 \section{Method}
@@ -208,7 +207,7 @@ garbage collector could free an old Triton kernel while a decode step was being 
 invalid. Recording now runs with the collector off.
 
 \paragraph{Fair comparisons and corrections.} Each speed result is against the faster of stock's two expert methods, and
-SonicMoE and vLLM ran with their own tuning, checked on every call. Speed numbers are medians of 3 processes. What each
+SonicMoE and vLLM ran with their own tuning, checked on every call. Speed numbers are medians of 3 processes (L40S: the first process, as its node slowed down). What each
 experiment had to show was written down before it ran. When a later check found an error in an earlier number, the log
 records the correction in a section of its own (six such sections), and a final audit recomputed every table from the raw
 files.
@@ -246,12 +245,12 @@ their mean error against an FP64 computation is the same as stock's.
 \paragraph{At scale.} We ran a sampler that adds and removes sequences while it runs (up to 128 at once, temperature 1)
 and scored its output in shuffled one-pass batches. Prompts came from GSM8K, HumanEval and CNN/DailyMail, with sequences
 up to 8,104 tokens. Over 1,241,205 (OLMoE), 1,159,141 (Mixtral) and 1,298,125 (Qwen3) sampled tokens, no log-prob, output
-logit or router logit differed. With stock, the logits of 97 to 100\% of the tokens differ. Stock's difference is small on average (0.002 to 0.025 in the top token's log-prob) but reaches 2.9 for single tokens.
+logit or router logit differed. With stock, the logits of 97 to 100\% of the tokens differ. Stock's difference is small on average (0.002 to 0.025 in the top token's log-prob) but reaches 2.9 for single tokens, and 5.0 with the prompt in two chunks.
 
 \begin{table}[t]
   \caption{The cause on an H200. Each row switches some operations of the one pass to decoding's arithmetic (one
   sequence at a time, 64 GSM8K sequences per model) and gives the mean log-prob difference that remains, relative to stock's
-  one pass; \textbf{0} means all 64 sequences are bit-equal to decoding. The widest 95\% interval is 0.41 [0.33, 0.51].}
+  one pass; \textbf{0} means all 64 sequences are bit-equal to decoding. The 95\% intervals are at most $\pm$0.1 wide, for example 0.41 [0.33, 0.51].}
   \label{tab:cause}
   \centering
   \small
@@ -260,7 +259,7 @@ logit or router logit differed. With stock, the logits of 97 to 100\% of the tok
     switched to decode arithmetic & Mixtral & Qwen3 & OLMoE \\
     \midrule
     nothing (stock one pass) & 1.00 & 1.00 & 1.00 \\
-    attention kernel, router or experts, each alone or in pairs & 1.00 & 1.00 & 1.00 \\
+    attention kernel, router or experts, in any combination & 1.00 & 1.00 & 1.00 \\
     attention projections alone (q, k, v, output) & 0.41 & 0.55 & 1.00 \\
     RMSNorm alone & 1.00 & 0.97 & \textbf{0} \\
     attention projections and RMSNorm & \textbf{0} & \textbf{0} & \textbf{0} \\
@@ -273,7 +272,7 @@ logit or router logit differed. With stock, the logits of 97 to 100\% of the tok
 \end{table}
 
 \paragraph{Cause.} Table~\ref{tab:cause} shows the breakdown. Switching the attention kernel, the router or the experts
-changes nothing, alone or in pairs. The attention projections and RMSNorm together remove the whole difference on every
+changes nothing, alone or in any combination. The attention projections and RMSNorm together remove the whole difference on every
 model; on Mixtral and Qwen3, leaving either one out of the full set leaves 0.41 to 1.00 of it. On Mixtral the two causes hide each other: the
 projections alone leave 0.41 of the difference and RMSNorm alone all of it, so a one-at-a-time test would miss RMSNorm. On
 Qwen3 only the output projection matters (alone 0.55, as all four); on Mixtral q, k, v alone leave 0.71 and the output
@@ -314,8 +313,7 @@ A100 and 3.40 to 16.79\x\ on an L40S.
 \subsection{The expert kernels match stock, and decoding is faster}
 
 \paragraph{Exactness against stock.} In stress tests over every row count the kernels take, and over inputs with
-cancellation, subnormal numbers, Inf and NaN, 0 of 40,640 expert calls on Mixtral, 0 of 18,624 on Qwen3 and 0 of 14,144 on
-OLMoE differ from stock in any bit. With one attention backend pinned, whole-model decoding gives stock's tokens in all 36
+cancellation, subnormal numbers, Inf and NaN, 0 of 40,576 expert calls on Mixtral, 0 of 18,624 on Qwen3 and 0 of 14,144 on OLMoE differ from stock in any bit (0 of 121,664 with the larger calls). A row also keeps its bits in any batch of 2 to 128 (0 of 2,880 placements). With one attention backend pinned, whole-model decoding gives stock's tokens in all 36
 Mixtral runs (batch 1 to 128, prompts of 128 to 8,192 tokens). Of SonicMoE's and vLLM's kernels, none matched stock on any of
 162 real decode calls; ours matched on all 162.
 
@@ -344,7 +342,7 @@ Mixtral runs (batch 1 to 128, prompts of 128 to 8,192 tokens). Of SonicMoE's and
     \end{tabular}
     \vspace{4pt}
     \captionof{table}{OLMoE decoding on five GPU types: fastest stock \texttt{generate()} divided by
-    \texttt{moehotspot.generate}, per token after the first.}
+    \texttt{moehotspot.generate}, per token after the first; L40S: first process.}
     \label{tab:gpus}
   \end{minipage}
 \end{figure}
@@ -358,7 +356,7 @@ attention over the growing cache takes a larger share. Table~\ref{tab:gpus} show
 
 \paragraph{Where the gain comes from.} We measured three parts separately. The CUDA graph gives most of the gain at batch 1
 (on Qwen3, 60.31 to 10.14\,ms per token without our kernels). The expert kernels add 1.28 to 1.60\x\ over stock's experts in
-the same graph on Mixtral; at batch 4 to 64 they read expert weights at an estimated 84 to 85\% of the GPU's peak memory
+the same graph on Mixtral; at batch 1 to 64 they read expert weights at an estimated 84 to 85\% of the GPU's peak memory
 bandwidth, against 42 to 52\% for stock. The folded KV cache matters at large batches: on Mixtral with 512-token prompts at
 batch 128 it takes a step from 88.28 to 31.54\,ms.
 
@@ -367,8 +365,9 @@ fastest stock \texttt{generate()} (folded cache on Mixtral and Qwen3). With the 
 takes more energy than stock at large batches: 1.18\x\ and 1.46\x\ on Qwen3 at batch 64 and 128, 1.10\x\ on Mixtral at batch 128.
 
 \paragraph{Against vLLM.} The vLLM engine is faster end to end at every point we measured: ours takes 1.07 to 1.29\x\ vLLM's time
-per token on Mixtral and 1.78 to 2.21\x\ on Qwen3, with the folded cache. Per expert layer, our kernels are within 5\% of
-vLLM's on Mixtral (174 against 178\,$\mu$s at batch 1), while SonicMoE takes 1.6 to 2.7\x\ our time up to batch 32. On Qwen3,
+per token on Mixtral and 1.78 to 2.21\x\ on Qwen3, with the folded cache. Per expert layer on Mixtral, our kernels are faster than vLLM's up to batch 32 (174 against 178\,$\mu$s at batch 1) and
+within 5\% above; vLLM's batch-invariant kernel takes 1.24 to 1.87\x\ our time. SonicMoE is slower than ours at every batch
+(1.6 to 2.7\x\ our time up to batch 32). On Qwen3,
 vLLM's kernels are faster at most batch sizes. vLLM does not give the bits of a Transformers trainer: its batch-invariant mode matches the Transformers one pass for only 1.5\%, 47\% and 59\% of the
 log-probs (OLMoE, Mixtral, Qwen3). Our exact sampler reaches 0.58 to 1.09\x\ the throughput of vLLM's batch-invariant mode.
 
@@ -390,29 +389,28 @@ Figure~\ref{fig:training} shows the results. With the clipped objective (four up
 the variants differ in where the old log-probs come from. Stock goes from 45.0\% to 52.0\%; with exact log-probs from the
 sampler the model goes from 44.1\% to 52.1\%, a difference of +0.1 points [$-1.9$, +2.2]. With one update per batch the
 exact variant ends at 54.4\% against 54.3\% for stock. Replaying expert choices (R3) and importance correction show no gain either.
-In both experiments every token's log-prob was equal between sampler and trainer with \texttt{patch\_invariant} (4.1 and
-14.3 million tokens checked), against 23 to 28\% with stock.
+In both experiments every token's log-prob was equal between sampler and trainer with \texttt{patch\_invariant} (4.1 and 14.3 million tokens checked; 55.6 million over all training runs), against 23 to 28\% with stock.
 
 Three more experiments with 3 seeds each show no benefit. At a learning rate of $3\times10^{-6}$, the difference is +0.05
-points; at $10^{-5}$ both collapse in every seed, so exact log-probs do not protect against a learning rate that is too high. With answers of up to 1,024 tokens the difference is
-+0.28 points. With vLLM as the sampler, as in common RL frameworks, the mean log-prob gap rises from 0.010 to 0.016, and
+points; at $10^{-5}$ both collapse in every seed, so exactness does not protect against too high a learning rate. With answers of up to 1,024 tokens the difference is
++0.28 points. With vLLM as the sampler, the mean log-prob gap rises from 0.010 to 0.016, and
 the final accuracy is still within 0.4 points of both other variants.
 
-\paragraph{Why the mismatch likely does not matter here.} The likely reason is its size. Before any update, stock's mismatch puts
+\paragraph{Why the mismatch likely does not matter: its size.} Before any update, stock's mismatch puts
 about 1\% of the tokens outside the clip range (0.94 to 0.99\%); the policy's own updates within one batch move 1.3 to
 1.6\% of the tokens out of it. The clip already absorbs changes of this size, so removing the smaller one changes little. The exact path did save time: a step took 13\% less with the clipped objective (5.22 against 6.02\,s), half of it from
-not recomputing the old log-probs, and 9\% less with one update (4.65 against 5.09\,s), from faster sampling.
+not recomputing the old log-probs, and 9\% less with one update (4.65 against 5.09\,s), from faster sampling; it was faster in all 19 paired runs.
 
 \section{Conclusion}
 
 The mismatch of MoE models in Transformers has a precise cause: two operations on an H200, the attention
 projections and RMSNorm, plus the expert layer on A100 and L40S GPUs. Replacing them removes the mismatch completely,
 0 differing tokens in 3.7 million, and on an H200 it costs nothing: exact decoding is faster than stock's inexact decoding,
-and RL steps take 9 to 13\% less time. Our bit-exact kernels decode 1.5 to 4.9\x\ faster than stock with less energy. In 64 training runs the mismatch did not change accuracy, likely because it is smaller than the policy's own change within a batch; whether that holds for larger models is the main open question.
+and RL steps take 9 to 13\% less time. Our bit-exact kernels decode 1.5 to 4.9\x\ faster than stock, with less energy per token when the KV cache is not copied. In 64 training runs the mismatch did not change accuracy, likely because it is smaller than the policy's own change within a batch; whether that holds for larger models is the main open question.
 
 \paragraph{Limitations.} The training study uses one small model (OLMoE-1B-7B), 200 steps and one task; it cannot rule out
 effects smaller than its intervals or effects at larger scale, where R3 and VeXact report collapse. Equal bits need the same software versions and GPUs of one group on both sides; on an A100 or L40S long inputs become up
-to 8\x\ and 17\x\ slower. Prefill is not accelerated, and the vLLM engine remains faster end to end.
+to 8\x\ and 17\x\ slower. Prefill is not accelerated.
 
 \bibliographystyle{unsrtnat}
 \bibliography{references}

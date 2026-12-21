@@ -1,0 +1,19 @@
+vllm 0.35.0, torch 2.14.0+cu130, NVIDIA H200
+2026-12-18 22:08:12,391 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+[AutoTuner]: Tuning CuteDslFusedMoE::run_moe_sm90::Swiglu:   0%|          | 0/2 [00:00<?, ?profile/s][AutoTuner]: Tuning CuteDslFusedMoE::run_moe_sm90::Swiglu:  50%|█████     | 1/2 [00:19<00:19, 19.31s/profile][AutoTuner]: Tuning CuteDslFusedMoE::run_moe_sm90::Swiglu: 100%|██████████| 2/2 [00:19<00:00,  8.26s/profile][AutoTuner]: Tuning CuteDslFusedMoE::run_moe_sm90::Swiglu: 100%|██████████| 2/2 [00:19<00:00,  9.92s/profile]
+2026-12-18 22:08:33,954 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+2026-12-18 22:08:35,436 - INFO - autotune_cache.py:664 - flashinfer.jit: [Autotuner]: Preloaded 44/44 managed cache entries into memory
+2026-12-18 22:08:35,436 - INFO - autotuner.py:2990 - flashinfer.jit: [Autotuner]: Config cache hit for CuteDslFusedMoE::run_moe_sm90::Swiglu (runner=CuteDslFusedMoESm90Runner, source=managed cache)
+b1 layer 15 vllm-triton: 184.4 us (184.4-184.4), equal to stock False, error 3.2e-03
+b1 layer 15 vllm-cutedsl-untuned: 212.8 us (212.8-212.8), equal to stock False, error 4.7e-03
+b1 layer 15 vllm-cutedsl-engine: 179.7 us (179.7-179.7), equal to stock False, error 4.7e-03
+b1 layer 15 vllm-cutedsl-tuned: 179.6 us (179.6-179.6), equal to stock False, error 4.7e-03
+2026-12-18 22:08:36,094 - INFO - autotuner.py:1260 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+2026-12-18 22:08:36,096 - INFO - autotuner.py:1286 - flashinfer.jit: [Autotuner]: Autotuning process ends
+b16 layer 15 vllm-triton: 582.3 us (582.3-582.3), equal to stock False, error 3.2e-03
+b16 layer 15 vllm-cutedsl-untuned: 750.5 us (750.5-750.5), equal to stock False, error 4.6e-03
+b16 layer 15 vllm-cutedsl-engine: 599.0 us (599.0-599.0), equal to stock False, error 4.6e-03
+b16 layer 15 vllm-cutedsl-tuned: 598.8 us (598.8-598.8), equal to stock False, error 4.6e-03
+vllm-cutedsl-engine: 10 lookups found a tuned setting, 0 did not
+vllm-cutedsl-tuned: 10 lookups found a tuned setting, 0 did not
+Saved logs/fair_27138100/gate/vllm.json

@@ -2641,7 +2641,7 @@ Same allocation, 26412093, script `42_energy` (63 min). Setup:
 - J/token = mean W × decode time / generated tokens.
 - Idle-subtracted J/token = J/token × (1 − idle W / mean W). Idle is the median of 12 readings taken before the model loads: 119.2 W (range 118.3-119.8).
 - Points: prompt 128 × batch 1, 2, 4, 16, 64, 128; prompt 512 × batch 8; prompt 1024 × batch 1, 4.
-- Files: `results/archive/refresh_26412093/energy.md` and `refresh_energy_*.csv`; figure `results/archive/plots/refresh_energy_h200.png`.
+- Files: `results/archive/refresh_26412093/energy.md`, and `results/refresh_26412093/refresh_energy_*.csv` [166: path corrected]; figure `results/archive/plots/refresh_energy_h200.png`.
 
 | prompt | batch | impl | n | decode J/token median (min-max) | mean W | TPOT ms | J/token vs stock | vs stock+graph | tokens match stock | idle-subtracted J/token | idle-subtracted vs stock |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -2938,7 +2938,7 @@ Same allocation, 26412093, script `48b_energy_ext` (02:53-04:22 UTC, 89 min). Sa
 - New points: prompt 128 × batch 8, 32, 96; prompt 512 × batch 1, 2, 4, 16; prompt 1024 × batch 2, 8, 16; prompt 2048 × batch 1, 2, 4, 8. No errors.
 - Merged with §108 into one table covering all 23 points of §107.
 - Idle power is the median of all 24 readings taken before model load: 118.9 W (118.3-119.9). §108's idle-subtracted values used the median of its first 12 readings (119.2 W), so this table supersedes them; the change is at most 0.01x.
-- Files: `results/archive/refresh_26412093/energy_all.md`, `refresh_energy_*.csv`, `refresh_energyext_*.csv`, `48b_energy_ext_26412093.out`; figure `results/plots/refresh_energy_all_h200.png`.
+- Files: `results/archive/refresh_26412093/energy_all.md`, and in `results/refresh_26412093/` [166: path corrected] `refresh_energy_*.csv`, `refresh_energyext_*.csv`, `48b_energy_ext_26412093.out`; figure `results/plots/refresh_energy_all_h200.png`.
 
 | prompt | batch | impl | n | decode J/token median (min-max) | mean W | TPOT ms | J/token vs stock | vs stock+graph | tokens match stock | idle-subtracted J/token | idle-subtracted vs stock |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -3206,7 +3206,7 @@ MoE backend(s): auto. Not measured (vLLM): p32768 b1.
 
 Findings:
 - **Decode time:** vLLM is faster than ours at every point. Ours/vLLM time:
-  - prompt 128: 1.13-1.85x at batch 1-128;
+  - prompt 128: 1.13-1.85x at batch 1-128 [166: 1.13-1.75x with the route sort of section 121, which replaced the rows at batch 96 and 128 here: ours 40.47 and 45.85 ms, and 77.61 ms at prompt 512, batch 128 (2.76x)];
   - prompt 512-2048: 1.12-2.93x;
   - prompt 8192: 1.85-3.17x.
   The gap is smallest at batch 1-16 and grows with batch and prompt length.
@@ -3519,7 +3519,7 @@ Findings:
 
 ## 123. Bandwidth and energy per GB of expert weights, per kernel path (no GPU; from sections 103, 110, 118)
 
-Owner's request 2026-12-13 ("lets do G and E now", item G of `reports/MoEHotspot novel extensions.md`). No new measurement: `tools/roofline.py` combines existing raw files.
+Owner's request 2026-12-13 ("lets do G and E now", item G of the owner's notes, not in the repository). No new measurement: `tools/roofline.py` combines existing raw files.
 - Inputs:
   - §110 `results/refresh_26412093/refresh_layer_energy_26412093.csv`: time and energy per real MoE call (median of 3 energy runs), stock grouped_mm, our final kernels and vLLM `fused_experts`, layers 0/15/31, with idle power. Median over the three layers here.
   - §103 `results/profile_26392424/profile_26392424.out`: experts touched per layer (32-layer average) at prompt 128 × batch 1/4/16/64.
@@ -3569,7 +3569,7 @@ Findings:
 
 ## 124. Lossless compressibility of Mixtral's BF16 weights (CPU only)
 
-Owner's request 2026-12-13 (item E of `reports/MoEHotspot novel extensions.md`: measure first, the compressed-weight kernel is future work). CPU-only job 26520351 (`jobs/queue4/80_weight_entropy.sbatch`, partition cpu_short, 16 cores, 9 min 18 s, COMPLETED). Script `tools/weight_entropy.py` reads all 19 safetensors files of `/scratch/$USER/models/Mixtral-8x7B-Instruct-v0.1` (995 tensors, 46.7 B weights, all BF16). Table by `tools/weight_entropy_report.py`.
+Owner's request 2026-12-13 (item E of the owner's notes, not in the repository: measure first, the compressed-weight kernel is future work). CPU-only job 26520351 (`jobs/queue4/80_weight_entropy.sbatch`, partition cpu_short, 16 cores, 9 min 18 s, COMPLETED). Script `tools/weight_entropy.py` reads all 19 safetensors files of `/scratch/$USER/models/Mixtral-8x7B-Instruct-v0.1` (995 tensors, 46.7 B weights, all BF16). Table by `tools/weight_entropy_report.py`.
 - Per tensor type it counts exact histograms of the exponent (8 bits) and of sign+mantissa (8 bits).
 - It reports:
   - Shannon entropy of each field;
@@ -3723,8 +3723,8 @@ Owner's request 2026-12-13 ("run both in one gpu by yourself"; item A of the ext
 Findings:
 - **Every sampler, stock included, disagrees with the one-pass trainer on 95-100% of tokens.** Mean |delta| is 3.6-3.7e-4 (greedy, batch 1) for stock and ours, and 1.1e-2 at temperature 1.
 - **vLLM's gap is larger:**
-  - mean |delta| 4.8-6.2e-4 greedy and 1.6-1.8e-2 at temperature 1, about 1.3-1.7x stock's;
-  - median |delta| 2-3x stock's at temperature 1.
+  - mean |delta| 4.8-6.2e-4 greedy and 1.6-1.8e-2 at temperature 1, about 1.3-1.7x stock's [166: at batch 1 and temperature 1; greedy at batch 16 0.95-1.02x];
+  - median |delta| 2-3x [166: 1.9-3.5x] stock's at temperature 1.
   - Its deterministic mode is no closer to the trainer than its default. It is batch-invariant, though: its batch-1 and batch-16 rows are identical.
 - **Ours is indistinguishable from stock, but not bitwise equal, and the cause is stock itself:**
   - stock's own decode path, run twice on the same tokens in the same process, differs on 83-89% of tokens: mean 2.9e-4, max 3.0e-2 (greedy, batch 1);
@@ -3883,7 +3883,7 @@ Router (`sdpa-efficient`):
 Related work (docs/references.md): batch-invariant kernels make sampler and trainer bitwise equal [`he2025nondeterminism`, `sglang2025deterministic`]; tensor-parallel-invariant kernels on both sides give bitwise vLLM = FSDP [`zhang2025tbik`]; small mismatch alone can collapse RL training [`zhong2026vexact`]; the rollout-training gap and truncated importance sampling [`yao2025mismatch`]; MoE routers choose different experts in inference and training, fixed by replaying the inference routing [`ma2026r3`]. Relative to these: our change is limited to the sampler's MoE layer and is exact without changing the trainer; the attention-backend cause and the per-layer flip rates with a margin model are, to our knowledge, not reported there (R3's abstract gives no rates; its appendix was not checked).
 
 Phase 1 findings:
-- **With attention pinned, the exact sampler is bitwise identical to stock end to end:** 7 of 7 configurations, 128/128 (batch 16) and 64/64 (batch 1) sequences, identical tokens, bitwise equal log-probs, bitwise equal router logits, at 128 and 512 new tokens. Under default settings ours and stock are not bitwise equal (identical tokens in 56-69 of 128 sequences at batch 16), but every paired interval of ours vs stock contains a ratio of 1.
+- **With attention pinned, the exact sampler is bitwise identical to stock end to end:** 7 of 7 configurations, 128/128 (batch 16) and 64/64 (batch 1) sequences, identical tokens, bitwise equal log-probs, bitwise equal router logits, at 128 and 512 new tokens. Under default settings ours and stock are not bitwise equal (identical tokens in 56-69 of 128 sequences at batch 16 [166: with 128 new tokens; 1 of 128 with 512]), but every paired interval of ours vs stock contains a ratio of 1.
 - **Against the decode-mode trainer T2 the exact samplers have zero mismatch:** 0 difference on all 8,020 tokens (64 prompts), for stock and ours. vLLM default and batch-invariant vs T2: mean abs delta 2.81e-2 [2.39e-2, 3.28e-2] and 2.83e-2 [2.47e-2, 3.20e-2], 47% of tokens equal. Under default settings the exact samplers vs T2 are near but not exactly zero (stock 2.8e-5, 99.7% of tokens equal) — the attention noise of Phase 0.
 - **Against the one-pass trainer T1, every sampler mismatches by a similar amount:** mean abs delta 1.7-3.2e-2 at 128 tokens, about 47-49% of tokens exactly equal, the rest heavy-tailed (stock batch 1 greedy: median 1.2e-7, p99 0.34, max 2.1; the top 1% of tokens carry 36% of the total). No interval shows the exact samplers worse than vLLM; ours/vLLM-batch-invariant ratio of mean abs delta is below 1 with the interval excluding 1 in 3 of 6 128-token configurations (0.72, 0.79, 0.82), ours/vLLM-default in 2 of 6 (0.87, 0.85); the others include 1. vLLM's batch-invariant mode is not closer to the trainer than its default in any configuration (point estimates).
 - So the dominant mismatch for a realistic trainer is **prefill (one pass) vs decode numerics**, not the MoE kernel and not batch size: removing it needs the trainer to use the sampler's attention path (or vice versa), which is what T2 shows.
@@ -4152,7 +4152,7 @@ Both on commit 0f15e4f, H200 nodes gh121 and gh129, submitted 12:30 ET. Job 2703
 - `kernels`: 64 of 64 in all eight comparisons at batch 16 and at batch 64, and 8 of 8 at 2,048-2,055 tokens in batches of 4. `minimal` and `grouped`: 64 of 64 one at a time, 4-5 of 64 in batches. Control on stock: 0 of 64 in every comparison but the repeat (64) and the padded one pass (5).
 - Distance: stock's one pass to stock's decoding 0.0072 mean, 0.67 largest; stock's one pass to the `kernels` one pass 0.0079 and 0.84. As on Mixtral: consistent with itself, about as far from stock as stock is from itself.
 - Error against FP64: the same numbers as stock's for every operation but attention, where ours is 0.06% lower on average. Tiles: all 11 matmul tile sizes give the same bits; for attention only 64 and 128 query rows with 64-token blocks do, which confirms the fixed 64 x 64.
-- Cost, 2 complete processes (largest spread 1.4%; decoding 0.2%): one pass 1.04x, 1.02x, 1.01x, 1.12x at 256, 1,024, 4,096, 8,192 tokens; decoding 1.09x, 0.89x, 0.73x at batch 1, 16, 64, and 0.88x, 0.69x, 0.73x with our expert kernels (at batch 64 a call has 512 routes, above their limit, so stock's experts run). `minimal` costs 1.32x at 8,192 tokens, so `kernels` is the better choice there too.
+- Cost, 2 complete processes (largest spread 1.4% between the processes' medians [166: 3.2% over all timings]; decoding 0.2%): one pass 1.04x, 1.02x, 1.01x, 1.12x at 256, 1,024, 4,096, 8,192 tokens; decoding 1.09x, 0.89x, 0.73x at batch 1, 16, 64, and 0.88x, 0.69x, 0.73x with our expert kernels (at batch 64 a call has 512 routes, above their limit, so stock's experts run). `minimal` costs 1.32x at 8,192 tokens, so `kernels` is the better choice there too.
 - The third speed process was cut off after 38 of 44 measurements (`speed_r3_partial.json`, not used in the tables). Over those 38 the three processes agree within 0.4% in decoding and 5.3% in one pass (the 256-token case).
 
 **Why the cluster cancelled the Qwen job** (15:02, after 2:21:25): its own record (`gpu_use_27091196.csv` on the cluster, not in git, every 10 s) shows 24-28% mean use from 13:37 to 14:47, when the equality suites decode token by token. It ended during the timing runs, at 80% over the last 10 minutes but 35% over the last hour. The same job was not cancelled for the 10 minutes at 28% at its start. So the limit seems to apply to a long average, not to the moment. The script already runs two suites at a time now (c0b2e18).
@@ -4278,7 +4278,7 @@ Same 64 sequences and tokens for both routers, up to the first EOS; 386,832 choi
 | BF16 (stock) | 14.58 [14.05, 15.09] | 1.20e-2 [1.04e-2, 1.37e-2] | 1.75 | 11.87 | 0.50x [0.45, 0.55] |
 | FP32 | 12.50 [11.94, 13.05] | 1.08e-2 [9.44e-3, 1.22e-2] | 1.44 | 0.00 | 0.54x [0.49, 0.61] |
 
-- **The prediction was wrong.** All ties are gone, but only 2.08 [1.84, 2.31] points of the changed choices, not about 8. The log-prob difference is 0.90x [0.80, 1.02] of stock's, so a reduction is not shown. A tie marks two experts that are close; without the rounding they are still close, and the differences arriving from the layers below still swap them. At the choices that change with the FP32 router the margin between the last chosen and the first rejected logit is 0.011 (median), over all choices 0.047.
+- **The prediction was wrong.** All ties are gone [166: all but 3 of 386,832 choices], but only 2.08 [1.84, 2.31] points of the changed choices, not about 8. The log-prob difference is 0.90x [0.80, 1.02] of stock's, so a reduction is not shown. A tie marks two experts that are close; without the rounding they are still close, and the differences arriving from the layers below still swap them. At the choices that change with the FP32 router the margin between the last chosen and the first rejected logit is 0.011 (median), over all choices 0.047.
 - **It adds a cause.** With stock's router, switching the dense layers and norms to decode arithmetic makes 64 of 64 sequences equal. With the FP32 router it makes 2 of 64 output logits equal [the stored table has 0 of 64 sequences; section 165] and leaves 4.25% changed choices: the FP32 product also depends on the number of rows, which the rounding to BF16 had hidden. With everything switched 64 of 64 are equal again.
 - **Accuracy** (greedy, all 1,319 GSM8K test questions): stock 1,245 right (94.39%), stock in batches of 96 instead of 128 1,246 (94.47%), FP32 router 1,253 (95.00%). Against stock the FP32 router wins 16 questions and loses 8 (sign test p = 0.15): no loss seen, no gain shown. Its answers differ in some token on 767 questions; another batch size alone changes 286.
 
@@ -4432,7 +4432,7 @@ How fast is the whole setup on the third model, and on GPUs where no speed was m
 - **H200.** In our static-cache loop with the CUDA graph on both sides the expert kernels alone give 1.27-1.39x up to batch 32 and nothing from 64, where stock's experts run. The first token takes 1.00-1.03x stock's time. vLLM is faster at every point: ours takes 1.31-1.82x its time per token.
 - **`patch()` alone** takes 1.08x the time of `generate()` as shipped at batch 1-8 on the H200 (all 64 tokens) and 0.91x at batch 16-32. [0.91x is against the fastest stock, `generate+grouped`; section 165.]
 - **A100 and L40S, decoding.** Stock's decode step cannot be recorded in a CUDA graph there, ours can. *(Corrected in section 150: this holds for `grouped_mm` only. The loop ratios at batch 1-16 in `full_setup.md` are too high on these two GPUs; the `generate()` table above is not affected.)* That is why the A100 gains as much as the H200. On the L40S our kernels are slower than stock from batch 96 (0.75x, 0.63x per token) and equal at 64.
-- **A100 and L40S, the prompt: our kernels are much slower.** They take every call there, 32 rows at a time with eight experts per token, so a prompt of 2,048 tokens is 64 calls per layer. Time to the first token against stock: A100 0.6x and 0.9x at prompt 128, batch 1 and 2, else 1.7-11.6x; L40S 1.8-17.2x. At prompt 512, batch 128 it is 14.1 s against 1.2 s (A100) and 30.0 s against 1.9 s (L40S). With 64 new tokens this makes the whole run slower than stock at batch 128 on the A100 and from batch 16 on the L40S.
+- **A100 and L40S, the prompt: our kernels are much slower.** They take every call there, 32 rows at a time with eight experts per token, so a prompt of 2,048 tokens is 64 calls per layer. Time to the first token against stock: A100 0.6x and 0.9x at prompt 128, batch 1 and 2, else 1.7-11.6x; L40S 1.7-17.2x [166]. At prompt 512, batch 128 it is 14.1 s against 1.2 s (A100) and 30.0 s against 1.9 s (L40S). With 64 new tokens this makes the whole run slower than stock at batch 128 on the A100 and from batch 16 on the L40S.
 
 **What follows.** `patch_invariant` needs our kernels for all sizes on these GPUs, so scoring long sequences there must cost several times stock's time (not measured). The 0.94-1.12x of section 137 and 139 is an H200 result. For `patch()` alone, which promises no equality between one pass and decoding, taking large calls is the wrong default there: it should leave the prompt to stock. Not changed yet, as that needs new runs. *(Done in section 150.)*
 
@@ -4695,7 +4695,7 @@ Does stock's training fall behind or break when the answers are several times lo
 | steps 180-199 | 176 | 223 | 191 | 138 | 117 | 248 |
 
   The reward counts only the result, and shorter answers are right more often, so training shortens them. Only the first 60 steps or so are a test of long answers. 250-400 tokens had been expected.
-- **The mismatch is larger than with short answers, not much:** mean log-prob gap per token 0.0131, 0.0142 and 0.0147 for stock (0.0101 for seeds 0-2 in section 141, 0.0105 over all five); 21-23% of the tokens are equal and 1.4-1.6% have a ratio outside 0.8-1.2.
+- **The mismatch is larger than with short answers, not much:** mean log-prob gap per token 0.0131, 0.0142 and 0.0147 for stock (0.0101 for seeds 0-2 in section 141, 0.0105 over all five); 21-24% of the tokens are equal [166: 21.2-23.5% of the tokens] and 1.4-1.6% have a ratio outside 0.8-1.2.
 - In the invariant arm all 17,868,080 sampled tokens have equal log-probs.
 - **Sampling time.** In the pilot's 5 training steps, where both arms wrote answers of the same length (473 and 471 tokens on average), stock's sampler took 17.8 s per step and the invariant one 11.5 s; training took 4.6 and 7.9 s.
 
@@ -4784,7 +4784,7 @@ Ms per token after the first, median (lowest-highest); the ratio is the lowest a
 | 384 | 67.24 (61.54-72.13) | 61.07 (54.95-69.00) | 100.14 (99.97-100.27) | 0.62-0.72x | 0.55-0.69x |
 | 512 | 74.39 (68.33-78.76) | 64.76 (58.68-70.82) | 133.05 (132.83-133.17) | 0.51-0.59x | 0.44-0.53x |
 
-**The limit was set to 192 on the A100** [160 since section 164], by the rule: at 160 and 192 ours is at least 1.05x faster than both others in every process, at 256 in none. (At 128 both limits run the same code, so only the comparison with stock applies: 1.62-1.86x.) Faster up to 256 had been expected. The limit is tuned on OLMoE, the model and text of this measurement; other models were not timed on an A100. The new default was not run on a GPU here [it was in section 164]; the code path is the one timed here as "limit 512". GPU time: 0.65 hours.
+**The limit was set to 192 on the A100** [160 since section 164], by the rule: at 160 and 192 ours is at least 1.05x faster than both others in every process, at 256 in none. (At 128 both limits run the same code, so only the comparison with stock applies: 1.62-1.85x [166].) Faster up to 256 had been expected. The limit is tuned on OLMoE, the model and text of this measurement; other models were not timed on an A100. The new default was not run on a GPU here [it was in section 164]; the code path is the one timed here as "limit 512". GPU time: 0.65 hours.
 
 ## 161. Jobs 27262813 and 27262814: OLMoE's full setup on an H100 and a B200 (2026-12-20)
 
@@ -4845,7 +4845,7 @@ Qwen3 with the folded KV cache; 64 tokens from sections 130, 133 and 148:
 - **As expected:** at batch 1 and 16 the gain stays or grows with the output length; at batch 128 it shrinks, because attention over the growing
   cache, which is stock's in both, takes a larger share of a step.
 - **The normal static cache does not suit long outputs at batch 128:** 0.73x and 0.33x of stock's speed on Qwen3 (256 and 1,024 tokens), 0.75x and
-  0.40x on Mixtral. At batch 16 it still gains (Qwen3 2.27x and 1.51x, Mixtral 1.44x and 1.15x). OLMoE needs no folding, its heads are not shared.
+  0.40x on Mixtral. At batch 16 it still gains (Qwen3 2.27x and 1.52x, Mixtral 1.43x and 1.15x [166: ratios of the medians, as section 165 asks]). OLMoE needs no folding, its heads are not shared.
 - **`patch()` alone**, stock's speed over its speed: 0.91-0.97x on OLMoE at batch 1 and 128 and 0.91-0.99x on Qwen3 at every batch (slower);
   1.11-1.13x on OLMoE at batch 16, 0.96-0.97x on Mixtral at batch 1 and 1.33-1.43x at batch 16 and 128.
 - Per token and for the whole run, the slowest process of any setting is at most 1.13x the fastest (Qwen3; OLMoE 1.06x, Mixtral 1.10x). The first
@@ -4912,3 +4912,37 @@ in Triton's CPU interpreter on the login node, split into seven parts: 494 passe
 1 failed: `test_invariant.py::test_one_pass_gives_the_log_probs_of_sequences_that_join_and_leave[1-olmoe]`, which fails without a GPU
 before and after the audit's changes and passes on the H200. Two parts were stopped by the login node's memory limit and run again
 one at a time.
+
+## 166. Second audit and final clean-up (2026-12-21)
+
+Every tracked file of `results/` was checked again against its raw files, in six parts (exactness and cause; decoding speed;
+energy, vLLM and the sampler; training; sections 85-124; code, tests, jobs and docs). The report tools were run again on copies:
+every table they make came out byte-identical, except `counting_26498699/speed.md` (below). About 9,000 numbers were recomputed
+with independent scripts. No headline number of the README or the report changes.
+
+**Corrected.**
+- `analyze_e2e.py` paired the processes of a run by `_r<n>_` in the file name, so files named `..._r1.csv` were all one process and
+  only the last was paired. The per-process ranges in `counting_26498699/speed.md` were wrong (1.38x, 1.25x, 1.17x instead of
+  1.37x [1.37-1.38], 1.24x [1.24-1.25], 1.16x [1.16-1.17]); medians and every table built from them were right. Fixed and the
+  table made again; nothing else changes (`NUMBERS.md` and its figure come out the same).
+- README per-layer table: three cells rounded twice from one decimal (698, 181, 434 are 697, 180, 433).
+- "0 of 40,640 stress cases in the range our kernels take" (Mixtral) counted 64 cases of a 256-row prefill call, which is above
+  that range: 0 of 40,576 (9.1 billion elements). With the larger calls 0 of 121,664 on the three models.
+- Bandwidth: 84-85% of peak for ours and 42-52% for stock hold at batch 1-64, not 4-64 (stock is 46-52% at 4-64).
+- vLLM's batch-invariant mode: "no more equal log-probs than vLLM's default" holds against stock's one pass only; against the exact
+  one the two are about equal. The README now says that.
+- Report: the L40S column of the GPU table is the first process (section 153), now said; the conclusion's energy claim now holds
+  only without copying the KV cache, as section 154 shows.
+- In place, marked [166]: sections 117 (rows replaced in 121), 125, 127, 108 and 114 (paths), 137 (spread), 143 (3 of 386,832
+  choices keep a tie), 148, 156, 160 and 163 (rounding), and 123-124 (a note outside the repository).
+- `results/README.md`: the folders of sections 94-106 are "development", not "report"; `planA_26452627/` is an analysis; the
+  rows of `refresh_26412093/` and `refresh_26452627/` measured again in section 121 are named; the archived energy table has 9
+  points, not 5.
+
+**Added, from the same files.** 55.6 million tokens sampled during training, 0 differing (14.25, 4.13, 19.36 and 17.87 million);
+the exact path faster per step in all 19 paired runs; router logits compared at 10,664,371 positions; 0 of 2,880 placements change
+a row (section 120); SonicMoE slower than ours per layer at every batch; vLLM's batch-invariant MoE kernel 1.24-1.87x our time per
+call (section 122); stock's largest top-token gap 5.0 with the prompt in two chunks. A reference for SonicMoE (ICLR 2026).
+
+**Repository.** The 116 logs under `results/` that `*.log` in `.gitignore` had kept out of git are now in it.
+

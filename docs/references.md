@@ -24,5 +24,11 @@ BibTeX: [`references.bib`](references.bib). "Checked" = the arXiv abstract page 
 | `yu2026rethinking` | Yu, Zhao, Li, Yang, Jenkins, Zhang, Killian, Rethinking Training-Inference Mismatch in LLM Reinforcement Learning: Where It Arises and How to Correct It, arXiv:2609.32444 | related work: measures routing in three MoE models; corrects with a capped importance weight ([related_work.md](related_work.md)) | checked (full text and arXiv record, 2026-12-19) |
 | `li2026origin` | Li, Zhou, Lan, On the Origin and Evolution of Training-Inference Mismatch in LLM Reinforcement Learning, arXiv:2610.40945 | related work: separates rounding from stale weights, dense models ([related_work.md](related_work.md)) | checked (full text and arXiv record, 2026-12-19) |
 | `li2026refresh` | Li, Lu, Gao, Refresh or Reweight? Two Kinds of Training-Inference Mismatch in LLM Reinforcement Learning, arXiv:2612.02058 | related work: when to refresh the sampler and when to reweight, dense models ([related_work.md](related_work.md)) | checked (full text and arXiv record, 2026-12-19) |
+| `muennighoff2024olmoe` | Muennighoff et al., OLMoE: Open Mixture-of-Experts Language Models, arXiv:2409.02060 | the model OLMoE-1B-7B | standard |
+| `yang2025qwen3` | Yang et al., Qwen3 Technical Report, arXiv:2505.09388 | the model Qwen3-30B-A3B | standard |
+| `cobbe2021gsm8k` | Cobbe et al., Training Verifiers to Solve Math Word Problems (GSM8K), arXiv:2110.14168 | prompts and the training task | standard |
+| `shao2024deepseekmath` | Shao et al., DeepSeekMath, arXiv:2402.03300 | GRPO, the training objective (§141, §145) | standard |
+| `wolf2020transformers` | Wolf et al., Transformers: State-of-the-Art Natural Language Processing, EMNLP 2020 System Demonstrations, pp. 38-45 | the library the package plugs into | standard |
+| `guo2026sonicmoe` | Guo, Mishra, Cheng, Stoica, Dao, SonicMoE: Accelerating MoE with IO and Tile-aware Optimizations, ICLR 2026, arXiv:2512.14080 | MoE kernel baseline, as loaded by Transformers 5.22.2 (§142) | checked (arXiv record and ICLR page, 2026-12-21) |
 
 Other papers named only in the untracked `reports/` note are not checked; check each before any use.

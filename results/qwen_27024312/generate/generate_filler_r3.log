@@ -1,0 +1,39 @@
+Loading weights:   0%|          | 0/531 [00:00<?, ?it/s]Loading weights:   1%|          | 4/531 [00:00<00:14, 37.18it/s]Loading weights:   3%|▎         | 15/531 [00:00<00:09, 52.14it/s]Loading weights:   5%|▍         | 26/531 [00:00<00:09, 54.14it/s]Loading weights:   7%|▋         | 37/531 [00:00<00:08, 55.21it/s]Loading weights:   9%|▉         | 48/531 [00:00<00:08, 55.73it/s]Loading weights:  11%|█         | 59/531 [00:01<00:08, 56.03it/s]Loading weights:  13%|█▎        | 70/531 [00:01<00:08, 56.12it/s]Loading weights:  15%|█▌        | 81/531 [00:01<00:08, 56.18it/s]Loading weights:  17%|█▋        | 92/531 [00:01<00:07, 56.09it/s]Loading weights:  19%|█▉        | 103/531 [00:01<00:07, 56.14it/s]Loading weights:  21%|██▏       | 114/531 [00:02<00:07, 56.12it/s]Loading weights:  24%|██▎       | 125/531 [00:02<00:07, 56.08it/s]Loading weights:  26%|██▌       | 136/531 [00:02<00:06, 56.79it/s]Loading weights:  28%|██▊       | 147/531 [00:02<00:06, 56.70it/s]Loading weights:  30%|██▉       | 158/531 [00:02<00:06, 56.51it/s]Loading weights:  32%|███▏      | 169/531 [00:03<00:06, 57.18it/s]Loading weights:  34%|███▍      | 180/531 [00:03<00:06, 57.42it/s]Loading weights:  36%|███▌      | 191/531 [00:03<00:05, 57.13it/s]Loading weights:  38%|███▊      | 202/531 [00:03<00:05, 56.86it/s]Loading weights:  40%|████      | 213/531 [00:03<00:05, 56.60it/s]Loading weights:  42%|████▏     | 224/531 [00:03<00:05, 56.48it/s]Loading weights:  44%|████▍     | 235/531 [00:04<00:05, 57.79it/s]Loading weights:  46%|████▋     | 246/531 [00:04<00:04, 58.20it/s]Loading weights:  48%|████▊     | 257/531 [00:04<00:04, 57.67it/s]Loading weights:  50%|█████     | 268/531 [00:04<00:04, 57.08it/s]Loading weights:  53%|█████▎    | 279/531 [00:04<00:04, 57.15it/s]Loading weights:  55%|█████▍    | 290/531 [00:05<00:04, 56.82it/s]Loading weights:  57%|█████▋    | 301/531 [00:05<00:04, 56.12it/s]Loading weights:  59%|█████▉    | 312/531 [00:05<00:03, 56.47it/s]Loading weights:  61%|██████    | 323/531 [00:05<00:03, 55.74it/s]Loading weights:  63%|██████▎   | 334/531 [00:05<00:03, 55.91it/s]Loading weights:  65%|██████▍   | 345/531 [00:06<00:03, 56.34it/s]Loading weights:  67%|██████▋   | 356/531 [00:06<00:03, 56.59it/s]Loading weights:  69%|██████▉   | 367/531 [00:06<00:02, 56.54it/s]Loading weights:  71%|███████   | 378/531 [00:06<00:02, 56.80it/s]Loading weights:  73%|███████▎  | 389/531 [00:06<00:02, 56.94it/s]Loading weights:  75%|███████▌  | 400/531 [00:07<00:02, 56.99it/s]Loading weights:  77%|███████▋  | 411/531 [00:07<00:02, 57.21it/s]Loading weights:  79%|███████▉  | 422/531 [00:07<00:01, 57.15it/s]Loading weights:  82%|████████▏ | 433/531 [00:07<00:01, 57.24it/s]Loading weights:  84%|████████▎ | 444/531 [00:07<00:01, 57.27it/s]Loading weights:  86%|████████▌ | 455/531 [00:08<00:01, 56.94it/s]Loading weights:  88%|████████▊ | 466/531 [00:08<00:01, 56.84it/s]Loading weights:  90%|████████▉ | 477/531 [00:08<00:00, 56.63it/s]Loading weights:  92%|█████████▏| 488/531 [00:08<00:00, 56.95it/s]Loading weights:  94%|█████████▍| 499/531 [00:08<00:00, 56.82it/s]Loading weights:  96%|█████████▌| 510/531 [00:09<00:00, 56.60it/s]Loading weights:  98%|█████████▊| 521/531 [00:09<00:00, 58.02it/s]Loading weights: 100%|██████████| 531/531 [00:09<00:00, 57.70it/s]
+torch 2.15.0+cu134, transformers 5.22.2, NVIDIA H200, experts {'': 'grouped_mm'}
+b1 generate: 48.810 ms/token, first token 64.7 ms, peak 57.02 GiB, sequences equal to the first implementation 1/1
+b1 generate+grouped: 59.459 ms/token, first token 63.6 ms, peak 56.97 GiB, sequences equal to the first implementation 1/1
+b1 generate+sonicmoe: 88.662 ms/token, first token 93.7 ms, peak 57.18 GiB, sequences equal to the first implementation 1/1
+b1 generate+moehotspot: 51.211 ms/token, first token 63.6 ms, peak 56.97 GiB, sequences equal to the first implementation 1/1
+b1 moehotspot: 10.768 ms/token, first token 62.4 ms, peak 56.97 GiB, sequences equal to the first implementation 1/1
+b1 moehotspot+fkv: 10.734 ms/token, first token 64.8 ms, peak 56.97 GiB, sequences equal to the first implementation 1/1
+b4 generate: 47.844 ms/token, first token 66.3 ms, peak 57.27 GiB, sequences equal to the first implementation 4/4
+b4 generate+grouped: 60.156 ms/token, first token 64.7 ms, peak 57.04 GiB, sequences equal to the first implementation 4/4
+b4 generate+sonicmoe: 89.642 ms/token, first token 94.3 ms, peak 57.03 GiB, sequences equal to the first implementation 4/4
+b4 generate+moehotspot: 50.796 ms/token, first token 63.5 ms, peak 57.04 GiB, sequences equal to the first implementation 4/4
+b4 moehotspot: 13.127 ms/token, first token 63.5 ms, peak 57.07 GiB, sequences equal to the first implementation 4/4
+b4 moehotspot+fkv: 12.462 ms/token, first token 65.4 ms, peak 57.07 GiB, sequences equal to the first implementation 4/4
+b16 generate: 50.354 ms/token, first token 79.6 ms, peak 58.34 GiB, sequences equal to the first implementation 16/16
+b16 generate+grouped: 60.008 ms/token, first token 79.0 ms, peak 57.41 GiB, sequences equal to the first implementation 16/16
+b16 generate+sonicmoe: 89.471 ms/token, first token 94.1 ms, peak 57.26 GiB, sequences equal to the first implementation 16/16
+b16 generate+moehotspot: 50.621 ms/token, first token 78.9 ms, peak 57.41 GiB, sequences equal to the first implementation 16/16
+b16 moehotspot: 17.747 ms/token, first token 94.5 ms, peak 57.50 GiB, sequences equal to the first implementation 16/16
+b16 moehotspot+fkv: 14.768 ms/token, first token 95.9 ms, peak 57.50 GiB, sequences equal to the first implementation 16/16
+b32 generate: 79.842 ms/token, first token 120.5 ms, peak 59.77 GiB, sequences equal to the first implementation 32/32
+b32 generate+grouped: 60.140 ms/token, first token 120.0 ms, peak 57.86 GiB, sequences equal to the first implementation 30/32
+b32 generate+sonicmoe: 89.528 ms/token, first token 98.7 ms, peak 57.58 GiB, sequences equal to the first implementation 30/32
+b32 generate+moehotspot: 51.988 ms/token, first token 119.9 ms, peak 57.86 GiB, sequences equal to the first implementation 31/32
+b32 moehotspot: 25.551 ms/token, first token 128.3 ms, peak 58.07 GiB, sequences equal to the first implementation 31/32
+b32 moehotspot+fkv: 19.052 ms/token, first token 129.1 ms, peak 58.07 GiB, sequences equal to the first implementation 30/32
+b64 generate: 145.280 ms/token, first token 209.6 ms, peak 62.62 GiB, sequences equal to the first implementation 64/64
+b64 generate+grouped: 60.388 ms/token, first token 208.7 ms, peak 58.81 GiB, sequences equal to the first implementation 59/64
+b64 generate+sonicmoe: 88.803 ms/token, first token 165.3 ms, peak 58.24 GiB, sequences equal to the first implementation 51/64
+b64 generate+moehotspot: 60.849 ms/token, first token 208.5 ms, peak 58.81 GiB, sequences equal to the first implementation 60/64
+b64 moehotspot: 36.873 ms/token, first token 212.6 ms, peak 59.22 GiB, sequences equal to the first implementation 58/64
+b64 moehotspot+fkv: 24.741 ms/token, first token 213.2 ms, peak 59.22 GiB, sequences equal to the first implementation 56/64
+b128 generate: 274.466 ms/token, first token 390.0 ms, peak 68.31 GiB, sequences equal to the first implementation 128/128
+b128 generate+grouped: 60.318 ms/token, first token 388.6 ms, peak 60.69 GiB, sequences equal to the first implementation 107/128
+b128 generate+sonicmoe: 89.594 ms/token, first token 302.3 ms, peak 59.56 GiB, sequences equal to the first implementation 92/128
+b128 generate+moehotspot: 60.561 ms/token, first token 388.2 ms, peak 60.69 GiB, sequences equal to the first implementation 104/128
+b128 moehotspot: 51.222 ms/token, first token 391.6 ms, peak 61.53 GiB, sequences equal to the first implementation 108/128
+b128 moehotspot+fkv: 26.880 ms/token, first token 391.2 ms, peak 61.53 GiB, sequences equal to the first implementation 106/128
+Saved logs/qwen_generate_27024312/generate_filler_r3.csv

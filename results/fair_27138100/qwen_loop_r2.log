@@ -1,0 +1,225 @@
+GPU: NVIDIA H200
+Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
+Implementations: ['stock-grouped_mm+graph', 'stock-sonicmoe+graph', 'moehotspot+graph', 'stock-grouped_mm+fkv+graph', 'stock-sonicmoe+fkv+graph', 'moehotspot+fkv+graph'] (reference: stock-grouped_mm+graph)
+Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
+Loading weights:   0%|          | 0/531 [00:00<?, ?it/s]Loading weights:   0%|          | 2/531 [00:00<02:39,  3.33it/s]Loading weights:   1%|          | 4/531 [00:04<09:54,  1.13s/it]Loading weights:   1%|          | 5/531 [00:04<07:14,  1.21it/s]Loading weights:   3%|▎         | 15/531 [00:07<03:25,  2.52it/s]Loading weights:   3%|▎         | 16/531 [00:07<03:08,  2.73it/s]Loading weights:   5%|▍         | 26/531 [00:10<02:45,  3.04it/s]Loading weights:   5%|▌         | 27/531 [00:10<02:37,  3.19it/s]Loading weights:   7%|▋         | 37/531 [00:12<02:07,  3.88it/s]Loading weights:   7%|▋         | 38/531 [00:12<02:01,  4.05it/s]Loading weights:   9%|▉         | 48/531 [00:14<01:48,  4.47it/s]Loading weights:  11%|█         | 59/531 [00:16<01:41,  4.65it/s]Loading weights:  11%|█▏        | 60/531 [00:16<01:38,  4.76it/s]Loading weights:  13%|█▎        | 70/531 [00:20<02:03,  3.74it/s]Loading weights:  13%|█▎        | 71/531 [00:20<02:05,  3.67it/s]Loading weights:  15%|█▌        | 81/531 [00:24<02:16,  3.29it/s]Loading weights:  15%|█▌        | 82/531 [00:24<02:21,  3.16it/s]Loading weights:  17%|█▋        | 92/531 [00:28<02:43,  2.68it/s]Loading weights:  18%|█▊        | 93/531 [00:29<02:36,  2.80it/s]Loading weights:  19%|█▉        | 103/531 [00:31<02:10,  3.29it/s]Loading weights:  20%|█▉        | 104/531 [00:31<02:05,  3.40it/s]Loading weights:  21%|██▏       | 114/531 [00:35<02:13,  3.13it/s]Loading weights:  22%|██▏       | 115/531 [00:35<02:07,  3.26it/s]Loading weights:  24%|██▎       | 125/531 [00:38<02:03,  3.28it/s]Loading weights:  24%|██▎       | 126/531 [00:38<01:59,  3.40it/s]Loading weights:  26%|██▌       | 136/531 [00:40<01:36,  4.08it/s]Loading weights:  26%|██▌       | 137/531 [00:40<01:36,  4.08it/s]Loading weights:  28%|██▊       | 147/531 [00:43<01:50,  3.49it/s]Loading weights:  28%|██▊       | 148/531 [00:44<01:46,  3.60it/s]Loading weights:  30%|██▉       | 158/531 [00:46<01:40,  3.73it/s]Loading weights:  30%|██▉       | 159/531 [00:46<01:37,  3.80it/s]Loading weights:  32%|███▏      | 169/531 [00:49<01:37,  3.70it/s]Loading weights:  32%|███▏      | 170/531 [00:49<01:33,  3.85it/s]Loading weights:  34%|███▍      | 180/531 [00:52<01:36,  3.62it/s]Loading weights:  34%|███▍      | 181/531 [00:52<01:34,  3.68it/s]Loading weights:  36%|███▌      | 191/531 [00:55<01:34,  3.61it/s]Loading weights:  36%|███▌      | 192/531 [00:55<01:30,  3.73it/s]Loading weights:  38%|███▊      | 202/531 [00:58<01:29,  3.68it/s]Loading weights:  38%|███▊      | 203/531 [00:58<01:25,  3.82it/s]Loading weights:  40%|████      | 213/531 [01:00<01:13,  4.30it/s]Loading weights:  40%|████      | 214/531 [01:00<01:11,  4.46it/s]Loading weights:  42%|████▏     | 224/531 [01:03<01:11,  4.29it/s]Loading weights:  44%|████▍     | 235/531 [01:05<01:04,  4.59it/s]Loading weights:  44%|████▍     | 236/531 [01:05<01:02,  4.68it/s]Loading weights:  46%|████▋     | 246/531 [01:08<01:07,  4.24it/s]Loading weights:  47%|████▋     | 247/531 [01:08<01:05,  4.31it/s]Loading weights:  48%|████▊     | 257/531 [01:11<01:15,  3.63it/s]Loading weights:  49%|████▊     | 258/531 [01:11<01:12,  3.74it/s]Loading weights:  50%|█████     | 268/531 [01:14<01:16,  3.44it/s]Loading weights:  51%|█████     | 269/531 [01:15<01:14,  3.53it/s]Loading weights:  53%|█████▎    | 279/531 [01:17<01:04,  3.93it/s]Loading weights:  53%|█████▎    | 280/531 [01:17<01:02,  4.03it/s]Loading weights:  55%|█████▍    | 290/531 [01:19<00:59,  4.03it/s]Loading weights:  55%|█████▍    | 291/531 [01:20<00:57,  4.18it/s]Loading weights:  57%|█████▋    | 301/531 [01:22<00:54,  4.19it/s]Loading weights:  57%|█████▋    | 302/531 [01:22<00:52,  4.32it/s]Loading weights:  59%|█████▉    | 312/531 [01:25<00:51,  4.24it/s]Loading weights:  59%|█████▉    | 313/531 [01:25<00:49,  4.38it/s]Loading weights:  61%|██████    | 323/531 [01:28<00:53,  3.86it/s]Loading weights:  61%|██████    | 324/531 [01:28<00:51,  4.00it/s]Loading weights:  63%|██████▎   | 334/531 [01:31<00:53,  3.66it/s]Loading weights:  63%|██████▎   | 335/531 [01:31<00:51,  3.79it/s]Loading weights:  65%|██████▍   | 345/531 [01:33<00:42,  4.37it/s]Loading weights:  67%|██████▋   | 356/531 [01:35<00:37,  4.69it/s]Loading weights:  67%|██████▋   | 357/531 [01:35<00:36,  4.82it/s]Loading weights:  69%|██████▉   | 367/531 [01:37<00:37,  4.42it/s]Loading weights:  71%|███████   | 378/531 [01:40<00:34,  4.47it/s]Loading weights:  73%|███████▎  | 389/531 [01:44<00:38,  3.69it/s]Loading weights:  73%|███████▎  | 390/531 [01:44<00:37,  3.79it/s]Loading weights:  75%|███████▌  | 400/531 [01:47<00:34,  3.76it/s]Loading weights:  76%|███████▌  | 401/531 [01:47<00:33,  3.89it/s]Loading weights:  77%|███████▋  | 411/531 [01:49<00:30,  3.96it/s]Loading weights:  79%|███████▉  | 422/531 [01:51<00:25,  4.35it/s]Loading weights:  82%|████████▏ | 433/531 [01:53<00:21,  4.65it/s]Loading weights:  84%|████████▎ | 444/531 [01:56<00:18,  4.76it/s]Loading weights:  86%|████████▌ | 455/531 [01:58<00:15,  4.89it/s]Loading weights:  86%|████████▌ | 456/531 [01:58<00:15,  4.98it/s]Loading weights:  88%|████████▊ | 466/531 [02:00<00:13,  4.70it/s]Loading weights:  88%|████████▊ | 467/531 [02:00<00:13,  4.81it/s]Loading weights:  90%|████████▉ | 477/531 [02:03<00:12,  4.38it/s]Loading weights:  90%|█████████ | 478/531 [02:03<00:11,  4.50it/s]Loading weights:  92%|█████████▏| 488/531 [02:05<00:08,  4.80it/s]Loading weights:  93%|█████████▎| 494/531 [02:05<00:05,  6.43it/s]Loading weights:  94%|█████████▍| 499/531 [02:07<00:07,  4.51it/s]Loading weights:  96%|█████████▌| 510/531 [02:09<00:04,  4.68it/s]Loading weights:  98%|█████████▊| 521/531 [02:11<00:02,  4.95it/s]Loading weights: 100%|██████████| 531/531 [02:11<00:00,  4.03it/s]
+Default Transformers experts implementation: grouped_mm
+SDPA backend: default
+
+=== batch=1; prompt=128; new tokens=64; repeats=3 ===
+stock-grouped_mm+graph:
+  run 1: TTFT 59.66 ms, decode 670.08 ms, total 0.7297 s
+  run 2: TTFT 58.85 ms, decode 670.47 ms, total 0.7293 s
+  run 3: TTFT 58.52 ms, decode 670.57 ms, total 0.7291 s
+  median: TTFT 58.85 ms, TPOT 10.642 ms, total 0.7293 s, 87.75 output tok/s; capture 314 ms; peak 56.97 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-sonicmoe+graph:
+  run 1: TTFT 89.05 ms, decode 701.48 ms, total 0.7905 s
+  run 2: TTFT 89.29 ms, decode 701.16 ms, total 0.7904 s
+  run 3: TTFT 90.88 ms, decode 701.01 ms, total 0.7919 s
+  median: TTFT 89.29 ms, TPOT 11.130 ms, total 0.7905 s, 80.96 output tok/s; capture 388 ms; peak 56.97 GiB; vs reference: 0.92x total, 0.96x TPOT; tokens: exact match
+moehotspot+graph:
+  run 1: TTFT 60.74 ms, decode 532.66 ms, total 0.5934 s
+  run 2: TTFT 59.65 ms, decode 531.78 ms, total 0.5914 s
+  run 3: TTFT 59.72 ms, decode 531.80 ms, total 0.5915 s
+  median: TTFT 59.72 ms, TPOT 8.441 ms, total 0.5915 s, 108.20 output tok/s; capture 249 ms; peak 56.97 GiB; vs reference: 1.23x total, 1.26x TPOT; tokens: exact match
+stock-grouped_mm+fkv+graph:
+  run 1: TTFT 60.20 ms, decode 677.83 ms, total 0.7380 s
+  run 2: TTFT 60.66 ms, decode 677.77 ms, total 0.7384 s
+  run 3: TTFT 56.38 ms, decode 677.72 ms, total 0.7341 s
+  median: TTFT 60.20 ms, TPOT 10.758 ms, total 0.7380 s, 86.72 output tok/s; capture 258 ms; peak 56.97 GiB; vs reference: 0.99x total, 0.99x TPOT; tokens: exact match
+stock-sonicmoe+fkv+graph:
+  run 1: TTFT 89.17 ms, decode 702.80 ms, total 0.7920 s
+  run 2: TTFT 88.51 ms, decode 703.11 ms, total 0.7916 s
+  run 3: TTFT 88.45 ms, decode 703.83 ms, total 0.7923 s
+  median: TTFT 88.51 ms, TPOT 11.160 ms, total 0.7920 s, 80.81 output tok/s; capture 384 ms; peak 56.97 GiB; vs reference: 0.92x total, 0.95x TPOT; tokens: exact match
+moehotspot+fkv+graph:
+  run 1: TTFT 59.55 ms, decode 530.66 ms, total 0.5902 s
+  run 2: TTFT 59.73 ms, decode 530.51 ms, total 0.5902 s
+  run 3: TTFT 59.56 ms, decode 530.31 ms, total 0.5899 s
+  median: TTFT 59.56 ms, TPOT 8.421 ms, total 0.5902 s, 108.44 output tok/s; capture 232 ms; peak 56.97 GiB; vs reference: 1.24x total, 1.26x TPOT; tokens: exact match
+
+=== batch=4; prompt=128; new tokens=64; repeats=3 ===
+stock-grouped_mm+graph:
+  run 1: TTFT 59.84 ms, decode 917.65 ms, total 0.9775 s
+  run 2: TTFT 60.58 ms, decode 918.10 ms, total 0.9787 s
+  run 3: TTFT 60.42 ms, decode 917.54 ms, total 0.9780 s
+  median: TTFT 60.42 ms, TPOT 14.566 ms, total 0.9780 s, 261.77 output tok/s; capture 263 ms; peak 57.07 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-sonicmoe+graph:
+  run 1: TTFT 89.18 ms, decode 1010.15 ms, total 1.0993 s
+  run 2: TTFT 90.47 ms, decode 1010.27 ms, total 1.1007 s
+  run 3: TTFT 89.77 ms, decode 1010.16 ms, total 1.0999 s
+  median: TTFT 89.77 ms, TPOT 16.034 ms, total 1.0999 s, 232.74 output tok/s; capture 384 ms; peak 57.04 GiB; vs reference: 0.89x total, 0.91x TPOT; tokens: 8 of 256 tokens differ; first at request 3, output position 56
+moehotspot+graph:
+  run 1: TTFT 59.10 ms, decode 705.62 ms, total 0.7647 s
+  run 2: TTFT 59.23 ms, decode 705.27 ms, total 0.7645 s
+  run 3: TTFT 59.09 ms, decode 705.16 ms, total 0.7642 s
+  median: TTFT 59.10 ms, TPOT 11.195 ms, total 0.7645 s, 334.86 output tok/s; capture 239 ms; peak 57.07 GiB; vs reference: 1.28x total, 1.30x TPOT; tokens: exact match
+stock-grouped_mm+fkv+graph:
+  run 1: TTFT 58.90 ms, decode 888.75 ms, total 0.9476 s
+  run 2: TTFT 59.14 ms, decode 889.54 ms, total 0.9487 s
+  run 3: TTFT 59.24 ms, decode 888.88 ms, total 0.9481 s
+  median: TTFT 59.14 ms, TPOT 14.109 ms, total 0.9481 s, 270.01 output tok/s; capture 256 ms; peak 57.07 GiB; vs reference: 1.03x total, 1.03x TPOT; tokens: exact match
+stock-sonicmoe+fkv+graph:
+  run 1: TTFT 90.17 ms, decode 981.21 ms, total 1.0714 s
+  run 2: TTFT 90.45 ms, decode 980.30 ms, total 1.0708 s
+  run 3: TTFT 90.53 ms, decode 979.91 ms, total 1.0704 s
+  median: TTFT 90.45 ms, TPOT 15.560 ms, total 1.0708 s, 239.08 output tok/s; capture 378 ms; peak 57.04 GiB; vs reference: 0.91x total, 0.94x TPOT; tokens: 9 of 256 tokens differ; first at request 1, output position 63
+moehotspot+fkv+graph:
+  run 1: TTFT 58.63 ms, decode 666.17 ms, total 0.7248 s
+  run 2: TTFT 62.98 ms, decode 666.00 ms, total 0.7290 s
+  run 3: TTFT 60.52 ms, decode 666.11 ms, total 0.7266 s
+  median: TTFT 60.52 ms, TPOT 10.573 ms, total 0.7266 s, 352.31 output tok/s; capture 245 ms; peak 57.07 GiB; vs reference: 1.35x total, 1.38x TPOT; tokens: exact match
+
+=== batch=16; prompt=128; new tokens=64; repeats=3 ===
+stock-grouped_mm+graph:
+  run 1: TTFT 78.43 ms, decode 1435.59 ms, total 1.5140 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 78.88 ms, decode 1430.52 ms, total 1.5094 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 78.20 ms, decode 1434.78 ms, total 1.5130 s
+  median: TTFT 78.43 ms, TPOT 22.774 ms, total 1.5130 s, 676.81 output tok/s; capture 265 ms; peak 57.50 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-sonicmoe+graph:
+  run 1: TTFT 89.17 ms, decode 1578.80 ms, total 1.6680 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 91.02 ms, decode 1580.22 ms, total 1.6712 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 89.51 ms, decode 1581.84 ms, total 1.6713 s
+  median: TTFT 89.51 ms, TPOT 25.083 ms, total 1.6712 s, 612.72 output tok/s; capture 373 ms; peak 57.35 GiB; vs reference: 0.91x total, 0.91x TPOT; tokens: 207 of 1024 tokens differ; first at request 3, output position 56
+moehotspot+graph:
+  run 1: TTFT 81.04 ms, decode 1136.05 ms, total 1.2171 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 79.10 ms, decode 1132.63 ms, total 1.2117 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 78.52 ms, decode 1133.55 ms, total 1.2121 s
+  median: TTFT 79.10 ms, TPOT 17.993 ms, total 1.2121 s, 844.84 output tok/s; capture 247 ms; peak 57.50 GiB; vs reference: 1.25x total, 1.27x TPOT; tokens: 103 of 1024 tokens differ; first at request 1, output position 63
+stock-grouped_mm+fkv+graph:
+  run 1: TTFT 78.60 ms, decode 1246.70 ms, total 1.3253 s
+  run 2: TTFT 78.38 ms, decode 1246.15 ms, total 1.3245 s
+  run 3: TTFT 78.17 ms, decode 1246.47 ms, total 1.3246 s
+  median: TTFT 78.38 ms, TPOT 19.785 ms, total 1.3246 s, 773.04 output tok/s; capture 266 ms; peak 57.50 GiB; vs reference: 1.14x total, 1.15x TPOT; tokens: 108 of 1024 tokens differ; first at request 5, output position 58
+stock-sonicmoe+fkv+graph:
+  run 1: TTFT 88.45 ms, decode 1388.14 ms, total 1.4766 s
+  run 2: TTFT 88.02 ms, decode 1388.65 ms, total 1.4767 s
+  run 3: TTFT 91.01 ms, decode 1388.09 ms, total 1.4791 s
+  median: TTFT 88.45 ms, TPOT 22.034 ms, total 1.4767 s, 693.46 output tok/s; capture 369 ms; peak 57.35 GiB; vs reference: 1.02x total, 1.03x TPOT; tokens: 182 of 1024 tokens differ; first at request 1, output position 63
+moehotspot+fkv+graph:
+  run 1: TTFT 78.66 ms, decode 945.50 ms, total 1.0242 s
+  run 2: TTFT 78.45 ms, decode 944.07 ms, total 1.0225 s
+  run 3: TTFT 78.27 ms, decode 943.91 ms, total 1.0222 s
+  median: TTFT 78.45 ms, TPOT 14.985 ms, total 1.0225 s, 1001.45 output tok/s; capture 244 ms; peak 57.50 GiB; vs reference: 1.48x total, 1.52x TPOT; tokens: 108 of 1024 tokens differ; first at request 5, output position 58
+
+=== batch=32; prompt=128; new tokens=64; repeats=3 ===
+stock-grouped_mm+graph:
+  run 1: TTFT 119.35 ms, decode 1891.00 ms, total 2.0103 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 120.32 ms, decode 1886.22 ms, total 2.0065 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 119.46 ms, decode 1886.23 ms, total 2.0057 s
+  median: TTFT 119.46 ms, TPOT 29.940 ms, total 2.0065 s, 1020.66 output tok/s; capture 301 ms; peak 58.07 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-sonicmoe+graph:
+  run 1: TTFT 96.81 ms, decode 2001.64 ms, total 2.0984 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 97.24 ms, decode 2002.29 ms, total 2.0995 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 97.33 ms, decode 2001.74 ms, total 2.0991 s
+  median: TTFT 97.24 ms, TPOT 31.774 ms, total 2.0991 s, 975.67 output tok/s; capture 374 ms; peak 57.76 GiB; vs reference: 0.96x total, 0.94x TPOT; tokens: 322 of 2048 tokens differ; first at request 1, output position 63
+moehotspot+graph:
+  run 1: TTFT 119.42 ms, decode 1632.99 ms, total 1.7524 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 119.13 ms, decode 1627.73 ms, total 1.7469 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 119.12 ms, decode 1631.18 ms, total 1.7503 s
+  median: TTFT 119.13 ms, TPOT 25.892 ms, total 1.7503 s, 1170.08 output tok/s; capture 280 ms; peak 58.07 GiB; vs reference: 1.15x total, 1.16x TPOT; tokens: 192 of 2048 tokens differ; first at request 5, output position 58
+stock-grouped_mm+fkv+graph:
+  run 1: TTFT 119.45 ms, decode 1484.04 ms, total 1.6035 s
+  run 2: TTFT 119.62 ms, decode 1484.64 ms, total 1.6043 s
+  run 3: TTFT 119.48 ms, decode 1484.14 ms, total 1.6036 s
+  median: TTFT 119.48 ms, TPOT 23.558 ms, total 1.6036 s, 1277.11 output tok/s; capture 308 ms; peak 58.07 GiB; vs reference: 1.25x total, 1.27x TPOT; tokens: 311 of 2048 tokens differ; first at request 7, output position 52
+stock-sonicmoe+fkv+graph:
+  run 1: TTFT 96.98 ms, decode 1600.56 ms, total 1.6975 s
+  run 2: TTFT 96.82 ms, decode 1601.23 ms, total 1.6981 s
+  run 3: TTFT 97.05 ms, decode 1599.70 ms, total 1.6967 s
+  median: TTFT 96.98 ms, TPOT 25.406 ms, total 1.6975 s, 1206.45 output tok/s; capture 365 ms; peak 57.76 GiB; vs reference: 1.18x total, 1.18x TPOT; tokens: 465 of 2048 tokens differ; first at request 1, output position 63
+moehotspot+fkv+graph:
+  run 1: TTFT 119.20 ms, decode 1229.71 ms, total 1.3489 s
+  run 2: TTFT 119.22 ms, decode 1229.77 ms, total 1.3490 s
+  run 3: TTFT 119.18 ms, decode 1229.56 ms, total 1.3487 s
+  median: TTFT 119.20 ms, TPOT 19.519 ms, total 1.3489 s, 1518.26 output tok/s; capture 269 ms; peak 58.07 GiB; vs reference: 1.49x total, 1.53x TPOT; tokens: 311 of 2048 tokens differ; first at request 7, output position 52
+
+=== batch=64; prompt=128; new tokens=64; repeats=3 ===
+stock-grouped_mm+graph:
+  run 1: TTFT 207.73 ms, decode 2436.18 ms, total 2.6439 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 207.92 ms, decode 2441.84 ms, total 2.6498 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 207.82 ms, decode 2442.29 ms, total 2.6501 s
+  median: TTFT 207.82 ms, TPOT 38.759 ms, total 2.6498 s, 1545.80 output tok/s; capture 396 ms; peak 59.23 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-sonicmoe+graph:
+  run 1: TTFT 166.28 ms, decode 2586.42 ms, total 2.7527 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 166.24 ms, decode 2589.51 ms, total 2.7557 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 167.31 ms, decode 2588.51 ms, total 2.7558 s
+  median: TTFT 166.28 ms, TPOT 41.088 ms, total 2.7557 s, 1486.35 output tok/s; capture 427 ms; peak 58.60 GiB; vs reference: 0.96x total, 0.94x TPOT; tokens: 1197 of 4096 tokens differ; first at request 3, output position 56
+moehotspot+graph:
+  run 1: TTFT 207.81 ms, decode 2440.86 ms, total 2.6487 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 208.06 ms, decode 2438.28 ms, total 2.6463 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 207.87 ms, decode 2437.76 ms, total 2.6456 s
+  median: TTFT 207.87 ms, TPOT 38.703 ms, total 2.6463 s, 1547.80 output tok/s; capture 394 ms; peak 59.23 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: 928 of 4096 tokens differ; first at request 0, output position 36
+stock-grouped_mm+fkv+graph:
+  run 1: TTFT 207.90 ms, decode 1646.73 ms, total 1.8546 s
+  run 2: TTFT 208.02 ms, decode 1646.27 ms, total 1.8543 s
+  run 3: TTFT 207.84 ms, decode 1646.37 ms, total 1.8542 s
+  median: TTFT 207.90 ms, TPOT 26.133 ms, total 1.8543 s, 2208.93 output tok/s; capture 400 ms; peak 59.23 GiB; vs reference: 1.43x total, 1.48x TPOT; tokens: 871 of 4096 tokens differ; first at request 5, output position 27
+stock-sonicmoe+fkv+graph:
+  run 1: TTFT 165.76 ms, decode 1822.68 ms, total 1.9884 s
+  run 2: TTFT 166.44 ms, decode 1822.59 ms, total 1.9890 s
+  run 3: TTFT 166.88 ms, decode 1822.40 ms, total 1.9893 s
+  median: TTFT 166.44 ms, TPOT 28.930 ms, total 1.9890 s, 2059.29 output tok/s; capture 429 ms; peak 58.60 GiB; vs reference: 1.33x total, 1.34x TPOT; tokens: 920 of 4096 tokens differ; first at request 1, output position 63
+moehotspot+fkv+graph:
+  run 1: TTFT 207.75 ms, decode 1646.72 ms, total 1.8545 s
+  run 2: TTFT 207.91 ms, decode 1646.39 ms, total 1.8543 s
+  run 3: TTFT 207.85 ms, decode 1646.89 ms, total 1.8547 s
+  median: TTFT 207.85 ms, TPOT 26.138 ms, total 1.8545 s, 2208.72 output tok/s; capture 392 ms; peak 59.23 GiB; vs reference: 1.43x total, 1.48x TPOT; tokens: 871 of 4096 tokens differ; first at request 5, output position 27
+
+=== batch=128; prompt=128; new tokens=64; repeats=3 ===
+stock-grouped_mm+graph:
+  run 1: TTFT 387.70 ms, decode 3380.13 ms, total 3.7678 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 387.33 ms, decode 3379.59 ms, total 3.7669 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 388.04 ms, decode 3383.58 ms, total 3.7716 s
+  median: TTFT 387.70 ms, TPOT 53.653 ms, total 3.7678 s, 2174.19 output tok/s; capture 578 ms; peak 61.53 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: reference
+stock-sonicmoe+graph:
+  run 1: TTFT 303.65 ms, decode 3629.83 ms, total 3.9335 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 303.69 ms, decode 3633.34 ms, total 3.9370 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 303.93 ms, decode 3632.31 ms, total 3.9362 s
+  median: TTFT 303.69 ms, TPOT 57.656 ms, total 3.9362 s, 2081.17 output tok/s; capture 571 ms; peak 60.28 GiB; vs reference: 0.96x total, 0.93x TPOT; tokens: 1712 of 8192 tokens differ; first at request 3, output position 56
+moehotspot+graph:
+  run 1: TTFT 387.46 ms, decode 3375.25 ms, total 3.7627 s
+  WARNING: repeat 2 tokens differ from repeat 1
+  run 2: TTFT 387.76 ms, decode 3377.93 ms, total 3.7657 s
+  WARNING: repeat 3 tokens differ from repeat 1
+  run 3: TTFT 387.78 ms, decode 3379.82 ms, total 3.7676 s
+  median: TTFT 387.76 ms, TPOT 53.618 ms, total 3.7657 s, 2175.43 output tok/s; capture 588 ms; peak 61.53 GiB; vs reference: 1.00x total, 1.00x TPOT; tokens: 1659 of 8192 tokens differ; first at request 4, output position 21
+stock-grouped_mm+fkv+graph:
+  run 1: TTFT 388.09 ms, decode 1814.18 ms, total 2.2023 s
+  run 2: TTFT 387.53 ms, decode 1814.90 ms, total 2.2024 s
+  run 3: TTFT 387.34 ms, decode 1814.78 ms, total 2.2021 s
+  median: TTFT 387.53 ms, TPOT 28.806 ms, total 2.2023 s, 3719.80 output tok/s; capture 577 ms; peak 61.53 GiB; vs reference: 1.71x total, 1.86x TPOT; tokens: 1671 of 8192 tokens differ; first at request 4, output position 21
+stock-sonicmoe+fkv+graph:
+  run 1: TTFT 303.28 ms, decode 2072.66 ms, total 2.3759 s
+  run 2: TTFT 302.71 ms, decode 2072.22 ms, total 2.3749 s
+  run 3: TTFT 304.02 ms, decode 2071.95 ms, total 2.3760 s
+  median: TTFT 303.28 ms, TPOT 32.892 ms, total 2.3759 s, 3447.91 output tok/s; capture 575 ms; peak 60.28 GiB; vs reference: 1.59x total, 1.63x TPOT; tokens: 2131 of 8192 tokens differ; first at request 3, output position 56
+moehotspot+fkv+graph:
+  run 1: TTFT 387.35 ms, decode 1815.27 ms, total 2.2026 s
+  run 2: TTFT 387.57 ms, decode 1815.26 ms, total 2.2028 s
+  run 3: TTFT 387.68 ms, decode 1814.39 ms, total 2.2021 s
+  median: TTFT 387.57 ms, TPOT 28.814 ms, total 2.2026 s, 3719.21 output tok/s; capture 579 ms; peak 61.53 GiB; vs reference: 1.71x total, 1.86x TPOT; tokens: 1671 of 8192 tokens differ; first at request 4, output position 21
+
+Saved logs/fair_27138100/qwen_loop_r2.csv

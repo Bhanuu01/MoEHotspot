@@ -53,7 +53,7 @@ def load(pattern):
     for path in files:
         name = path.rsplit("/", 1)[-1]
         tag = name.split("_")[1] if name.startswith("ablation_") else ""
-        repeat = re.search(r"_r(\d+)_", name)
+        repeat = re.search(r"_r(\d+)(?=[_.])", name)
         for row in csv.DictReader(open(path)):
             if row.get("status") != "ok":
                 print(f"  not ok: {name} b{row.get('batch')} {row.get('implementation')}: {row.get('status')}")
@@ -277,7 +277,7 @@ def compare(args):
     for path in files:
         name = path.rsplit("/", 1)[-1]
         tag = re.search(args.tag_regex, name).group(1) if args.tag_regex else ""
-        repeat = int(re.search(r"_r(\d+)_", name).group(1))
+        repeat = int(re.search(r"_r(\d+)(?=[_.])", name).group(1))
         for row in csv.DictReader(open(path)):
             if row.get("status") != "ok":
                 print(f"  not ok: {name} b{row.get('batch')} {row.get('implementation')}: {row.get('status')}")
