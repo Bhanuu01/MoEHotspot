@@ -13,6 +13,8 @@ dependencies = ["torch==2.15.*", "transformers==5.22.2", "triton==3.9.*"]
 
 [project.optional-dependencies]
 test = ["pytest", "accelerate"]
+# The tables and figures made from the results (tools/, experiments/analyze_e2e.py, experiments/moe_cost_model.py).
+analysis = ["numpy", "scipy", "matplotlib"]
 
 [tool.setuptools]
 packages = ["moehotspot"]

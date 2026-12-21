@@ -396,6 +396,8 @@ The backward pass differentiates stock's operations at the new forward's values,
 pip install -e ".[test]" && python -m pytest
 ```
 
+The tables and figures in `tools/` need the `analysis` extra: `pip install -e ".[analysis]"`.
+
 Without a GPU the real kernels run in Triton's CPU interpreter and are compared with stock bit for bit on inputs
 whose sums are exact: Mixtral- and Qwen3-shaped layers (8 and 128 experts, top-2 and top-8, FP32 and BF16 gates),
 other expert counts and top-1, small tiles so every K loop runs several blocks, sizes that are not a multiple of

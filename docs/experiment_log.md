@@ -4953,3 +4953,10 @@ call (section 122); stock's largest top-token gap 5.0 with the prompt in two chu
 - The cluster user name is replaced in every tracked file: `/scratch/$USER` and `/home/$USER` in this log, `<user>` in the
   result files (paths, file owners), and `'user'` as the scripts' fallback when `$USER` is unset. The report tools give the same
   tables as before from the changed files (training, consistency). Older commits keep the name.
+- Check of the new layout, from a copy of commit cab1338 on the cluster's login node (CPU only, no GPU job):
+  `pytest --collect-only` finds 536 tests. 18 test files that use the experiment scripts pass in it: 285 passed, 24
+  skipped, none failed (`test_invariant.py` alone: 68 passed, 8 skipped). Of the 40 scripts with a command line, `--help`
+  works for 35. Four stop on purpose without a GPU (`mixtral_batch_baseline`, `mixtral_cuda_graph_decode_benchmark`,
+  `mixtral_decode_quality_check`, `mixtral_triton_generation_benchmark`). `moe_cost_model.py` needs scipy, which the
+  cluster's environment lacks; run on the Mac it gives the three tables of section 97 unchanged. numpy, scipy and
+  matplotlib are now declared as the `analysis` extra in `pyproject.toml`.

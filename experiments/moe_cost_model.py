@@ -21,7 +21,7 @@ is held out. Reported: per-path fit, held-out error, predicted vs measured switc
 points, and the per-layer time of three policies over the held-out counts: the
 model's argmin, the oracle (measured fastest path) and the best single fixed path.
 
-Usage:  python moe_cost_model.py PATHS_DECODE_CSV [--train 1,4,16,64] [--plot out.png]
+Usage:  python experiments/moe_cost_model.py PATHS_DECODE_CSV [--train 1,4,16,64] [--plot out.png]
 """
 import os, sys  # noqa: E401
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the repository root, for moehotspot
