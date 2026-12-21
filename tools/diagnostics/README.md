@@ -15,4 +15,5 @@ PYTHONPATH=. python tools/diagnostics/mixtral_stage_parity_check.py --help
 | `mixtral_real_layer_triton_check.py` | real-layer Triton vs stock check |
 | `moe_mixtral_layer_correctness.py`, `moe_correctness_smoke.py` | focused layer correctness tests |
 | `mixtral_prefill_expert_profile.py` | prefill replay profiler (packing modes, GEMM tiles) |
+| `plot_step_profile.py` | the decode-step profile figure of section 103 (was in the root) |
 | `roofline_estimate.py`, `plot_cuda_graph_results.py` | roofline estimate and plots for the section 85-90 runs (`results/archive/`) |

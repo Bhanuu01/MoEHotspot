@@ -12,7 +12,7 @@ faster than stock Transformers.
 | Can scoring and decoding give the same bits? | Yes: 0 of 3,698,471 sampled tokens differ, over 1.1 million each on Mixtral-8x7B, Qwen3-30B-A3B and OLMoE-1B-7B (H200). Smaller tests also pass on an H100, B200, A100 and L40S |
 | What does that cost? | Against stock on an H200, scoring takes 0.94-1.12x the time, decoding 0.63-0.98x with our expert kernels. Exact scoring takes 1.4-8.2x stock's time on an A100 and 3.4-16.8x on an L40S |
 | Does it make training better? | Not measurably: two GRPO experiments on OLMoE, 5 seeds each, +0.1 points in both. A step takes 9% and 13% less time. Higher learning rates, longer answers and vLLM as the sampler, 3 seeds each, show no benefit either |
-| How fast is decoding? | On an H200 1.54-2.63x the fastest stock `generate()` on Mixtral, 1.94-4.58x on Qwen3, 2.03-4.93x on OLMoE. Whole runs on OLMoE are 1.39-3.92x faster on an H100, 1.27-2.69x on a B200, 1.63-4.26x on an A100 and 0.99-2.15x on an L40S. The vLLM engine is faster than ours |
+| How fast is decoding? | On an H200 1.54-2.63x the fastest stock `generate()` on Mixtral, 1.94-4.58x on Qwen3, 2.03-4.93x on OLMoE, and up to 6.13x with 1,024-token outputs. Whole runs on OLMoE are 1.39-3.92x faster on an H100, 1.27-2.69x on a B200, 1.63-4.26x on an A100 and 0.99-2.15x on an L40S. The vLLM engine is faster than ours |
 | Does it save energy? | On an H200 it takes 0.26-0.84x the energy per token of the fastest stock `generate()`, with the folded cache on Mixtral and Qwen3. With the normal cache it can take more |
 
 ## Use
@@ -408,7 +408,7 @@ arithmetic on real weights is checked by `moehotspot_stress.py` and `moe_kv_exac
 | `moehotspot/` | the package: kernels, Transformers plug-in, invariant forward, CUDA-graph decoding, KV caches |
 | `moe_mismatch_components.py`, `moe_invariant_check.py`, `moe_router_ties.py` | which component causes the mismatch; equality, accuracy and cost of the invariant forward; the router-tie test |
 | `moe_exact_scale.py`, `moe_sample_bench.py`, `moe_sample_vllm.py` | sampler against trainer over a million tokens; the exact sampler against vLLM |
-| `moe_grpo.py` | the training experiments |
+| `moe_grpo.py`, `moe_vllm_sampler.py`, `moe_answer_length.py` | the training experiments; vLLM as their sampler; the choice of an instruction for long answers |
 | `moehotspot_stress.py`, `moehotspot_tune.py` | exactness stress test and launch tuning for any supported model |
 | `mixtral_cuda_graph_decode_benchmark.py`, `mixtral_generate_benchmark.py` | speed and energy on our loop; speed of ordinary `generate()` |
 | `moe_layer_fair_bench.py`, `mixtral_vllm_e2e.py` | comparisons with tuned SonicMoE and vLLM, per layer and end to end (`moe_layer_capture_bench.py`, `moe_layer_vllm_bench.py`: the earlier ones) |
@@ -417,7 +417,7 @@ arithmetic on real weights is checked by `moehotspot_stress.py` and `moe_kv_exac
 | `moe_rl_*.py` | the first mismatch study, with vLLM as sampler (log section 127) |
 | `tools/` | tables and figures from the raw results |
 | `results/`, `jobs/` | raw results ([index](results/README.md)) and the Slurm scripts that made them (`jobs/README.md`) |
-| [docs/experiment_log.md](docs/experiment_log.md) | full experiment log with every command and caveat; corrections in sections 128 and 153 |
+| [docs/experiment_log.md](docs/experiment_log.md) | full experiment log with every command and caveat; corrections in sections 128, 153 and 157 |
 | [docs/results_checklist.md](docs/results_checklist.md) | what each step had to show, written before its run |
 | [docs/related_work.md](docs/related_work.md), [docs/references.md](docs/references.md) | what eight related papers do and what is new here; all references |
 
