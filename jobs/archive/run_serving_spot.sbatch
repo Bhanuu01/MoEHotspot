@@ -17,6 +17,6 @@ source venv/bin/activate
 export TRITON_DEFAULT_FP_FUSION=1
 export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
 source logs/fused_best.env
-python mixtral_serving_sim.py \
+python experiments/mixtral_serving_sim.py \
   --implementations stock-default,stock-default,stock-grouped_mm+graph,hybrid@adaptive-mix-fused/16+graph,hybrid@adaptive-mix-fused/16+graph \
   --rates 0.5 --spot-check 16 --spot-check-only --output-csv "logs/serving_spot_${J}.csv"

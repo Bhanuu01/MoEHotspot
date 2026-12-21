@@ -17,7 +17,7 @@ main_env
 tests tests/test_kernels.py tests/test_models.py tests/test_benchmarks.py
 tuned
 for R in 1 2 3; do
-  step generate_r$R.csv python mixtral_generate_benchmark.py --model $M --real-text $TEXT --batch-sizes 128,160,192,256,384,512 \
+  step generate_r$R.csv python experiments/mixtral_generate_benchmark.py --model $M --real-text $TEXT --batch-sizes 128,160,192,256,384,512 \
     --implementations generate+grouped,generate+moehotspot,generate+moehotspot+rows512,moehotspot,moehotspot+rows512 --output-csv $OUT/generate_r$R.csv
 done
 finish

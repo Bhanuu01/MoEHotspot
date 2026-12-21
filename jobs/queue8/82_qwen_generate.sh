@@ -16,7 +16,7 @@ for R in 1 2 3; do
       [ -f logs/qwen_fused_best.env ] && source logs/qwen_fused_best.env
       K=/scratch/$USER/moehotspot/hub_kernels
       export LOCAL_KERNELS=kernels-community/sonic-moe=$K/sonic-moe:kernels-community/einops=$K/einops HF_HUB_OFFLINE=1
-      python mixtral_generate_benchmark.py --model $M $ARG --batch-sizes 1,4,16,32,64,128 \
+      python experiments/mixtral_generate_benchmark.py --model $M $ARG --batch-sizes 1,4,16,32,64,128 \
         --output-csv $P/generate_${TEXT}_r$R.csv
     ) 2>&1 | tee $P/generate_${TEXT}_r$R.log
   done
@@ -34,7 +34,7 @@ for R in 1 2 3; do
     # the system one (6.0.33) has it (jobs 26981673 steps 97 and 98 failed on this)
     export LD_PRELOAD=/usr/lib64/libstdc++.so.6
     mkdir -p "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$HOME"
-    python mixtral_vllm_e2e.py --model $M --prompt-length 128 --batch-sizes 1,4,16,32,64,128 \
+    python experiments/mixtral_vllm_e2e.py --model $M --prompt-length 128 --batch-sizes 1,4,16,32,64,128 \
       --output-csv $P/vllm_r$R.csv
   ) 2>&1 | tee $P/vllm_r$R.log
 done

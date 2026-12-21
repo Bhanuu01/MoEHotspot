@@ -13,5 +13,5 @@ if nvidia-smi --query-gpu=power.draw.instant --format=csv,noheader,nounits >/dev
 FINAL=hybrid@adaptive-all-fused/128+graph
 IMPLS=stock-default,stock-grouped_mm+graph,$FINAL
 nvidia-smi --query-gpu=name,memory.total,power.limit --format=csv
-python mixtral_serving_sim.py --hybrid-max-rows 64 \
+python experiments/mixtral_serving_sim.py --hybrid-max-rows 64 \
   --implementations "$IMPLS" --rates 0.5,1,2,4 --requests 64 --output-csv "logs/refresh_serving_${J}.csv"

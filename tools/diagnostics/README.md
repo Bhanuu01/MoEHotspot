@@ -3,10 +3,10 @@
 Mostly scripts from the first weeks of the project (log sections up to about 90), used to find and fix the
 exactness problems and to profile prefill; they document the method. Two are later: `other_gpu_matmul.py` (section 144,
 run by `jobs/run_other_gpu_diagnosis.sbatch`) and `plot_step_profile.py` (section 103).
-They import the kernels from the repository root, so run them from there with the root on the path:
+They put the repository root and `experiments/` on the path themselves; run them from the root:
 
 ```bash
-PYTHONPATH=. python tools/diagnostics/mixtral_stage_parity_check.py --help
+python tools/diagnostics/mixtral_stage_parity_check.py --help
 ```
 
 | script | purpose |

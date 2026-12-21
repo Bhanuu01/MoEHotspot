@@ -18,7 +18,7 @@ nvidia-smi --query-gpu=name,memory.total --format=csv
 for EXEC in adaptive-tc:12 adaptive-gs:16; do
   for B in 4 16; do
     echo "### execution ${EXEC%%:*}, threshold ${EXEC##*:}, batch $B"
-    python mixtral_decode_quality_check.py --execution "${EXEC%%:*}" \
+    python experiments/mixtral_decode_quality_check.py --execution "${EXEC%%:*}" \
       --adaptive-threshold "${EXEC##*:}" --batch-size $B
   done
 done

@@ -5,7 +5,7 @@
 # main folder, and the queue folders and the worker script sit where run_worker_q.sbatch expects them.
 set -euo pipefail
 COMMIT=$(git rev-parse --short HEAD)
-git archive HEAD -- '*.py' moehotspot tests tools examples jobs pyproject.toml | "$@" "
+git archive HEAD -- '*.py' moehotspot experiments tests tools examples jobs pyproject.toml | "$@" "
   set -e
   D=/scratch/\$USER/moehotspot_$COMMIT
   [ ! -e \$D ] || { echo \"\$D exists already\" >&2; exit 1; }

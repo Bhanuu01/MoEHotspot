@@ -5,7 +5,7 @@ MOE_FUSED_GATE_UP_CONFIG=32,256,4,4
 ### Decode paths (cost model data)
 GPU NVIDIA H200; experts impl grouped_mm
 tokens | stock us | small-tc us | grouped-small us | grouped-small-fused us | grouped us
-/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
   warn_once(FP_FUSION_DEFAULT_WARNING)
 1 | 342.3 | 196.9 | 231.5 | 202.0 | 447.3
 2 | 494.9 | 276.8 | 293.1 | 263.6 | 444.5
@@ -24,7 +24,7 @@ tokens | stock us | small-tc us | grouped-small us | grouped-small-fused us | gr
 Saved logs/paths_decode_26363430.csv
 ### Prefill tile sweep
 GPU NVIDIA H200; experts impl grouped_mm
-/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
   warn_once(FP_FUSION_DEFAULT_WARNING)
 rows 1024: stock grouped_mm 1737.2 us; Triton grouped default (32,128,64,4) 3485.1 us (0.50x of stock); best exact tiles (128, 256, 64, 8) 1817.1 us (0.96x of stock)
 rows 4096: stock grouped_mm 5593.1 us; Triton grouped default (32,128,64,4) 13389.9 us (0.42x of stock); best exact tiles (128, 256, 64, 8) 6006.8 us (0.93x of stock)

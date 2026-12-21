@@ -17,7 +17,7 @@ for MODEL in mixtral qwen; do
     export TRITON_DEFAULT_FP_FUSION=1 TRITON_CACHE_DIR=$PWD/triton_cache
     source tools/sonicmoe_env.sh
     source $BEST
-    python moe_layer_fair_bench.py "$@"
+    python experiments/moe_layer_fair_bench.py "$@"
   }
   (transformers capture --model $M --batch-sizes $B --calls $P/$MODEL.pt) 2>&1 | tee $P/${MODEL}_capture.log || exit 1
   for R in 1 2 3; do
@@ -26,7 +26,7 @@ for MODEL in mixtral qwen; do
       --output $P/${MODEL}_transformers_r$R.json) 2>&1 | tee $P/${MODEL}_transformers_r$R.log
     (
       source tools/vllm_env.sh
-      python moe_layer_fair_bench.py vllm --calls $P/$MODEL.pt --stock $P/${MODEL}_stock.pt \
+      python experiments/moe_layer_fair_bench.py vllm --calls $P/$MODEL.pt --stock $P/${MODEL}_stock.pt \
         --tune-folder $PWD/$P/flashinfer --output $P/${MODEL}_vllm_r$R.json
     ) 2>&1 | tee $P/${MODEL}_vllm_r$R.log
   done

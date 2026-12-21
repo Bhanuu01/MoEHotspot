@@ -25,11 +25,11 @@ for R in 1 2 3; do
               "2048 1,2,4,8,16,32,64,128" "8192 1,2,4,8" "32768 1"; do
     set -- $spec
     OUT="logs/refresh_vllm_p${1}_r${R}_${J}.csv"
-    python mixtral_vllm_e2e.py --prompt-length $1 --batch-sizes "$2" --new-tokens 64 --repeats 3 \
+    python experiments/mixtral_vllm_e2e.py --prompt-length $1 --batch-sizes "$2" --new-tokens 64 --repeats 3 \
       --tokens-dir "$TOK" --output-csv "$OUT" || true
     if [ ! -s "$OUT" ]; then
       echo "engine failed at p$1 r$R with the default MoE backend; retry with triton"
-      python mixtral_vllm_e2e.py --prompt-length $1 --batch-sizes "$2" --new-tokens 64 --repeats 3 \
+      python experiments/mixtral_vllm_e2e.py --prompt-length $1 --batch-sizes "$2" --new-tokens 64 --repeats 3 \
         --moe-backend triton --tokens-dir "$TOK" --output-csv "logs/refresh_vllm_p${1}_triton_r${R}_${J}.csv" || true
     fi
   done

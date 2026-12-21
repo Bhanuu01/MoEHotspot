@@ -23,7 +23,7 @@ for R in 1 2 3; do
   for TEXT in filler real; do
     echo "### $TEXT prompts, process $R $(date +%T)"
     ARG=""; [ $TEXT = real ] && ARG="--real-text logs/gsm8k_test.jsonl"
-    python mixtral_cuda_graph_decode_benchmark.py --model $M $ARG --implementations $IMPLS \
+    python experiments/mixtral_cuda_graph_decode_benchmark.py --model $M $ARG --implementations $IMPLS \
       --prompt-length 128 --batch-sizes 1,2,4,8,16,32,64,128 --new-tokens 64 --repeats 3 \
       --output-csv $P/speed_${TEXT}_r$R.csv 2>&1 | tee $P/speed_${TEXT}_r$R.log
   done

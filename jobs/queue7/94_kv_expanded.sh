@@ -17,7 +17,7 @@ source logs/fused_best.env
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
 
 gate() {  # backend, prompt length, batch sizes
-  python moe_kv_exact_check.py --attn-backend $1 --prompt-length $2 --batch-sizes $3 \
+  python experiments/moe_kv_exact_check.py --attn-backend $1 --prompt-length $2 --batch-sizes $3 \
     --json $P/gate_$1_p$2.json 2>&1 | tee $P/gate_$1_p$2.log
   return ${PIPESTATUS[0]}
 }
@@ -32,7 +32,7 @@ echo "### Gate passed $(date +%T)"
 # bit: its result is recorded and decides whether we may call it exact, but does not stop the step.
 for SPEC in "128 1,4,16,64,96,128" "2048 8"; do
   set -- $SPEC
-  python moe_kv_exact_check.py --attn-backend efficient --prompt-length $1 --batch-sizes $2 \
+  python experiments/moe_kv_exact_check.py --attn-backend efficient --prompt-length $1 --batch-sizes $2 \
     --configs stock,stock+fkv,ours+graph+fkv --json $P/gate_folded_p$1.json 2>&1 | tee $P/gate_folded_p$1.log
   [ ${PIPESTATUS[0]} -eq 0 ] && echo "### FOLDED EXACT at prompt $1" || echo "### FOLDED NOT EXACT at prompt $1"
 done
@@ -43,7 +43,7 @@ POINTS=("128 1,4,16,64,96,128" "512 128" "2048 1,8,32" "8192 1,8")
 speed() {  # backend, implementations, process number
   for spec in "${POINTS[@]}"; do
     set -- "$1" "$2" "$3" $spec
-    python mixtral_cuda_graph_decode_benchmark.py --attn-backend $1 --implementations $2 \
+    python experiments/mixtral_cuda_graph_decode_benchmark.py --attn-backend $1 --implementations $2 \
       --prompt-length $4 --batch-sizes $5 --new-tokens 64 --repeats 3 \
       --output-csv $P/speed_$1_p$4_r$3.csv 2>&1 | tee $P/speed_$1_p$4_r$3.log
   done

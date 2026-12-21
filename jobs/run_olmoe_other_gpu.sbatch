@@ -21,7 +21,7 @@ echo "### tests $(date +%T)"
 python -m pytest -q -p no:cacheprovider tests/test_kernels.py tests/test_models.py tests/test_invariant.py > $OUT/tests.log 2>&1 || FAIL=1
 grep -E "^FAILED|^ERROR|passed|failed" $OUT/tests.log | tail -15
 echo "### stress $(date +%T)"
-python moehotspot_stress.py --model /scratch/$USER/models/OLMoE-1B-7B-0924-Instruct --real-text logs/gsm8k_test.jsonl \
+python experiments/moehotspot_stress.py --model /scratch/$USER/models/OLMoE-1B-7B-0924-Instruct --real-text logs/gsm8k_test.jsonl \
   --json $OUT/stress.json > $OUT/stress.log 2>&1 || FAIL=1
 tail -3 $OUT/stress.log
 grep -q "exact for all cases: True" $OUT/stress.log || FAIL=1

@@ -22,13 +22,13 @@ echo "### tests $(date +%T)"
 python -m pytest -q -p no:cacheprovider tests/test_kernels.py tests/test_models.py tests/test_invariant.py > $OUT/tests.log 2>&1 || FAIL=1
 grep -E "^FAILED|^ERROR|passed|failed" $OUT/tests.log | cut -c1-200 | tail -15
 echo "### each row against itself alone $(date +%T)"
-python moehotspot_stress.py --model $M --real-text logs/gsm8k_test.jsonl --parts D --json $OUT/stress_alone.json > $OUT/stress_alone.log 2>&1 || FAIL=1
+python experiments/moehotspot_stress.py --model $M --real-text logs/gsm8k_test.jsonl --parts D --json $OUT/stress_alone.json > $OUT/stress_alone.log 2>&1 || FAIL=1
 tail -3 $OUT/stress_alone.log | cut -c1-300
 grep -q "exact for all cases: True" $OUT/stress_alone.log || FAIL=1
 check() {  # check <name> <options...>
   local name=$1; shift
   echo "### $name $(date +%T)"
-  python moe_invariant_check.py exact --model $M --prompts logs/gsm8k_prompts_olmoe.pt --gen $GEN --out $OUT/$name.json "$@" > $OUT/$name.log 2>&1
+  python experiments/moe_invariant_check.py exact --model $M --prompts logs/gsm8k_prompts_olmoe.pt --gen $GEN --out $OUT/$name.json "$@" > $OUT/$name.log 2>&1
   local rc=$?
   grep -E "logits_equal|INVARIANT|CONTROL|Error" $OUT/$name.log | cut -c1-420
   echo "### $name exit $rc"

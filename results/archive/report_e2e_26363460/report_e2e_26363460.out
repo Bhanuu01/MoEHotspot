@@ -5,7 +5,41 @@ GPU: NVIDIA H200
 Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
 Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-mix-fused/16+graph'] (reference: stock-default)
 Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:50,  5.65it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.05it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.31it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.72it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.33it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.33it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.64it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.28it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.48it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.39it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.57it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 24.01it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.22it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 22.89it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 24.11it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 24.04it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.37it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 24.20it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.77it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 24.18it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 24.17it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 24.13it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.15it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.23it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 23.58it/s]Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 23.97it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 24.34it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.67it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.28it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.30it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 25.20it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.22it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 24.09it/s]
+
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]
+Loading weights:   1%|          | 3/291 [00:00<00:50,  5.65it/s]
+Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.05it/s]
+Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.31it/s]
+Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.72it/s]
+Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.33it/s]
+Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.33it/s]
+Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.64it/s]
+Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.28it/s]
+Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.48it/s]
+Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.39it/s]
+Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.57it/s]
+Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 24.01it/s]
+Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.22it/s]
+Loading weights:  41%|████      | 120/291 [00:05<00:07, 22.89it/s]
+Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 24.11it/s]
+Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 24.04it/s]
+Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.37it/s]
+Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 24.20it/s]
+Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.77it/s]
+Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 24.18it/s]
+Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 24.17it/s]
+Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 24.13it/s]
+Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.15it/s]
+Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.23it/s]
+Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 23.58it/s]
+Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 23.97it/s]
+Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 24.34it/s]
+Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.67it/s]
+Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.28it/s]
+Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.30it/s]
+Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 25.20it/s]
+Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.22it/s]
+Loading weights: 100%|██████████| 291/291 [00:12<00:00, 24.09it/s]
 Default Transformers experts implementation: grouped_mm
 
 === batch=1; prompt=128; new tokens=64; repeats=3 ===
@@ -20,7 +54,7 @@ stock-grouped_mm+graph:
   run 3: TTFT 43.43 ms, decode 920.55 ms, total 0.9640 s
   median: TTFT 43.46 ms, TPOT 14.612 ms, total 0.9641 s, 66.39 output tok/s; capture 164 ms; peak 87.05 GiB; vs reference: 2.14x total, 2.19x TPOT; tokens: exact match
 hybrid@adaptive-mix-fused/16+graph:
-/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
   warn_once(FP_FUSION_DEFAULT_WARNING)
   run 1: TTFT 43.39 ms, decode 657.10 ms, total 0.7005 s
   run 2: TTFT 43.82 ms, decode 656.90 ms, total 0.7007 s
@@ -112,7 +146,41 @@ GPU: NVIDIA H200
 Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
 Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-mix-fused/16+graph'] (reference: stock-default)
 Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:50,  5.67it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.07it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:14, 19.26it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.69it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.57it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.58it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.70it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.01it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.14it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.33it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.25it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 23.79it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.89it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.87it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 24.21it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.90it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.28it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 24.12it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.74it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.89it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.69it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.81it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 23.95it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.35it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 23.98it/s]Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 24.54it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.83it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 23.70it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.43it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.37it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.96it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.40it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 24.08it/s]
+
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]
+Loading weights:   1%|          | 3/291 [00:00<00:50,  5.67it/s]
+Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.07it/s]
+Loading weights:   7%|▋         | 21/291 [00:01<00:14, 19.26it/s]
+Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.69it/s]
+Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.57it/s]
+Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.58it/s]
+Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.70it/s]
+Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.01it/s]
+Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.14it/s]
+Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.33it/s]
+Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.25it/s]
+Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 23.79it/s]
+Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.89it/s]
+Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.87it/s]
+Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 24.21it/s]
+Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.90it/s]
+Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.28it/s]
+Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 24.12it/s]
+Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.74it/s]
+Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.89it/s]
+Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.69it/s]
+Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.81it/s]
+Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 23.95it/s]
+Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.35it/s]
+Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 23.98it/s]
+Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 24.54it/s]
+Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.83it/s]
+Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 23.70it/s]
+Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.43it/s]
+Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.37it/s]
+Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.96it/s]
+Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.40it/s]
+Loading weights: 100%|██████████| 291/291 [00:12<00:00, 24.08it/s]
 Default Transformers experts implementation: grouped_mm
 
 === batch=1; prompt=512; new tokens=64; repeats=3 ===
@@ -127,7 +195,7 @@ stock-grouped_mm+graph:
   run 3: TTFT 59.28 ms, decode 894.66 ms, total 0.9539 s
   median: TTFT 58.90 ms, TPOT 14.201 ms, total 0.9538 s, 67.10 output tok/s; capture 182 ms; peak 87.20 GiB; vs reference: 2.20x total, 2.26x TPOT; tokens: exact match
 hybrid@adaptive-mix-fused/16+graph:
-/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
   warn_once(FP_FUSION_DEFAULT_WARNING)
   run 1: TTFT 58.77 ms, decode 680.57 ms, total 0.7393 s
   run 2: TTFT 58.70 ms, decode 680.58 ms, total 0.7393 s
@@ -207,7 +275,41 @@ GPU: NVIDIA H200
 Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
 Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-mix-fused/16+graph'] (reference: stock-default)
 Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:51,  5.64it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 15.75it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:14, 19.10it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 21.66it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.63it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.55it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.54it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 22.94it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.12it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.34it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.58it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 24.05it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.52it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.94it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 24.02it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 24.38it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.38it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 24.20it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.48it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.96it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.70it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 24.37it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.00it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.35it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 23.96it/s]Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 24.29it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.98it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.10it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.16it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 23.33it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.51it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.75it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 24.14it/s]
+
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]
+Loading weights:   1%|          | 3/291 [00:00<00:51,  5.64it/s]
+Loading weights:   4%|▍         | 12/291 [00:00<00:17, 15.75it/s]
+Loading weights:   7%|▋         | 21/291 [00:01<00:14, 19.10it/s]
+Loading weights:  10%|█         | 30/291 [00:01<00:12, 21.66it/s]
+Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.63it/s]
+Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.55it/s]
+Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.54it/s]
+Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 22.94it/s]
+Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.12it/s]
+Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.34it/s]
+Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.58it/s]
+Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 24.05it/s]
+Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.52it/s]
+Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.94it/s]
+Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 24.02it/s]
+Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 24.38it/s]
+Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.38it/s]
+Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 24.20it/s]
+Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.48it/s]
+Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.96it/s]
+Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.70it/s]
+Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 24.37it/s]
+Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.00it/s]
+Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.35it/s]
+Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 23.96it/s]
+Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 24.29it/s]
+Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.98it/s]
+Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.10it/s]
+Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.16it/s]
+Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 23.33it/s]
+Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.51it/s]
+Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.75it/s]
+Loading weights: 100%|██████████| 291/291 [00:12<00:00, 24.14it/s]
 Default Transformers experts implementation: grouped_mm
 
 === batch=1; prompt=2048; new tokens=64; repeats=3 ===
@@ -222,7 +324,7 @@ stock-grouped_mm+graph:
   run 3: TTFT 122.39 ms, decode 955.66 ms, total 1.0780 s
   median: TTFT 122.39 ms, TPOT 15.163 ms, total 1.0780 s, 59.37 output tok/s; capture 250 ms; peak 87.78 GiB; vs reference: 1.92x total, 2.03x TPOT; tokens: exact match
 hybrid@adaptive-mix-fused/16+graph:
-/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
   warn_once(FP_FUSION_DEFAULT_WARNING)
   run 1: TTFT 122.13 ms, decode 752.41 ms, total 0.8745 s
   run 2: TTFT 123.22 ms, decode 752.57 ms, total 0.8758 s
@@ -286,7 +388,41 @@ GPU: NVIDIA H200
 Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
 Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-mix-fused/16+graph'] (reference: stock-default)
 Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:51,  5.64it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 15.68it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:14, 18.83it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.40it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.62it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.82it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.48it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 22.76it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.87it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.08it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.27it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 23.45it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.05it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.55it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.97it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.51it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.88it/s]Loading weights:  54%|█████▎    | 156/291 [00:07<00:05, 22.73it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.68it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.62it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.55it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.49it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 23.47it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 23.43it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 22.80it/s]Loading weights:  78%|███████▊  | 228/291 [00:10<00:02, 23.08it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.47it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 23.49it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 23.49it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 23.38it/s]Loading weights:  94%|█████████▍| 273/291 [00:12<00:00, 23.46it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 24.77it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.57it/s]
+
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]
+Loading weights:   1%|          | 3/291 [00:00<00:51,  5.64it/s]
+Loading weights:   4%|▍         | 12/291 [00:00<00:17, 15.68it/s]
+Loading weights:   7%|▋         | 21/291 [00:01<00:14, 18.83it/s]
+Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.40it/s]
+Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.62it/s]
+Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.82it/s]
+Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.48it/s]
+Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 22.76it/s]
+Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.87it/s]
+Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.08it/s]
+Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.27it/s]
+Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 23.45it/s]
+Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.05it/s]
+Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.55it/s]
+Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.97it/s]
+Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.51it/s]
+Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.88it/s]
+Loading weights:  54%|█████▎    | 156/291 [00:07<00:05, 22.73it/s]
+Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.68it/s]
+Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.62it/s]
+Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.55it/s]
+Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.49it/s]
+Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 23.47it/s]
+Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 23.43it/s]
+Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 22.80it/s]
+Loading weights:  78%|███████▊  | 228/291 [00:10<00:02, 23.08it/s]
+Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.47it/s]
+Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 23.49it/s]
+Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 23.49it/s]
+Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 23.38it/s]
+Loading weights:  94%|█████████▍| 273/291 [00:12<00:00, 23.46it/s]
+Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 24.77it/s]
+Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.57it/s]
 Default Transformers experts implementation: grouped_mm
 
 === batch=1; prompt=128; new tokens=64; repeats=3 ===
@@ -301,7 +437,7 @@ stock-grouped_mm+graph:
   run 3: TTFT 43.94 ms, decode 920.76 ms, total 0.9647 s
   median: TTFT 43.94 ms, TPOT 14.615 ms, total 0.9647 s, 66.34 output tok/s; capture 177 ms; peak 87.05 GiB; vs reference: 2.25x total, 2.30x TPOT; tokens: exact match
 hybrid@adaptive-mix-fused/16+graph:
-/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
   warn_once(FP_FUSION_DEFAULT_WARNING)
   run 1: TTFT 43.90 ms, decode 656.34 ms, total 0.7002 s
   run 2: TTFT 44.64 ms, decode 656.44 ms, total 0.7011 s
@@ -393,7 +529,41 @@ GPU: NVIDIA H200
 Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
 Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-mix-fused/16+graph'] (reference: stock-default)
 Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:50,  5.73it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.24it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.41it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.49it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.66it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.94it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.11it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:10, 22.32it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.51it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.07it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 22.97it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 23.25it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.48it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.86it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.67it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.51it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.04it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 24.21it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.58it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 24.07it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 24.40it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.74it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.20it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.86it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 23.72it/s]Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 23.80it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 24.24it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.29it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.57it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.19it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.26it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.53it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.99it/s]
+
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]
+Loading weights:   1%|          | 3/291 [00:00<00:50,  5.73it/s]
+Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.24it/s]
+Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.41it/s]
+Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.49it/s]
+Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.66it/s]
+Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.94it/s]
+Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.11it/s]
+Loading weights:  23%|██▎       | 66/291 [00:03<00:10, 22.32it/s]
+Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.51it/s]
+Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.07it/s]
+Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 22.97it/s]
+Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 23.25it/s]
+Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.48it/s]
+Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.86it/s]
+Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.67it/s]
+Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.51it/s]
+Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.04it/s]
+Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 24.21it/s]
+Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.58it/s]
+Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 24.07it/s]
+Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 24.40it/s]
+Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.74it/s]
+Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.20it/s]
+Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.86it/s]
+Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 23.72it/s]
+Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 23.80it/s]
+Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 24.24it/s]
+Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.29it/s]
+Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.57it/s]
+Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.19it/s]
+Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.26it/s]
+Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.53it/s]
+Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.99it/s]
 Default Transformers experts implementation: grouped_mm
 
 === batch=1; prompt=512; new tokens=64; repeats=3 ===
@@ -408,7 +578,7 @@ stock-grouped_mm+graph:
   run 3: TTFT 58.29 ms, decode 894.83 ms, total 0.9531 s
   median: TTFT 58.72 ms, TPOT 14.196 ms, total 0.9531 s, 67.15 output tok/s; capture 177 ms; peak 87.20 GiB; vs reference: 2.16x total, 2.23x TPOT; tokens: exact match
 hybrid@adaptive-mix-fused/16+graph:
-/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
   warn_once(FP_FUSION_DEFAULT_WARNING)
   run 1: TTFT 58.74 ms, decode 681.45 ms, total 0.7402 s
   run 2: TTFT 59.11 ms, decode 682.05 ms, total 0.7412 s
@@ -488,7 +658,41 @@ GPU: NVIDIA H200
 Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
 Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-mix-fused/16+graph'] (reference: stock-default)
 Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:51,  5.62it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 15.99it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:14, 19.10it/s]Loading weights:  10%|█         | 30/291 [00:01<00:13, 19.60it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.43it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.70it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 21.92it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:10, 22.33it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.82it/s]Loading weights:  29%|██▉       | 84/291 [00:04<00:09, 22.42it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.41it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 23.45it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.31it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.44it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.47it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.59it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.75it/s]Loading weights:  54%|█████▎    | 156/291 [00:07<00:05, 23.71it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.13it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.96it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.96it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.96it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 22.87it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.40it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 24.25it/s]Loading weights:  78%|███████▊  | 228/291 [00:10<00:02, 23.76it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.28it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.43it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.29it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.17it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.14it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.42it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.77it/s]
+
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]
+Loading weights:   1%|          | 3/291 [00:00<00:51,  5.62it/s]
+Loading weights:   4%|▍         | 12/291 [00:00<00:17, 15.99it/s]
+Loading weights:   7%|▋         | 21/291 [00:01<00:14, 19.10it/s]
+Loading weights:  10%|█         | 30/291 [00:01<00:13, 19.60it/s]
+Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.43it/s]
+Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.70it/s]
+Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 21.92it/s]
+Loading weights:  23%|██▎       | 66/291 [00:03<00:10, 22.33it/s]
+Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.82it/s]
+Loading weights:  29%|██▉       | 84/291 [00:04<00:09, 22.42it/s]
+Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.41it/s]
+Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 23.45it/s]
+Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.31it/s]
+Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.44it/s]
+Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.47it/s]
+Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.59it/s]
+Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.75it/s]
+Loading weights:  54%|█████▎    | 156/291 [00:07<00:05, 23.71it/s]
+Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.13it/s]
+Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.96it/s]
+Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.96it/s]
+Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.96it/s]
+Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 22.87it/s]
+Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.40it/s]
+Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 24.25it/s]
+Loading weights:  78%|███████▊  | 228/291 [00:10<00:02, 23.76it/s]
+Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.28it/s]
+Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.43it/s]
+Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.29it/s]
+Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.17it/s]
+Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.14it/s]
+Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.42it/s]
+Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.77it/s]
 Default Transformers experts implementation: grouped_mm
 
 === batch=1; prompt=2048; new tokens=64; repeats=3 ===
@@ -503,7 +707,7 @@ stock-grouped_mm+graph:
   run 3: TTFT 123.44 ms, decode 956.00 ms, total 1.0794 s
   median: TTFT 123.44 ms, TPOT 15.175 ms, total 1.0793 s, 59.30 output tok/s; capture 254 ms; peak 87.78 GiB; vs reference: 2.03x total, 2.16x TPOT; tokens: exact match
 hybrid@adaptive-mix-fused/16+graph:
-/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
   warn_once(FP_FUSION_DEFAULT_WARNING)
   run 1: TTFT 122.37 ms, decode 753.77 ms, total 0.8761 s
   run 2: TTFT 121.75 ms, decode 752.80 ms, total 0.8745 s
@@ -567,7 +771,41 @@ GPU: NVIDIA H200
 Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
 Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-mix-fused/16+graph'] (reference: stock-default)
 Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:48,  5.89it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 15.68it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.33it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.73it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.59it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.16it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.51it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.16it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.93it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.16it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.68it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 23.48it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.66it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.68it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.48it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.93it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.99it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 23.90it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.85it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.94it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.14it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 24.24it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 23.64it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.70it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 24.18it/s]Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 24.06it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 24.06it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 23.69it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 23.77it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 23.59it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 23.50it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 24.73it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.89it/s]
+
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]
+Loading weights:   1%|          | 3/291 [00:00<00:48,  5.89it/s]
+Loading weights:   4%|▍         | 12/291 [00:00<00:17, 15.68it/s]
+Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.33it/s]
+Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.73it/s]
+Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.59it/s]
+Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.16it/s]
+Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.51it/s]
+Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.16it/s]
+Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.93it/s]
+Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.16it/s]
+Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.68it/s]
+Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 23.48it/s]
+Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.66it/s]
+Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.68it/s]
+Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.48it/s]
+Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.93it/s]
+Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.99it/s]
+Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 23.90it/s]
+Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.85it/s]
+Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.94it/s]
+Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.14it/s]
+Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 24.24it/s]
+Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 23.64it/s]
+Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.70it/s]
+Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 24.18it/s]
+Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 24.06it/s]
+Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 24.06it/s]
+Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 23.69it/s]
+Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 23.77it/s]
+Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 23.59it/s]
+Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 23.50it/s]
+Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 24.73it/s]
+Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.89it/s]
 Default Transformers experts implementation: grouped_mm
 
 === batch=1; prompt=128; new tokens=64; repeats=3 ===
@@ -582,7 +820,7 @@ stock-grouped_mm+graph:
   run 3: TTFT 44.03 ms, decode 920.59 ms, total 0.9646 s
   median: TTFT 43.56 ms, TPOT 14.613 ms, total 0.9642 s, 66.37 output tok/s; capture 169 ms; peak 87.05 GiB; vs reference: 2.17x total, 2.21x TPOT; tokens: exact match
 hybrid@adaptive-mix-fused/16+graph:
-/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
   warn_once(FP_FUSION_DEFAULT_WARNING)
   run 1: TTFT 43.50 ms, decode 657.11 ms, total 0.7006 s
   run 2: TTFT 44.00 ms, decode 657.06 ms, total 0.7011 s
@@ -673,7 +911,41 @@ GPU: NVIDIA H200
 Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
 Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-mix-fused/16+graph'] (reference: stock-default)
 Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:50,  5.67it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.10it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:14, 18.94it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.82it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.71it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 23.21it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.32it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:10, 22.47it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.03it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:09, 22.93it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.52it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 23.71it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 22.95it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 24.07it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 24.04it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 24.03it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.10it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 23.99it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.67it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 24.14it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.58it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 24.31it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.30it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.31it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 23.66it/s]Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 24.05it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 24.40it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.71it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.30it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 23.72it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 23.93it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.91it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 24.10it/s]
+
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]
+Loading weights:   1%|          | 3/291 [00:00<00:50,  5.67it/s]
+Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.10it/s]
+Loading weights:   7%|▋         | 21/291 [00:01<00:14, 18.94it/s]
+Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.82it/s]
+Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.71it/s]
+Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 23.21it/s]
+Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.32it/s]
+Loading weights:  23%|██▎       | 66/291 [00:03<00:10, 22.47it/s]
+Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.03it/s]
+Loading weights:  29%|██▉       | 84/291 [00:03<00:09, 22.93it/s]
+Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.52it/s]
+Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 23.71it/s]
+Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 22.95it/s]
+Loading weights:  41%|████      | 120/291 [00:05<00:07, 24.07it/s]
+Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 24.04it/s]
+Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 24.03it/s]
+Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.10it/s]
+Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 23.99it/s]
+Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.67it/s]
+Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 24.14it/s]
+Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.58it/s]
+Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 24.31it/s]
+Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.30it/s]
+Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.31it/s]
+Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 23.66it/s]
+Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 24.05it/s]
+Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 24.40it/s]
+Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.71it/s]
+Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.30it/s]
+Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 23.72it/s]
+Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 23.93it/s]
+Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.91it/s]
+Loading weights: 100%|██████████| 291/291 [00:12<00:00, 24.10it/s]
 Default Transformers experts implementation: grouped_mm
 
 === batch=1; prompt=512; new tokens=64; repeats=3 ===
@@ -688,7 +960,7 @@ stock-grouped_mm+graph:
   run 3: TTFT 58.98 ms, decode 894.68 ms, total 0.9537 s
   median: TTFT 59.13 ms, TPOT 14.193 ms, total 0.9533 s, 67.14 output tok/s; capture 194 ms; peak 87.20 GiB; vs reference: 2.27x total, 2.35x TPOT; tokens: exact match
 hybrid@adaptive-mix-fused/16+graph:
-/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
   warn_once(FP_FUSION_DEFAULT_WARNING)
   run 1: TTFT 58.93 ms, decode 681.96 ms, total 0.7409 s
   run 2: TTFT 58.88 ms, decode 680.91 ms, total 0.7398 s
@@ -768,7 +1040,41 @@ GPU: NVIDIA H200
 Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
 Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-mix-fused/16+graph'] (reference: stock-default)
 Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:50,  5.75it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.24it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.40it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.81it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.69it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.27it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.34it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.40it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.42it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:09, 22.92it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.55it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 23.72it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.85it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.84it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.64it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.24it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.38it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 24.21it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 24.10it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 24.45it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 24.06it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.50it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.00it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.37it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 24.27it/s]Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 24.16it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 24.18it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.22it/s]Loading weights:  88%|████████▊ | 255/291 [00:10<00:01, 24.52it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.13it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.49it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.37it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 24.13it/s]
+
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]
+Loading weights:   1%|          | 3/291 [00:00<00:50,  5.75it/s]
+Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.24it/s]
+Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.40it/s]
+Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.81it/s]
+Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.69it/s]
+Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.27it/s]
+Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.34it/s]
+Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.40it/s]
+Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.42it/s]
+Loading weights:  29%|██▉       | 84/291 [00:03<00:09, 22.92it/s]
+Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.55it/s]
+Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 23.72it/s]
+Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.85it/s]
+Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.84it/s]
+Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.64it/s]
+Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.24it/s]
+Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.38it/s]
+Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 24.21it/s]
+Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 24.10it/s]
+Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 24.45it/s]
+Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 24.06it/s]
+Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.50it/s]
+Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.00it/s]
+Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.37it/s]
+Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 24.27it/s]
+Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 24.16it/s]
+Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 24.18it/s]
+Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.22it/s]
+Loading weights:  88%|████████▊ | 255/291 [00:10<00:01, 24.52it/s]
+Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.13it/s]
+Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.49it/s]
+Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.37it/s]
+Loading weights: 100%|██████████| 291/291 [00:12<00:00, 24.13it/s]
 Default Transformers experts implementation: grouped_mm
 
 === batch=1; prompt=2048; new tokens=64; repeats=3 ===
@@ -783,7 +1089,7 @@ stock-grouped_mm+graph:
   run 3: TTFT 122.83 ms, decode 955.80 ms, total 1.0786 s
   median: TTFT 122.83 ms, TPOT 15.171 ms, total 1.0786 s, 59.34 output tok/s; capture 254 ms; peak 87.78 GiB; vs reference: 1.99x total, 2.12x TPOT; tokens: exact match
 hybrid@adaptive-mix-fused/16+graph:
-/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
   warn_once(FP_FUSION_DEFAULT_WARNING)
   run 1: TTFT 122.28 ms, decode 752.61 ms, total 0.8749 s
   run 2: TTFT 121.90 ms, decode 752.06 ms, total 0.8740 s
@@ -847,7 +1153,41 @@ GPU: NVIDIA H200
 Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
 Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-mix-fused/16+graph'] (reference: stock-default)
 Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:51,  5.59it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 15.96it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:14, 19.20it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.58it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.17it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.17it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.49it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 22.87it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.00it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:09, 22.40it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 24.27it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 23.90it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.69it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.71it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 24.12it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 24.03it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.76it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 23.21it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.91it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.99it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 24.62it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.56it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.00it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.04it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 24.04it/s]Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 23.95it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.70it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.18it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.16it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.11it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.13it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.36it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.98it/s]
+
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]
+Loading weights:   1%|          | 3/291 [00:00<00:51,  5.59it/s]
+Loading weights:   4%|▍         | 12/291 [00:00<00:17, 15.96it/s]
+Loading weights:   7%|▋         | 21/291 [00:01<00:14, 19.20it/s]
+Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.58it/s]
+Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.17it/s]
+Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.17it/s]
+Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.49it/s]
+Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 22.87it/s]
+Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.00it/s]
+Loading weights:  29%|██▉       | 84/291 [00:03<00:09, 22.40it/s]
+Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 24.27it/s]
+Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 23.90it/s]
+Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.69it/s]
+Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.71it/s]
+Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 24.12it/s]
+Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 24.03it/s]
+Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.76it/s]
+Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 23.21it/s]
+Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.91it/s]
+Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.99it/s]
+Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 24.62it/s]
+Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.56it/s]
+Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.00it/s]
+Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.04it/s]
+Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 24.04it/s]
+Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 23.95it/s]
+Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.70it/s]
+Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.18it/s]
+Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.16it/s]
+Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.11it/s]
+Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.13it/s]
+Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.36it/s]
+Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.98it/s]
 Default Transformers experts implementation: grouped_mm
 
 === batch=1; prompt=128; new tokens=64; repeats=3 ===
@@ -862,7 +1202,7 @@ stock-grouped_mm+graph:
   run 3: TTFT 43.72 ms, decode 920.69 ms, total 0.9644 s
   median: TTFT 43.72 ms, TPOT 14.614 ms, total 0.9644 s, 66.36 output tok/s; capture 165 ms; peak 87.05 GiB; vs reference: 2.15x total, 2.21x TPOT; tokens: exact match
 hybrid@adaptive-mix-fused/16+graph:
-/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
   warn_once(FP_FUSION_DEFAULT_WARNING)
   run 1: TTFT 43.49 ms, decode 657.07 ms, total 0.7006 s
   run 2: TTFT 43.66 ms, decode 657.25 ms, total 0.7009 s
@@ -954,7 +1294,41 @@ GPU: NVIDIA H200
 Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
 Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-mix-fused/16+graph'] (reference: stock-default)
 Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:52,  5.51it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:18, 15.49it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:14, 19.22it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.38it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.68it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.25it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.60it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 22.96it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.01it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.37it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.86it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 23.92it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.40it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 24.14it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 24.12it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 24.13it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.15it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 23.47it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.57it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 24.04it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 24.35it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:03, 24.87it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 23.23it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.39it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 24.03it/s]Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 24.02it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 24.39it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.39it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.36it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.63it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.26it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.53it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 24.08it/s]
+
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]
+Loading weights:   1%|          | 3/291 [00:00<00:52,  5.51it/s]
+Loading weights:   4%|▍         | 12/291 [00:00<00:18, 15.49it/s]
+Loading weights:   7%|▋         | 21/291 [00:01<00:14, 19.22it/s]
+Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.38it/s]
+Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.68it/s]
+Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.25it/s]
+Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.60it/s]
+Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 22.96it/s]
+Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.01it/s]
+Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.37it/s]
+Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.86it/s]
+Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 23.92it/s]
+Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.40it/s]
+Loading weights:  41%|████      | 120/291 [00:05<00:07, 24.14it/s]
+Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 24.12it/s]
+Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 24.13it/s]
+Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.15it/s]
+Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 23.47it/s]
+Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.57it/s]
+Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 24.04it/s]
+Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 24.35it/s]
+Loading weights:  66%|██████▌   | 192/291 [00:08<00:03, 24.87it/s]
+Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 23.23it/s]
+Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.39it/s]
+Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 24.03it/s]
+Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 24.02it/s]
+Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 24.39it/s]
+Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.39it/s]
+Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.36it/s]
+Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.63it/s]
+Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.26it/s]
+Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.53it/s]
+Loading weights: 100%|██████████| 291/291 [00:12<00:00, 24.08it/s]
 Default Transformers experts implementation: grouped_mm
 
 === batch=1; prompt=512; new tokens=64; repeats=3 ===
@@ -969,7 +1343,7 @@ stock-grouped_mm+graph:
   run 3: TTFT 58.75 ms, decode 894.20 ms, total 0.9529 s
   median: TTFT 58.75 ms, TPOT 14.194 ms, total 0.9529 s, 67.16 output tok/s; capture 186 ms; peak 87.20 GiB; vs reference: 2.18x total, 2.25x TPOT; tokens: exact match
 hybrid@adaptive-mix-fused/16+graph:
-/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
   warn_once(FP_FUSION_DEFAULT_WARNING)
   run 1: TTFT 58.85 ms, decode 681.34 ms, total 0.7402 s
   run 2: TTFT 58.82 ms, decode 680.99 ms, total 0.7398 s
@@ -1049,7 +1423,41 @@ GPU: NVIDIA H200
 Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
 Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-mix-fused/16+graph'] (reference: stock-default)
 Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:51,  5.55it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 15.79it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:14, 18.92it/s]Loading weights:  10%|█         | 30/291 [00:01<00:13, 19.69it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.33it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.89it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.22it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 22.53it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.66it/s]Loading weights:  29%|██▉       | 84/291 [00:04<00:09, 22.49it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.03it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 23.23it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 22.78it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.52it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.57it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 24.11it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.39it/s]Loading weights:  54%|█████▎    | 156/291 [00:07<00:05, 23.34it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.36it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.45it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.52it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.58it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 23.56it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 23.10it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 23.80it/s]Loading weights:  78%|███████▊  | 228/291 [00:10<00:02, 24.00it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.90it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 23.60it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 23.69it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 23.72it/s]Loading weights:  94%|█████████▍| 273/291 [00:12<00:00, 23.77it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.02it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.60it/s]
+
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]
+Loading weights:   1%|          | 3/291 [00:00<00:51,  5.55it/s]
+Loading weights:   4%|▍         | 12/291 [00:00<00:17, 15.79it/s]
+Loading weights:   7%|▋         | 21/291 [00:01<00:14, 18.92it/s]
+Loading weights:  10%|█         | 30/291 [00:01<00:13, 19.69it/s]
+Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.33it/s]
+Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.89it/s]
+Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.22it/s]
+Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 22.53it/s]
+Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.66it/s]
+Loading weights:  29%|██▉       | 84/291 [00:04<00:09, 22.49it/s]
+Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.03it/s]
+Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 23.23it/s]
+Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 22.78it/s]
+Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.52it/s]
+Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.57it/s]
+Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 24.11it/s]
+Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.39it/s]
+Loading weights:  54%|█████▎    | 156/291 [00:07<00:05, 23.34it/s]
+Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.36it/s]
+Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.45it/s]
+Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.52it/s]
+Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.58it/s]
+Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 23.56it/s]
+Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 23.10it/s]
+Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 23.80it/s]
+Loading weights:  78%|███████▊  | 228/291 [00:10<00:02, 24.00it/s]
+Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.90it/s]
+Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 23.60it/s]
+Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 23.69it/s]
+Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 23.72it/s]
+Loading weights:  94%|█████████▍| 273/291 [00:12<00:00, 23.77it/s]
+Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.02it/s]
+Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.60it/s]
 Default Transformers experts implementation: grouped_mm
 
 === batch=1; prompt=2048; new tokens=64; repeats=3 ===
@@ -1064,7 +1472,7 @@ stock-grouped_mm+graph:
   run 3: TTFT 123.42 ms, decode 955.78 ms, total 1.0792 s
   median: TTFT 122.64 ms, TPOT 15.170 ms, total 1.0784 s, 59.35 output tok/s; capture 244 ms; peak 87.78 GiB; vs reference: 1.98x total, 2.11x TPOT; tokens: exact match
 hybrid@adaptive-mix-fused/16+graph:
-/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
   warn_once(FP_FUSION_DEFAULT_WARNING)
   run 1: TTFT 122.11 ms, decode 752.75 ms, total 0.8749 s
   run 2: TTFT 123.02 ms, decode 753.69 ms, total 0.8767 s
@@ -1128,7 +1536,41 @@ GPU: NVIDIA H200
 Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
 Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-mix-fused/16+graph'] (reference: stock-default)
 Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:52,  5.46it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:19, 14.54it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:14, 18.20it/s]Loading weights:  10%|█         | 30/291 [00:01<00:13, 19.94it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:12, 20.62it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.29it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 21.30it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:10, 21.25it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.04it/s]Loading weights:  29%|██▉       | 84/291 [00:04<00:09, 22.80it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 22.31it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 22.59it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 22.77it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.12it/s]Loading weights:  44%|████▍     | 129/291 [00:06<00:07, 22.74it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.10it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.35it/s]Loading weights:  54%|█████▎    | 156/291 [00:07<00:05, 23.43it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.48it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.66it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.74it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.71it/s]Loading weights:  69%|██████▉   | 201/291 [00:09<00:03, 24.39it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 23.97it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 23.10it/s]Loading weights:  78%|███████▊  | 228/291 [00:10<00:02, 23.54it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.94it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.23it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 23.80it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 23.79it/s]Loading weights:  94%|█████████▍| 273/291 [00:12<00:00, 23.78it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 24.98it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.37it/s]
+
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]
+Loading weights:   1%|          | 3/291 [00:00<00:52,  5.46it/s]
+Loading weights:   4%|▍         | 12/291 [00:00<00:19, 14.54it/s]
+Loading weights:   7%|▋         | 21/291 [00:01<00:14, 18.20it/s]
+Loading weights:  10%|█         | 30/291 [00:01<00:13, 19.94it/s]
+Loading weights:  13%|█▎        | 39/291 [00:02<00:12, 20.62it/s]
+Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.29it/s]
+Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 21.30it/s]
+Loading weights:  23%|██▎       | 66/291 [00:03<00:10, 21.25it/s]
+Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.04it/s]
+Loading weights:  29%|██▉       | 84/291 [00:04<00:09, 22.80it/s]
+Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 22.31it/s]
+Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 22.59it/s]
+Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 22.77it/s]
+Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.12it/s]
+Loading weights:  44%|████▍     | 129/291 [00:06<00:07, 22.74it/s]
+Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.10it/s]
+Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.35it/s]
+Loading weights:  54%|█████▎    | 156/291 [00:07<00:05, 23.43it/s]
+Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.48it/s]
+Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.66it/s]
+Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 23.74it/s]
+Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.71it/s]
+Loading weights:  69%|██████▉   | 201/291 [00:09<00:03, 24.39it/s]
+Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 23.97it/s]
+Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 23.10it/s]
+Loading weights:  78%|███████▊  | 228/291 [00:10<00:02, 23.54it/s]
+Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.94it/s]
+Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.23it/s]
+Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 23.80it/s]
+Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 23.79it/s]
+Loading weights:  94%|█████████▍| 273/291 [00:12<00:00, 23.78it/s]
+Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 24.98it/s]
+Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.37it/s]
 Default Transformers experts implementation: grouped_mm
 
 === batch=1; prompt=128; new tokens=64; repeats=3 ===
@@ -1143,7 +1585,7 @@ stock-grouped_mm+graph:
   run 3: TTFT 43.59 ms, decode 920.78 ms, total 0.9644 s
   median: TTFT 43.59 ms, TPOT 14.615 ms, total 0.9644 s, 66.36 output tok/s; capture 163 ms; peak 87.05 GiB; vs reference: 2.15x total, 2.19x TPOT; tokens: exact match
 hybrid@adaptive-mix-fused/16+graph:
-/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
   warn_once(FP_FUSION_DEFAULT_WARNING)
   run 1: TTFT 43.42 ms, decode 656.35 ms, total 0.6998 s
   run 2: TTFT 43.39 ms, decode 656.29 ms, total 0.6997 s
@@ -1235,7 +1677,41 @@ GPU: NVIDIA H200
 Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
 Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-mix-fused/16+graph'] (reference: stock-default)
 Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:50,  5.74it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.23it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:14, 19.13it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.34it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.44it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.73it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.49it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.17it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.45it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.15it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.45it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 23.68it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.86it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.62it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 24.09it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 24.14it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.20it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 23.83it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 24.45it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:05, 23.30it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 24.45it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 24.38it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.36it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.39it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 24.92it/s]Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 24.38it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 24.36it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.08it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 23.87it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.60it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.24it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.57it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 24.13it/s]
+
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]
+Loading weights:   1%|          | 3/291 [00:00<00:50,  5.74it/s]
+Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.23it/s]
+Loading weights:   7%|▋         | 21/291 [00:01<00:14, 19.13it/s]
+Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.34it/s]
+Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.44it/s]
+Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.73it/s]
+Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.49it/s]
+Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.17it/s]
+Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.45it/s]
+Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 23.15it/s]
+Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.45it/s]
+Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 23.68it/s]
+Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.86it/s]
+Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.62it/s]
+Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 24.09it/s]
+Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 24.14it/s]
+Loading weights:  51%|█████     | 147/291 [00:06<00:05, 24.20it/s]
+Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 23.83it/s]
+Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 24.45it/s]
+Loading weights:  60%|█████▉    | 174/291 [00:07<00:05, 23.30it/s]
+Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 24.45it/s]
+Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 24.38it/s]
+Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.36it/s]
+Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 24.39it/s]
+Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 24.92it/s]
+Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 24.38it/s]
+Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 24.36it/s]
+Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.08it/s]
+Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 23.87it/s]
+Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.60it/s]
+Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.24it/s]
+Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.57it/s]
+Loading weights: 100%|██████████| 291/291 [00:12<00:00, 24.13it/s]
 Default Transformers experts implementation: grouped_mm
 
 === batch=1; prompt=512; new tokens=64; repeats=3 ===
@@ -1250,7 +1726,7 @@ stock-grouped_mm+graph:
   run 3: TTFT 58.63 ms, decode 894.75 ms, total 0.9534 s
   median: TTFT 58.75 ms, TPOT 14.187 ms, total 0.9527 s, 67.18 output tok/s; capture 196 ms; peak 87.20 GiB; vs reference: 2.27x total, 2.35x TPOT; tokens: exact match
 hybrid@adaptive-mix-fused/16+graph:
-/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
   warn_once(FP_FUSION_DEFAULT_WARNING)
   run 1: TTFT 59.00 ms, decode 682.20 ms, total 0.7412 s
   run 2: TTFT 58.95 ms, decode 680.60 ms, total 0.7396 s
@@ -1330,7 +1806,41 @@ GPU: NVIDIA H200
 Versions: torch 2.15.0+cu134, transformers 5.22.2, triton 3.9.0
 Implementations: ['stock-default', 'stock-grouped_mm+graph', 'hybrid@adaptive-mix-fused/16+graph'] (reference: stock-default)
 Triton settings: execution=adaptive-tc, packing=padded-vectorized, combine=fp32, tile=(32,128,64), warps=4, adaptive threshold=12
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:50,  5.76it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.23it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:14, 19.24it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.37it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.07it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.54it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.00it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:10, 22.47it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.37it/s]Loading weights:  29%|██▉       | 84/291 [00:04<00:09, 22.48it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.78it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 22.48it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 24.07it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.71it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 24.68it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.90it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.39it/s]Loading weights:  54%|█████▎    | 156/291 [00:07<00:05, 23.79it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 24.10it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:05, 23.30it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 24.69it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.89it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.26it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 23.68it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 25.01it/s]Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 23.77it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.04it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.54it/s]Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.42it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.94it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.18it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.44it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.94it/s]
+
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]
+Loading weights:   1%|          | 3/291 [00:00<00:50,  5.76it/s]
+Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.23it/s]
+Loading weights:   7%|▋         | 21/291 [00:01<00:14, 19.24it/s]
+Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.37it/s]
+Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.07it/s]
+Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.54it/s]
+Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 22.00it/s]
+Loading weights:  23%|██▎       | 66/291 [00:03<00:10, 22.47it/s]
+Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.37it/s]
+Loading weights:  29%|██▉       | 84/291 [00:04<00:09, 22.48it/s]
+Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.78it/s]
+Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 22.48it/s]
+Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 24.07it/s]
+Loading weights:  41%|████      | 120/291 [00:05<00:07, 23.71it/s]
+Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 24.68it/s]
+Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.90it/s]
+Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.39it/s]
+Loading weights:  54%|█████▎    | 156/291 [00:07<00:05, 23.79it/s]
+Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 24.10it/s]
+Loading weights:  60%|█████▉    | 174/291 [00:07<00:05, 23.30it/s]
+Loading weights:  63%|██████▎   | 183/291 [00:08<00:04, 24.69it/s]
+Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.89it/s]
+Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.26it/s]
+Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 23.68it/s]
+Loading weights:  75%|███████▌  | 219/291 [00:09<00:02, 25.01it/s]
+Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 23.77it/s]
+Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.04it/s]
+Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 24.54it/s]
+Loading weights:  88%|████████▊ | 255/291 [00:11<00:01, 24.42it/s]
+Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.94it/s]
+Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.18it/s]
+Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.44it/s]
+Loading weights: 100%|██████████| 291/291 [00:12<00:00, 23.94it/s]
 Default Transformers experts implementation: grouped_mm
 
 === batch=1; prompt=2048; new tokens=64; repeats=3 ===
@@ -1345,7 +1855,7 @@ stock-grouped_mm+graph:
   run 3: TTFT 122.73 ms, decode 956.07 ms, total 1.0788 s
   median: TTFT 122.54 ms, TPOT 15.174 ms, total 1.0785 s, 59.34 output tok/s; capture 248 ms; peak 87.78 GiB; vs reference: 2.01x total, 2.13x TPOT; tokens: exact match
 hybrid@adaptive-mix-fused/16+graph:
-/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
   warn_once(FP_FUSION_DEFAULT_WARNING)
   run 1: TTFT 122.65 ms, decode 753.60 ms, total 0.8762 s
   run 2: TTFT 122.04 ms, decode 752.83 ms, total 0.8749 s

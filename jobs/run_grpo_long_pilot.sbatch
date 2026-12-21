@@ -19,8 +19,8 @@ main_env
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True  # as in grpo.sh
 tests tests/test_grpo.py tests/test_answer_length.py
 TRAIN=logs/gsm8k_train.jsonl
-step lengths.json python moe_answer_length.py lengths --model $M --train $TRAIN --out $OUT || finish
-fits() ( step memory_$1_$2.txt python moe_answer_length.py memory --model $M --train $TRAIN --arm $1 --micro-batch $2 --instruction "$(cat $OUT/instruction.txt)" )
+step lengths.json python experiments/moe_answer_length.py lengths --model $M --train $TRAIN --out $OUT || finish
+fits() ( step memory_$1_$2.txt python experiments/moe_answer_length.py memory --model $M --train $TRAIN --arm $1 --micro-batch $2 --instruction "$(cat $OUT/instruction.txt)" )
 for MICRO in 4 2; do
   if fits stock $MICRO && fits invariant $MICRO; then echo $MICRO > $OUT/micro_batch.txt; break; fi
 done

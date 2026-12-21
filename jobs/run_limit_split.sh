@@ -12,7 +12,7 @@ for R in 1 2 3; do
   for V in "L64 64 0" "L128 128 0" "split 128 64"; do
     set -- $V
     echo "### repeat $R variant $1"
-    python mixtral_cuda_graph_decode_benchmark.py \
+    python experiments/mixtral_cuda_graph_decode_benchmark.py \
       --implementations stock-default,hybrid@adaptive-mix-fused/32+graph \
       --hybrid-max-rows $2 --hybrid-prefill-max-rows $3 \
       --batch-sizes 1,128 --prompt-length 128 --new-tokens 64 --repeats 3 \

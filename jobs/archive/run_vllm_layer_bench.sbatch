@@ -27,11 +27,11 @@ venv_vllm/bin/python -c "import vllm, torch, triton, transformers; print('VERSIO
 echo "### Step 1: capture + stock vs ours (main venv)"
 source venv/bin/activate
 export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
-if [ "$SKIP_CAPTURE" != "1" ]; then python moe_layer_capture_bench.py --save "$CAP" || exit 1; fi
+if [ "$SKIP_CAPTURE" != "1" ]; then python experiments/moe_layer_capture_bench.py --save "$CAP" || exit 1; fi
 deactivate
 
 echo "### Step 2: vLLM fused_experts on the same calls (venv_vllm)"
 source venv_vllm/bin/activate
 export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache_vllm
-python moe_layer_vllm_bench.py --load "$CAP"
+python experiments/moe_layer_vllm_bench.py --load "$CAP"
 # Keep the capture for reruns; delete it manually when done (several GB).

@@ -17,7 +17,7 @@ STAGES=triton@grouped+graph,hybrid@grouped+graph,hybrid@adaptive-mix/16+graph,hy
 nvidia-smi --query-gpu=name,memory.total,power.limit --format=csv
 for R in 1 2 3; do
   echo "### Process repeat $R"
-  python mixtral_cuda_graph_decode_benchmark.py --implementations "$STAGES" \
+  python experiments/mixtral_cuda_graph_decode_benchmark.py --implementations "$STAGES" \
     --batch-sizes 64,128 --prompt-length 128 --new-tokens 64 --repeats 3 \
     --output-csv "logs/ablation_untuned_p128bigstages_r${R}_${J}.csv" || true
 done

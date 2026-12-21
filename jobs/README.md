@@ -15,7 +15,7 @@ into `results/`. The log section that used each script names it.
   `run_small_fused.sbatch` (105), `run_final_check.sh` (106). The `.sh` ones ran from `queue/`. `run_fused_tall.sbatch`, `run_small_fused.sbatch`
   and `run_final_check.sh` copy a `staged/` kernel file that is not kept: run them at their own commits, not on the package.
 - `run_worker_q.sbatch`: a second worker on its own queue folder (`QDIR`, default `queue2/`); `queue2/` holds the steps of job 26452627 (sections 115, 116, 118-120); `archive/queue2_hold/` holds a vLLM step that was never run.
-- `run_gpu_port.sbatch`: re-tunes the Mixtral launch configs on a different GPU (uses `pick_launch_configs.py`); never used for a logged result. The package's own tuner is `moehotspot_tune.py`.
+- `run_gpu_port.sbatch`: re-tunes the Mixtral launch configs on a different GPU (uses `experiments/pick_launch_configs.py`); never used for a logged result. The package's own tuner is `experiments/moehotspot_tune.py`.
 - `queue3/`: the step of job 26498699 (section 121: counting route sort default, re-measurement).
 - `queue4/`: the step of job 26516031 (section 122: vLLM batch invariance) and the CPU-only sbatch of job 26520351 (section 124: weight entropy).
 - `queue5/`: the steps of job 26528100 (`90_rl_mismatch.sh`, sections 125-126 pilot) and job 26539536 (`92_rl_study.sh`, section 127).
@@ -27,7 +27,7 @@ into `results/`. The log section that used each script names it.
 - `queue12/10_qwen_vllm_rest.sh`: vLLM processes 2 and 3 of section 133; they ran in job 27091196 instead (section 137).
 - `queue11/`, `queue12/`: steps 2 and 3 of `docs/results_checklist.md` for Mixtral and Qwen3: `consistency.sh` runs the breakdown, the equality suites of every invariant mode with the stock control, FP64 error, tile sizes and speed. A step whose result file exists is skipped. Run from a snapshot folder.
 - `queue13/`: step 4 of `docs/results_checklist.md` on OLMoE: tests and exactness gate (`10`, stops the queue if it fails), the training pilot (`20`, `grpo.sh`; commit 053d211; now in `queue14/`), then steps 2 and 3 for OLMoE (`30`). Job 27105659; the pilot ran out of memory and is now `queue14/`. Needs `logs/gsm8k_train.jsonl` and `logs/gsm8k_prompts_olmoe.pt`.
-- `queue14/`: the corrected training pilot (`10`): the tests of `moe_grpo.py` on the GPU, then 20 steps of two arms.
+- `queue14/`: the corrected training pilot (`10`): the tests of `experiments/moe_grpo.py` on the GPU, then 20 steps of two arms.
 - `queue15/`: SonicMoE and vLLM's CuteDSL kernel with their own tuning working: gate (`10`, stops the queue if a baseline is not tuned), single expert layers (`20`), decoding from the CUDA graph (`30`) and through `generate()` (`40`). Tables: `tools/fair_report.py`.
 - `run_grpo.sbatch`: one seed of the training experiment, four arms (`grpo.sh` runs one arm); submit once per seed from a snapshot folder.
 - `run_grpo_clipped_pilot.sbatch`, `run_grpo_clipped.sbatch`: step 6 of `docs/results_checklist.md`, the clipped objective: a pilot with the GPU tests, then one job per seed that starts only if the pilot passed.

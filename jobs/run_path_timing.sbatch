@@ -19,6 +19,6 @@ export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
 [ -f logs/fused_best.env ] && source logs/fused_best.env
 env | grep '^MOE_' | sort
 echo "### Decode paths (cost model data)"
-python moe_path_timing.py --mode decode --output-csv "logs/paths_decode_${J}.csv"
+python experiments/moe_path_timing.py --mode decode --output-csv "logs/paths_decode_${J}.csv"
 echo "### Prefill tile sweep"
-python moe_path_timing.py --mode prefill --output-csv "logs/paths_prefill_${J}.csv"
+python experiments/moe_path_timing.py --mode prefill --output-csv "logs/paths_prefill_${J}.csv"

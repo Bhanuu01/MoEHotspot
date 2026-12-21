@@ -18,7 +18,7 @@ for R in 1 2 3 4 5; do
   for spec in "128 1,2,4,8,16" "512 1,2,4,8,16" "1024 1,2,4,8,16" "2048 1,2,4,8" "128 32,64,96,128"; do
     set -- $spec
     tag=p$1; [ "$2" = "32,64,96,128" ] && tag=p${1}big
-    python mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" $SAVE \
+    python experiments/mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" $SAVE \
       --batch-sizes "$2" --prompt-length $1 --new-tokens 64 --repeats 3 \
       --output-csv "logs/refresh_e2e_${tag}_r${R}_${J}.csv" || true
   done

@@ -13,7 +13,7 @@ source logs/fused_best.env
 nvidia-smi --query-gpu=name,memory.total --format=csv
 P=logs/stress_${J}
 mkdir -p $P
-python moe_exact_stress.py --json $P/stress_main.json 2>&1 | tee $P/stress_main.log
+python experiments/moe_exact_stress.py --json $P/stress_main.json 2>&1 | tee $P/stress_main.log
 TRITON_DEFAULT_FP_FUSION=0 TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache_nofusion \
-  python moe_exact_stress.py --full-layers 15 --max-rows 32 --real-batches 1,2,8 \
+  python experiments/moe_exact_stress.py --full-layers 15 --max-rows 32 --real-batches 1,2,8 \
   --json $P/stress_nofusion.json 2>&1 | tee $P/stress_nofusion.log

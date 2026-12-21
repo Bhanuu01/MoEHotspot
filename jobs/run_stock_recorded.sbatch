@@ -39,7 +39,7 @@ grep -E "^FAILED|^ERROR|passed|failed" $ROOT/tests.log | cut -c1-200 | tail -15
 
 loop() {  # loop <name> <model folder> <tuned setting> <batch sizes> <process>
   ( source $3; env | grep MOE_FUSED | tee $ROOT/$1/fused.env
-    step $ROOT/$1/loop_p128_r$5.csv python mixtral_cuda_graph_decode_benchmark.py --model $MODELS/$2 --real-text logs/gsm8k_test.jsonl \
+    step $ROOT/$1/loop_p128_r$5.csv python experiments/mixtral_cuda_graph_decode_benchmark.py --model $MODELS/$2 --real-text logs/gsm8k_test.jsonl \
       --implementations stock-grouped_mm+graph,stock-switched+graph,moehotspot+graph \
       --prompt-length 128 --batch-sizes $4 --new-tokens 64 --repeats 3 --output-csv $ROOT/$1/loop_p128_r$5.csv ) || FAIL=1
 }

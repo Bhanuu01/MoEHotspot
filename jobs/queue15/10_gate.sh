@@ -15,14 +15,14 @@ M=/scratch/$USER/models/Mixtral-8x7B-Instruct-v0.1
   python -m pytest -q -p no:cacheprovider tests/test_fair_bench.py || exit 1
   source tools/sonicmoe_env.sh
   source logs/fused_best.env
-  python moe_layer_fair_bench.py capture --model $M --batch-sizes 1,16 --layers 15 --calls $P/gate/calls.pt &&
-  python moe_layer_fair_bench.py transformers --calls $P/gate/calls.pt --captures 1 \
+  python experiments/moe_layer_fair_bench.py capture --model $M --batch-sizes 1,16 --layers 15 --calls $P/gate/calls.pt &&
+  python experiments/moe_layer_fair_bench.py transformers --calls $P/gate/calls.pt --captures 1 \
     --save-stock $P/gate/stock.pt --output $P/gate/transformers.json
 ) 2>&1 | tee $P/gate/transformers.log || fail "Transformers side"
 grep -q "pool worker died" $P/gate/transformers.log && fail "SonicMoE's compile workers died"
 (
   source tools/vllm_env.sh
-  python moe_layer_fair_bench.py vllm --calls $P/gate/calls.pt --stock $P/gate/stock.pt --captures 1 \
+  python experiments/moe_layer_fair_bench.py vllm --calls $P/gate/calls.pt --stock $P/gate/stock.pt --captures 1 \
     --tune-folder $PWD/$P/flashinfer --output $P/gate/vllm.json
 ) 2>&1 | tee $P/gate/vllm.log || fail "vLLM side"
 python3 - $P/gate/transformers.json <<'PY' || fail "our kernels differ from stock"

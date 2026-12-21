@@ -20,10 +20,10 @@ source logs/fused_best.env
 env | grep '^MOE_' | sort
 
 echo "### Gate 1: synthetic bitwise check"
-python moe_fused_check.py | tee "logs/report_check_${J}.log"
+python experiments/moe_fused_check.py | tee "logs/report_check_${J}.log"
 grep -q "for all cases: True" "logs/report_check_${J}.log" || { echo "GATE 1 FAILED"; exit 1; }
 echo "### Gate 2: route-locked replay, adaptive-mix-fused"
-python mixtral_triton_generation_benchmark.py \
+python experiments/mixtral_triton_generation_benchmark.py \
   --execution adaptive-mix-fused --adaptive-threshold 16 \
   --packing padded-vectorized --block-m 32 --block-n 128 --block-k 64 --num-warps 4 \
   --batch-sizes 1,2,4,8,16 --prompt-length 128 --new-tokens 8 --repeats 1 \
@@ -35,16 +35,16 @@ echo "Exactness gate: ${passes}/5 batches passed"
 echo "### Quality: teacher-forced, adaptive-mix-fused"
 for B in 1 4 16; do
   echo "### quality adaptive-mix-fused/16, batch $B"
-  python mixtral_decode_quality_check.py --execution adaptive-mix-fused --adaptive-threshold 16 --batch-size $B
+  python experiments/mixtral_decode_quality_check.py --execution adaptive-mix-fused --adaptive-threshold 16 --batch-size $B
 done
 
 echo "### Per-layer comparison, 5 independent captures each"
 CAP=/scratch/$USER/moehotspot/report_capture_${J}.pt
-python moe_layer_capture_bench.py --batch-sizes 1,2,4,8,16 --fused-execution adaptive-mix-fused \
+python experiments/moe_layer_capture_bench.py --batch-sizes 1,2,4,8,16 --fused-execution adaptive-mix-fused \
   --captures 5 --save "$CAP" || exit 1
 deactivate
 source venv_vllm/bin/activate
 python -c "import vllm, torch, triton; print('VERSIONS vllm', vllm.__version__, 'torch', torch.__version__, 'triton', triton.__version__)"
-TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache_vllm python moe_layer_vllm_bench.py --load "$CAP" --captures 5
+TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache_vllm python experiments/moe_layer_vllm_bench.py --load "$CAP" --captures 5
 deactivate
 rm -f "$CAP"

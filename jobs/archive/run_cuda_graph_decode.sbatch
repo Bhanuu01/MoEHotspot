@@ -20,10 +20,10 @@ export TRITON_DEFAULT_FP_FUSION=1
 mkdir -p logs
 nvidia-smi --query-gpu=name,memory.total --format=csv
 
-python mixtral_cuda_graph_decode_benchmark.py \
+python experiments/mixtral_cuda_graph_decode_benchmark.py \
   --batch-sizes 1,2,4,8,16 --prompt-length 128 --new-tokens 64 --repeats 5 \
   --check-generate --output-csv "logs/cuda_graph_p128_${SLURM_JOB_ID}.csv"
 
-python mixtral_cuda_graph_decode_benchmark.py \
+python experiments/mixtral_cuda_graph_decode_benchmark.py \
   --batch-sizes 1,4,8 --prompt-length 512 --new-tokens 32 --repeats 5 \
   --output-csv "logs/cuda_graph_p512_${SLURM_JOB_ID}.csv"

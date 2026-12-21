@@ -9,16 +9,16 @@ source venv/bin/activate
 export TRITON_DEFAULT_FP_FUSION=1
 export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
 source logs/fused_best.env
-cp staged/moe_fixed_triton_baseline.py moe_fixed_triton_baseline.py
+cp staged/moe_fixed_triton_baseline.py experiments/moe_fixed_triton_baseline.py
 
 echo "### Gate 1: bitwise, fused vs grouped-small 1-128 tokens (1-2 row path: gate 2 and section 105)"
-python moe_fused_check.py --tokens 1,2,4,8,16,32,33,48,64,96,128 | tee "logs/final_check_${J}.log"
+python experiments/moe_fused_check.py --tokens 1,2,4,8,16,32,33,48,64,96,128 | tee "logs/final_check_${J}.log"
 grep -q "for all cases: True" "logs/final_check_${J}.log" || { echo "GATE 1 FAILED"; exit 1; }
 
 echo "### Gate 2: route-locked replay, adaptive-all-fused threshold 128"
 for spec in "1,2,4,16,64 " "96,128 --keep-grouped-mm-decode"; do
   set -- $spec
-  python mixtral_triton_generation_benchmark.py ${2:-} \
+  python experiments/mixtral_triton_generation_benchmark.py ${2:-} \
     --execution adaptive-all-fused --adaptive-threshold 128 \
     --packing padded-vectorized --block-m 32 --block-n 128 --block-k 64 --num-warps 4 \
     --batch-sizes "$1" --prompt-length 128 --new-tokens 8 --repeats 1 \
@@ -32,7 +32,7 @@ echo "### End to end: final vs section-99 configuration and stock, 3 processes"
 IMPLS=stock-default,stock-grouped_mm+graph,hybrid@adaptive-mix-fused/16+graph,hybrid@adaptive-all-fused/128+graph
 for R in 1 2 3; do
   echo "### Process repeat $R"
-  python mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" \
+  python experiments/mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" \
     --batch-sizes 1,4,16,64,128 --prompt-length 128 --new-tokens 64 --repeats 3 \
     --output-csv "logs/final_e2e_p128_r${R}_${J}.csv" || true
 done

@@ -1,5 +1,5 @@
 GPU: NVIDIA H200
-Model: /scratch/sa9876/models/Mixtral-8x7B-Instruct-v0.1
+Model: /scratch/<user>/models/Mixtral-8x7B-Instruct-v0.1
 Precision: BF16; decoding: greedy; patched scope: all 32 MoE layers; Triton execution: adaptive-mix; combine mode: fp32; packing: padded-vectorized; GEMM tile=(32, 128, 64); warps=4; adaptive threshold=16 rows
 Workloads: batches=[1, 2, 4, 16], prompt_tokens=128, new_tokens=8, timed_repeats=1
 
@@ -120,4 +120,4 @@ Benchmarking all-layer Triton...
 Run 1: 0.475 s
 Triton median=0.4747s; aggregate throughput=269.64 tokens/s; peak=87.91 GiB
 
-Saved results to: /scratch/sa9876/moehotspot/logs/final_validate_26342064.csv
+Saved results to: /scratch/<user>/moehotspot/logs/final_validate_26342064.csv

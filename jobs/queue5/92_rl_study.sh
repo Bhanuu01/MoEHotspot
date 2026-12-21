@@ -18,7 +18,7 @@ run_setting() {  # $1 = setting name; CUBLAS workspace config only for det setti
 }
 # ---- Phase 0
 for S in default det sdpa-math sdpa-flash sdpa-efficient eager-attn static-cache det+sdpa-math; do
-  ( main_env; run_setting $S; python moe_rl_study.py phase0 --setting $S --out $P/phase0_${S}.json ) \
+  ( main_env; run_setting $S; python experiments/moe_rl_study.py phase0 --setting $S --out $P/phase0_${S}.json ) \
     > $P/phase0_${S}.log 2>&1
   python3 -c "import json;d=json.load(open('$P/phase0_${S}.json'));print('$S', 'repeatable', d.get('repeatable'), 'first_diff', d.get('first_diff'), 'error', d.get('error'))" || echo "$S no json"
 done
@@ -46,18 +46,18 @@ SETTINGS="default"
   export VLLM_CACHE_ROOT=$XDG_CACHE_HOME/vllm TORCHINDUCTOR_CACHE_DIR=$XDG_CACHE_HOME/inductor
   export FLASHINFER_WORKSPACE_BASE=/scratch/$USER/moehotspot/home_vllm HOME=/scratch/$USER/moehotspot/home_vllm
   export LD_PRELOAD=/usr/lib64/libstdc++.so.6
-  python moe_rl_sampler_vllm.py --study 127 --out $P/gen_vllm.pt > $P/gen_vllm.log 2>&1
-  VLLM_BATCH_INVARIANT=1 python moe_rl_sampler_vllm.py --study 127 --out $P/gen_vllm_bi.pt > $P/gen_vllm_bi.log 2>&1
+  python experiments/moe_rl_sampler_vllm.py --study 127 --out $P/gen_vllm.pt > $P/gen_vllm.log 2>&1
+  VLLM_BATCH_INVARIANT=1 python experiments/moe_rl_sampler_vllm.py --study 127 --out $P/gen_vllm_bi.pt > $P/gen_vllm_bi.log 2>&1
 )
 grep -h "done\|Saved\|Error" $P/gen_vllm.log $P/gen_vllm_bi.log | tail -30
 # ---- Phase 1: HF samplers and trainers, per setting (chosen first)
 for S in $SETTINGS; do
   T=${S//+/_}
-  ( main_env; run_setting $S; python moe_rl_study.py generate --setting $S --out $P/gen_hf_${T}.pt ) > $P/gen_hf_${T}.log 2>&1
+  ( main_env; run_setting $S; python experiments/moe_rl_study.py generate --setting $S --out $P/gen_hf_${T}.pt ) > $P/gen_hf_${T}.log 2>&1
   tail -3 $P/gen_hf_${T}.log
   G="$P/gen_hf_${T}.pt"
   for f in $P/gen_vllm.pt $P/gen_vllm_bi.pt; do [ -f $f ] && G="$G $f"; done
-  [ -f $P/gen_hf_${T}.pt ] && ( main_env; run_setting $S; python moe_rl_study.py score --setting $S --gen $G --out $P/score_${T}.pt ) > $P/score_${T}.log 2>&1
+  [ -f $P/gen_hf_${T}.pt ] && ( main_env; run_setting $S; python experiments/moe_rl_study.py score --setting $S --gen $G --out $P/score_${T}.pt ) > $P/score_${T}.log 2>&1
   tail -3 $P/score_${T}.log
 done
 ls -la $P

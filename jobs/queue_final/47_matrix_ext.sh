@@ -21,7 +21,7 @@ for R in 1 2 3; do
   for spec in "512 32,64" "512 128" "1024 32,64" "1024 128" \
               "2048 16,32" "2048 64" "2048 128" "8192 1,2,4,8" "32768 1" "128 192,256"; do
     set -- $spec
-    python mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" $SAVE \
+    python experiments/mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" $SAVE \
       --batch-sizes "$2" --prompt-length $1 --new-tokens 64 --repeats 3 \
       --output-csv "logs/refresh_ext_p${1}_b${2//,/-}_r${R}_${J}.csv" || true
   done

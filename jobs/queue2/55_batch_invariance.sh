@@ -11,4 +11,4 @@ source logs/fused_best.env
 nvidia-smi --query-gpu=name,memory.total --format=csv
 P=logs/batchinv_${J}
 mkdir -p $P
-python moe_batch_invariance.py --json $P/batch_invariance.json 2>&1 | tee $P/batch_invariance.log
+python experiments/moe_batch_invariance.py --json $P/batch_invariance.json 2>&1 | tee $P/batch_invariance.log

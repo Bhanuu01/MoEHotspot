@@ -1,5 +1,5 @@
 {
- "model": "/scratch/sa9876/models/Qwen3-30B-A3B-Instruct-2507",
+ "model": "/scratch/<user>/models/Qwen3-30B-A3B-Instruct-2507",
  "env": {
   "gpu": "NVIDIA H200",
   "torch": "2.15.0+cu134",

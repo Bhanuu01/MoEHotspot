@@ -18,8 +18,8 @@ main_env
 tests tests/test_kernels.py tests/test_models.py tests/test_invariant.py tests/test_benchmarks.py
 tuned
 for R in 1 2 3; do
-  step speed_r$R.json python moe_invariant_check.py speed --model $M --prompts $P --lengths 256 1024 2048 4096 --batches --out $OUT/speed_r$R.json
-  [ $GPU != l40s ] || step generate_r$R.csv python mixtral_generate_benchmark.py --model $M --real-text $TEXT \
+  step speed_r$R.json python experiments/moe_invariant_check.py speed --model $M --prompts $P --lengths 256 1024 2048 4096 --batches --out $OUT/speed_r$R.json
+  [ $GPU != l40s ] || step generate_r$R.csv python experiments/mixtral_generate_benchmark.py --model $M --real-text $TEXT \
     --implementations generate,generate+grouped,generate+moehotspot,moehotspot --batch-sizes 1,2,4,8,16,32,64,96,128 --output-csv $OUT/generate_r$R.csv
 done
 python tools/consistency_report.py $OUT || FAIL=1

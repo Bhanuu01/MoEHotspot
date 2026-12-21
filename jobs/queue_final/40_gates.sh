@@ -12,11 +12,11 @@ if nvidia-smi --query-gpu=power.draw.instant --format=csv,noheader,nounits >/dev
 FINAL=hybrid@adaptive-all-fused/128+graph
 IMPLS=stock-default,stock-grouped_mm+graph,$FINAL
 nvidia-smi --query-gpu=name,memory.total,power.limit --format=csv
-python moe_fused_check.py --tokens 1,2,4,8,16,32,33,48,64,96,128 | tee "logs/refresh_check_${J}.log"
+python experiments/moe_fused_check.py --tokens 1,2,4,8,16,32,33,48,64,96,128 | tee "logs/refresh_check_${J}.log"
 grep -q "for all cases: True" "logs/refresh_check_${J}.log" || { echo "GATE 1 FAILED"; touch queue/STOP; exit 1; }
 for spec in "1,2,4,16,64 " "96,128 --keep-grouped-mm-decode"; do
   set -- $spec
-  python mixtral_triton_generation_benchmark.py ${2:-} \
+  python experiments/mixtral_triton_generation_benchmark.py ${2:-} \
     --execution adaptive-all-fused --adaptive-threshold 128 \
     --packing padded-vectorized --block-m 32 --block-n 128 --block-k 64 --num-warps 4 \
     --batch-sizes "$1" --prompt-length 128 --new-tokens 8 --repeats 1 \

@@ -19,11 +19,11 @@ source venv/bin/activate
 export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
 
 echo "### Step 1: synthetic bitwise check, fused vs grouped-small"
-python moe_fused_check.py | tee "logs/fused_check_${J}.log"
+python experiments/moe_fused_check.py | tee "logs/fused_check_${J}.log"
 grep -q "for all cases: True" "logs/fused_check_${J}.log" || { echo "GATE 1 FAILED"; exit 1; }
 
 echo "### Step 2: route-locked replay, adaptive-fused (must be 256/256 at every batch)"
-python mixtral_triton_generation_benchmark.py \
+python experiments/mixtral_triton_generation_benchmark.py \
   --execution adaptive-fused --adaptive-threshold 16 \
   --packing padded-vectorized --block-m 32 --block-n 128 --block-k 64 --num-warps 4 \
   --batch-sizes 1,2,4,16 --prompt-length 128 --new-tokens 8 --repeats 1 \
@@ -34,19 +34,19 @@ echo "Exactness gate: ${passes}/4 batches passed"
 
 echo "### Step 3: per-layer stock / ours / fused / vLLM on captured calls"
 CAP=/scratch/$USER/moehotspot/moe_layer_capture_${J}.pt
-python moe_layer_capture_bench.py --save "$CAP" || exit 1
+python experiments/moe_layer_capture_bench.py --save "$CAP" || exit 1
 deactivate
 source venv_vllm/bin/activate
-TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache_vllm python moe_layer_vllm_bench.py --load "$CAP"
+TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache_vllm python experiments/moe_layer_vllm_bench.py --load "$CAP"
 deactivate
 rm -f "$CAP"
 source venv/bin/activate
 
 echo "### Step 4: end-to-end CUDA-graph benchmark"
 IMPLS=stock-default,stock-grouped_mm+graph,hybrid@adaptive-mix/16+graph,hybrid@adaptive-fused/16+graph
-python mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" \
+python experiments/mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" \
   --batch-sizes 1,4,16 --prompt-length 128 --new-tokens 64 --repeats 5 \
   --output-csv "logs/fused_p128_${J}.csv"
-python mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" \
+python experiments/mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" \
   --batch-sizes 8 --prompt-length 512 --new-tokens 64 --repeats 5 \
   --output-csv "logs/fused_p512_${J}.csv"

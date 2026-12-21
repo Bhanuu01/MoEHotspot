@@ -1,5 +1,5 @@
 {
- "model": "/scratch/sa9876/models/OLMoE-1B-7B-0924-Instruct",
+ "model": "/scratch/<user>/models/OLMoE-1B-7B-0924-Instruct",
  "env": {
   "gpu": "NVIDIA L40S",
   "torch": "2.15.0+cu134",

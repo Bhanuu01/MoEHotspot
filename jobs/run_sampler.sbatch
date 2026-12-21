@@ -40,11 +40,11 @@ nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader | 
 ours tests.ok tests bash -c "python -m pytest -q -p no:cacheprovider tests/test_sampling.py tests/test_sample_bench.py tests/test_grpo.py -k 'sampl or score or rollouts or end_id or generator' && echo passed > $OUT/tests.ok" ||
   { grep -E "^FAILED|^ERROR|passed|failed" $OUT/tests.log | cut -c1-200 | tail; echo "### tests failed: stop"; exit 1; }
 for R in 1 2 3; do
-  ours ours_r$R.csv ours_r$R python moe_sample_bench.py time --model $M --prompts $P --out $OUT/ours_r$R || FAIL=1
-  theirs vllm_r$R.csv vllm_r$R python moe_sample_vllm.py --model $M --prompts $P --out $OUT/vllm_r$R || FAIL=1
-  VLLM_BATCH_INVARIANT=1 theirs vllm_bi_r$R.csv vllm_bi_r$R python moe_sample_vllm.py --model $M --prompts $P --out $OUT/vllm_bi_r$R || FAIL=1
+  ours ours_r$R.csv ours_r$R python experiments/moe_sample_bench.py time --model $M --prompts $P --out $OUT/ours_r$R || FAIL=1
+  theirs vllm_r$R.csv vllm_r$R python experiments/moe_sample_vllm.py --model $M --prompts $P --out $OUT/vllm_r$R || FAIL=1
+  VLLM_BATCH_INVARIANT=1 theirs vllm_bi_r$R.csv vllm_bi_r$R python experiments/moe_sample_vllm.py --model $M --prompts $P --out $OUT/vllm_bi_r$R || FAIL=1
 done
-ours agree.ok agree bash -c "python moe_sample_bench.py agree --model $M --files \$(ls $OUT/*_r1_rollouts*.pt) && echo done > $OUT/agree.ok" || FAIL=1
+ours agree.ok agree bash -c "python experiments/moe_sample_bench.py agree --model $M --files \$(ls $OUT/*_r1_rollouts*.pt) && echo done > $OUT/agree.ok" || FAIL=1
 grep -h "one pass" $OUT/*.log | cut -c1-250
 echo "### done $(date +%T), all steps passed: $([ $FAIL = 0 ] && echo yes || echo NO)"
 exit $FAIL

@@ -17,7 +17,7 @@ for R in 1 2 3; do
   for spec in "128 8,32,96" "512 1,2,4,16" "1024 2,8,16" "2048 1,2,4,8"; do
     set -- $spec
     tag=p$1
-    python mixtral_cuda_graph_decode_benchmark.py --energy --implementations "$IMPLS" \
+    python experiments/mixtral_cuda_graph_decode_benchmark.py --energy --implementations "$IMPLS" \
       --batch-sizes "$2" --prompt-length $1 --new-tokens 256 --repeats 3 \
       --output-csv "logs/refresh_energyext_${tag}_r${R}_${J}.csv" || true
   done

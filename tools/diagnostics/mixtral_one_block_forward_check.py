@@ -4,6 +4,9 @@ The original router and all checkpoint parameters remain untouched. Only the
 first layer's expert execution is replaced for a comparison forward. This is
 an integration/correctness experiment, not a generation benchmark.
 """
+import os, sys  # noqa: E401
+_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path[:0] = [_ROOT, os.path.join(_ROOT, "experiments")]  # moehotspot and the experiment scripts
 
 import argparse
 import os
@@ -70,7 +73,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--model",
-        default=f"/scratch/{os.environ.get('USER', 'sa9876')}/models/Mixtral-8x7B-Instruct-v0.1",
+        default=f"/scratch/{os.environ.get('USER', 'user')}/models/Mixtral-8x7B-Instruct-v0.1",
     )
     parser.add_argument("--tokens", type=int, default=8)
     parser.add_argument(

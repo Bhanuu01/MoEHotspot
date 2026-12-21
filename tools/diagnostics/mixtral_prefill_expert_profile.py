@@ -4,6 +4,9 @@ Captures a real prompt-prefill pass, then replays each of the 32 expert calls
 with the same hidden states, routes, and router weights. It excludes attention,
 KV-cache generation, and model loading from the expert replay timings.
 """
+import os, sys  # noqa: E401
+_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path[:0] = [_ROOT, os.path.join(_ROOT, "experiments")]  # moehotspot and the experiment scripts
 
 import argparse
 import os
@@ -22,7 +25,7 @@ def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--model",
-        default=f"/scratch/{os.environ.get('USER', 'sa9876')}/models/Mixtral-8x7B-Instruct-v0.1",
+        default=f"/scratch/{os.environ.get('USER', 'user')}/models/Mixtral-8x7B-Instruct-v0.1",
     )
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--prompt-length", type=int, default=512)

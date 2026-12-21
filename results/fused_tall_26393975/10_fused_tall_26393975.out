@@ -40,10 +40,44 @@ tokens  exact_vs_grouped_small  grouped-small us  grouped us  fused us  fused sp
 fused bitwise equal to grouped-small for all cases: True
 ### Gate 2: route-locked replay, adaptive-mix-fused threshold 128 at batch 32/48/64/96/128
 GPU: NVIDIA H200
-Model: /scratch/sa9876/models/Mixtral-8x7B-Instruct-v0.1
+Model: /scratch/<user>/models/Mixtral-8x7B-Instruct-v0.1
 Precision: BF16; decoding: greedy; patched scope: all 32 MoE layers; Triton execution: adaptive-mix-fused; combine mode: fp32; packing: padded-vectorized; GEMM tile=(32, 128, 64); warps=4; adaptive threshold=128 rows
 Workloads: batches=[32, 48, 64, 96], prompt_tokens=128, new_tokens=8, timed_repeats=1
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:52,  5.52it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.22it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.46it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.10it/s]Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.31it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.50it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 21.87it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:10, 22.41it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.48it/s]Loading weights:  29%|██▉       | 84/291 [00:04<00:09, 22.85it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.46it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 23.33it/s]Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.40it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 21.71it/s]Loading weights:  44%|████▍     | 129/291 [00:06<00:08, 19.20it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:07, 20.11it/s]Loading weights:  51%|█████     | 147/291 [00:07<00:06, 20.89it/s]Loading weights:  54%|█████▎    | 156/291 [00:07<00:06, 20.57it/s]Loading weights:  57%|█████▋    | 165/291 [00:08<00:06, 18.43it/s]Loading weights:  60%|█████▉    | 174/291 [00:08<00:06, 17.89it/s]Loading weights:  63%|██████▎   | 183/291 [00:09<00:06, 17.54it/s]Loading weights:  66%|██████▌   | 192/291 [00:09<00:05, 17.45it/s]Loading weights:  69%|██████▉   | 201/291 [00:10<00:05, 17.61it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:04, 17.78it/s]Loading weights:  75%|███████▌  | 219/291 [00:11<00:04, 17.67it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:03, 17.57it/s]Loading weights:  81%|████████▏ | 237/291 [00:12<00:03, 17.27it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:02, 16.94it/s]Loading weights:  88%|████████▊ | 255/291 [00:13<00:02, 17.27it/s]Loading weights:  91%|█████████ | 264/291 [00:13<00:01, 17.16it/s]Loading weights:  94%|█████████▍| 273/291 [00:14<00:01, 17.13it/s]Loading weights:  97%|█████████▋| 282/291 [00:14<00:00, 18.05it/s]Loading weights: 100%|██████████| 291/291 [00:14<00:00, 19.68it/s]
+
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]
+Loading weights:   1%|          | 3/291 [00:00<00:52,  5.52it/s]
+Loading weights:   4%|▍         | 12/291 [00:00<00:17, 16.22it/s]
+Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.46it/s]
+Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.10it/s]
+Loading weights:  13%|█▎        | 39/291 [00:02<00:11, 21.31it/s]
+Loading weights:  16%|█▋        | 48/291 [00:02<00:11, 21.50it/s]
+Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 21.87it/s]
+Loading weights:  23%|██▎       | 66/291 [00:03<00:10, 22.41it/s]
+Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 22.48it/s]
+Loading weights:  29%|██▉       | 84/291 [00:04<00:09, 22.85it/s]
+Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 23.46it/s]
+Loading weights:  35%|███▌      | 102/291 [00:04<00:08, 23.33it/s]
+Loading weights:  38%|███▊      | 111/291 [00:05<00:07, 23.40it/s]
+Loading weights:  41%|████      | 120/291 [00:05<00:07, 21.71it/s]
+Loading weights:  44%|████▍     | 129/291 [00:06<00:08, 19.20it/s]
+Loading weights:  47%|████▋     | 138/291 [00:06<00:07, 20.11it/s]
+Loading weights:  51%|█████     | 147/291 [00:07<00:06, 20.89it/s]
+Loading weights:  54%|█████▎    | 156/291 [00:07<00:06, 20.57it/s]
+Loading weights:  57%|█████▋    | 165/291 [00:08<00:06, 18.43it/s]
+Loading weights:  60%|█████▉    | 174/291 [00:08<00:06, 17.89it/s]
+Loading weights:  63%|██████▎   | 183/291 [00:09<00:06, 17.54it/s]
+Loading weights:  66%|██████▌   | 192/291 [00:09<00:05, 17.45it/s]
+Loading weights:  69%|██████▉   | 201/291 [00:10<00:05, 17.61it/s]
+Loading weights:  72%|███████▏  | 210/291 [00:10<00:04, 17.78it/s]
+Loading weights:  75%|███████▌  | 219/291 [00:11<00:04, 17.67it/s]
+Loading weights:  78%|███████▊  | 228/291 [00:11<00:03, 17.57it/s]
+Loading weights:  81%|████████▏ | 237/291 [00:12<00:03, 17.27it/s]
+Loading weights:  85%|████████▍ | 246/291 [00:12<00:02, 16.94it/s]
+Loading weights:  88%|████████▊ | 255/291 [00:13<00:02, 17.27it/s]
+Loading weights:  91%|█████████ | 264/291 [00:13<00:01, 17.16it/s]
+Loading weights:  94%|█████████▍| 273/291 [00:14<00:01, 17.13it/s]
+Loading weights:  97%|█████████▋| 282/291 [00:14<00:00, 18.05it/s]
+Loading weights: 100%|██████████| 291/291 [00:14<00:00, 19.68it/s]
 
 === batch=32; prompt length=128; new tokens/request=8 ===
 Benchmarking stock Transformers...
@@ -141,43 +175,43 @@ Triton median=1.1144s; aggregate throughput=459.43 tokens/s; peak=90.58 GiB
 === batch=96; prompt length=128; new tokens/request=8 ===
 Benchmarking stock Transformers...
 Traceback (most recent call last):
-  File "/scratch/sa9876/moehotspot/mixtral_triton_generation_benchmark.py", line 1040, in <module>
+  File "/scratch/<user>/moehotspot/mixtral_triton_generation_benchmark.py", line 1040, in <module>
     main()
     ~~~~^^
-  File "/scratch/sa9876/moehotspot/mixtral_triton_generation_benchmark.py", line 810, in main
+  File "/scratch/<user>/moehotspot/mixtral_triton_generation_benchmark.py", line 810, in main
     stock_samples, stock_median, stock_peak = timed_generate(
                                               ~~~~~~~~~~~~~~^
         model, inputs, tokenizer, args.new_tokens, args.repeats
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     )
     ^
-  File "/scratch/sa9876/moehotspot/mixtral_triton_generation_benchmark.py", line 243, in timed_generate
+  File "/scratch/<user>/moehotspot/mixtral_triton_generation_benchmark.py", line 243, in timed_generate
     generate(model, inputs, tokenizer, new_tokens)
     ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/scratch/sa9876/moehotspot/mixtral_triton_generation_benchmark.py", line 220, in generate
+  File "/scratch/<user>/moehotspot/mixtral_triton_generation_benchmark.py", line 220, in generate
     sequences = model.generate(
         **inputs,
     ...<4 lines>...
         pad_token_id=tokenizer.pad_token_id,
     )
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/torch/utils/_contextlib.py", line 158, in no_grad
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/torch/utils/_contextlib.py", line 158, in no_grad
     return func(*args, **kwargs)
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/transformers/generation/utils.py", line 3000, in generate
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/transformers/generation/utils.py", line 3000, in generate
     result = decoding_method(
         self,
     ...<5 lines>...
         **model_kwargs,
     )
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/transformers/generation/utils.py", line 3228, in _sample
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/transformers/generation/utils.py", line 3228, in _sample
     outputs = model_forward(**model_inputs, return_dict=True)
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1787, in _wrapped_call_impl
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1787, in _wrapped_call_impl
     return self._call_impl(*args, **kwargs)
            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1798, in _call_impl
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1798, in _call_impl
     return forward_call(*args, **kwargs)
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/transformers/utils/generic.py", line 943, in wrapper
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/transformers/utils/generic.py", line 943, in wrapper
     output = func(self, *args, **kwargs)
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/transformers/models/mixtral/modeling_mixtral.py", line 600, in forward
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/transformers/models/mixtral/modeling_mixtral.py", line 600, in forward
     outputs: MoeModelOutputWithPast = self.model(
                                       ~~~~~~~~~~^
         input_ids=input_ids,
@@ -187,54 +221,88 @@ Traceback (most recent call last):
         ^^^^^^^^^
     )
     ^
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1787, in _wrapped_call_impl
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1787, in _wrapped_call_impl
     return self._call_impl(*args, **kwargs)
            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1798, in _call_impl
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1798, in _call_impl
     return forward_call(*args, **kwargs)
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/transformers/utils/generic.py", line 1081, in wrapper
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/transformers/utils/generic.py", line 1081, in wrapper
     output = func(self, *args, **kwargs)
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/transformers/utils/output_capturing.py", line 287, in wrapper
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/transformers/utils/output_capturing.py", line 287, in wrapper
     outputs = func(self, *args, **kwargs)
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/transformers/models/mixtral/modeling_mixtral.py", line 456, in forward
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/transformers/models/mixtral/modeling_mixtral.py", line 456, in forward
     hidden_states = decoder_layer(
         hidden_states,
     ...<5 lines>...
         **kwargs,
     )
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/transformers/modeling_layers.py", line 111, in __call__
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/transformers/modeling_layers.py", line 111, in __call__
     return super().__call__(*args, **kwargs)
            ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1787, in _wrapped_call_impl
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1787, in _wrapped_call_impl
     return self._call_impl(*args, **kwargs)
            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1798, in _call_impl
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1798, in _call_impl
     return forward_call(*args, **kwargs)
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/transformers/models/mixtral/modeling_mixtral.py", line 363, in forward
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/transformers/models/mixtral/modeling_mixtral.py", line 363, in forward
     hidden_states = self.mlp(hidden_states)
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1787, in _wrapped_call_impl
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1787, in _wrapped_call_impl
     return self._call_impl(*args, **kwargs)
            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1798, in _call_impl
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1798, in _call_impl
     return forward_call(*args, **kwargs)
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/transformers/models/mixtral/modeling_mixtral.py", line 127, in forward
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/transformers/models/mixtral/modeling_mixtral.py", line 127, in forward
     hidden_states = self.experts(hidden_states, top_k_index, top_k_weights)
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1787, in _wrapped_call_impl
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1787, in _wrapped_call_impl
     return self._call_impl(*args, **kwargs)
            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1798, in _call_impl
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1798, in _call_impl
     return forward_call(*args, **kwargs)
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/transformers/integrations/moe.py", line 602, in forward
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/transformers/integrations/moe.py", line 602, in forward
     return experts_forward(self, *args, **kwargs)
-  File "/scratch/sa9876/moehotspot/venv/lib/python3.13/site-packages/transformers/integrations/moe.py", line 159, in batched_mm_experts_forward
+  File "/scratch/<user>/moehotspot/venv/lib/python3.13/site-packages/transformers/integrations/moe.py", line 159, in batched_mm_experts_forward
     selected_weights = self.down_proj[expert_ids]
                        ~~~~~~~~~~~~~~^^^^^^^^^^^^
 torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 21.00 GiB. GPU 0 has a total capacity of 139.81 GiB of which 5.75 GiB is free. Including non-PyTorch memory, this process has 134.05 GiB memory in use. Of the allocated memory 130.52 GiB is allocated by PyTorch, and 2.85 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
 GPU: NVIDIA H200
-Model: /scratch/sa9876/models/Mixtral-8x7B-Instruct-v0.1
+Model: /scratch/<user>/models/Mixtral-8x7B-Instruct-v0.1
 Precision: BF16; decoding: greedy; patched scope: all 32 MoE layers; Triton execution: adaptive-mix-fused; combine mode: fp32; packing: padded-vectorized; GEMM tile=(32, 128, 64); warps=4; adaptive threshold=128 rows
 Workloads: batches=[128], prompt_tokens=128, new_tokens=8, timed_repeats=1
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:47,  6.07it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:16, 16.67it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.91it/s]Loading weights:  10%|█         | 30/291 [00:01<00:11, 21.93it/s]Loading weights:  13%|█▎        | 39/291 [00:01<00:11, 22.71it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.58it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 23.40it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.40it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.72it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 24.42it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 24.03it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 24.38it/s]Loading weights:  38%|███▊      | 111/291 [00:04<00:07, 23.93it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 21.45it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:08, 19.67it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:07, 20.46it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:06, 21.48it/s]Loading weights:  54%|█████▎    | 156/291 [00:07<00:06, 21.42it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:06, 18.82it/s]Loading weights:  60%|█████▉    | 174/291 [00:08<00:06, 18.25it/s]Loading weights:  63%|██████▎   | 183/291 [00:08<00:06, 17.74it/s]Loading weights:  66%|██████▌   | 192/291 [00:09<00:05, 17.51it/s]Loading weights:  69%|██████▉   | 201/291 [00:09<00:05, 17.31it/s]Loading weights:  72%|███████▏  | 210/291 [00:10<00:04, 17.08it/s]Loading weights:  75%|███████▌  | 219/291 [00:10<00:04, 17.59it/s]Loading weights:  78%|███████▊  | 228/291 [00:11<00:03, 17.22it/s]Loading weights:  81%|████████▏ | 237/291 [00:11<00:03, 17.41it/s]Loading weights:  85%|████████▍ | 246/291 [00:12<00:02, 17.45it/s]Loading weights:  88%|████████▊ | 255/291 [00:13<00:02, 17.15it/s]Loading weights:  91%|█████████ | 264/291 [00:13<00:01, 17.14it/s]Loading weights:  94%|█████████▍| 273/291 [00:14<00:01, 17.08it/s]Loading weights:  97%|█████████▋| 282/291 [00:14<00:00, 18.20it/s]Loading weights: 100%|██████████| 291/291 [00:14<00:00, 20.04it/s]
+
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]
+Loading weights:   1%|          | 3/291 [00:00<00:47,  6.07it/s]
+Loading weights:   4%|▍         | 12/291 [00:00<00:16, 16.67it/s]
+Loading weights:   7%|▋         | 21/291 [00:01<00:13, 19.91it/s]
+Loading weights:  10%|█         | 30/291 [00:01<00:11, 21.93it/s]
+Loading weights:  13%|█▎        | 39/291 [00:01<00:11, 22.71it/s]
+Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 22.58it/s]
+Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 23.40it/s]
+Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.40it/s]
+Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.72it/s]
+Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 24.42it/s]
+Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 24.03it/s]
+Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 24.38it/s]
+Loading weights:  38%|███▊      | 111/291 [00:04<00:07, 23.93it/s]
+Loading weights:  41%|████      | 120/291 [00:05<00:07, 21.45it/s]
+Loading weights:  44%|████▍     | 129/291 [00:05<00:08, 19.67it/s]
+Loading weights:  47%|████▋     | 138/291 [00:06<00:07, 20.46it/s]
+Loading weights:  51%|█████     | 147/291 [00:06<00:06, 21.48it/s]
+Loading weights:  54%|█████▎    | 156/291 [00:07<00:06, 21.42it/s]
+Loading weights:  57%|█████▋    | 165/291 [00:07<00:06, 18.82it/s]
+Loading weights:  60%|█████▉    | 174/291 [00:08<00:06, 18.25it/s]
+Loading weights:  63%|██████▎   | 183/291 [00:08<00:06, 17.74it/s]
+Loading weights:  66%|██████▌   | 192/291 [00:09<00:05, 17.51it/s]
+Loading weights:  69%|██████▉   | 201/291 [00:09<00:05, 17.31it/s]
+Loading weights:  72%|███████▏  | 210/291 [00:10<00:04, 17.08it/s]
+Loading weights:  75%|███████▌  | 219/291 [00:10<00:04, 17.59it/s]
+Loading weights:  78%|███████▊  | 228/291 [00:11<00:03, 17.22it/s]
+Loading weights:  81%|████████▏ | 237/291 [00:11<00:03, 17.41it/s]
+Loading weights:  85%|████████▍ | 246/291 [00:12<00:02, 17.45it/s]
+Loading weights:  88%|████████▊ | 255/291 [00:13<00:02, 17.15it/s]
+Loading weights:  91%|█████████ | 264/291 [00:13<00:01, 17.14it/s]
+Loading weights:  94%|█████████▍| 273/291 [00:14<00:01, 17.08it/s]
+Loading weights:  97%|█████████▋| 282/291 [00:14<00:00, 18.20it/s]
+Loading weights: 100%|██████████| 291/291 [00:14<00:00, 20.04it/s]
 Stock decode keeps grouped_mm (generate() batched_mm switch disabled)
 
 === batch=128; prompt length=128; new tokens/request=8 ===
@@ -268,6 +336,6 @@ Benchmarking all-layer Triton...
 Run 1: 2.068 s
 Triton median=2.0679s; aggregate throughput=495.18 tokens/s; peak=94.15 GiB
 
-Saved results to: /scratch/sa9876/moehotspot/logs/fused_tall_validate_b128_26393975.csv
+Saved results to: /scratch/<user>/moehotspot/logs/fused_tall_validate_b128_26393975.csv
 Exactness gate: 4/5 batches passed
 GATE 2 FAILED

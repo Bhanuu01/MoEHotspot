@@ -27,10 +27,10 @@ source logs/fused_best.env
 IMPLS=stock-default,stock-grouped_mm+graph,hybrid@adaptive-mix-fused/16+graph
 for R in 1 2 3; do
   echo "### Process repeat $R"
-  python mixtral_cuda_graph_decode_benchmark.py --energy --implementations "$IMPLS" \
+  python experiments/mixtral_cuda_graph_decode_benchmark.py --energy --implementations "$IMPLS" \
     --batch-sizes 1,4,16 --prompt-length 128 --new-tokens 256 --repeats 3 \
     --output-csv "logs/energy_p128_r${R}_${J}.csv" || true
-  python mixtral_cuda_graph_decode_benchmark.py --energy --implementations "$IMPLS" \
+  python experiments/mixtral_cuda_graph_decode_benchmark.py --energy --implementations "$IMPLS" \
     --batch-sizes 8 --prompt-length 512 --new-tokens 256 --repeats 3 \
     --output-csv "logs/energy_p512_r${R}_${J}.csv" || true
 done

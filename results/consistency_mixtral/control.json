@@ -1,5 +1,5 @@
 {
- "model": "/scratch/sa9876/models/Mixtral-8x7B-Instruct-v0.1",
+ "model": "/scratch/<user>/models/Mixtral-8x7B-Instruct-v0.1",
  "mode": "stock",
  "control": true,
  "env": {

@@ -35,14 +35,14 @@ step() {  # step <result file> <command...>
 }
 [ -s $G ] || { echo "missing $G"; exit 1; }
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader | tee $OUT/gpu.txt
-EXACT="python moe_invariant_check.py exact --model $M --prompts $P --gen $G"
-step bits.pt python moe_invariant_check.py bits --model $M --prompts $P --gen $G --out $OUT/bits.pt
+EXACT="python experiments/moe_invariant_check.py exact --model $M --prompts $P --gen $G"
+step bits.pt python experiments/moe_invariant_check.py bits --model $M --prompts $P --gen $G --out $OUT/bits.pt
 if [ "${ONLY_BITS:-0}" = 1 ]; then exit $FAIL; fi
 if [ $MODEL = olmoe ]; then
   step tests.ok bash -c "python -m pytest -q -p no:cacheprovider tests/test_kernels.py tests/test_models.py tests/test_invariant.py tests/test_mismatch.py && echo passed > $OUT/tests.ok"
   grep -E "^FAILED|^ERROR|passed|failed" $OUT/tests.log | cut -c1-200 | tail -15
   PARTS=""; [ "${STOCK:-0}" = 1 ] || PARTS="--parts D"
-  step stress.json python moehotspot_stress.py --model $M --real-text logs/gsm8k_test.jsonl --json $OUT/stress.json $PARTS
+  step stress.json python experiments/moehotspot_stress.py --model $M --real-text logs/gsm8k_test.jsonl --json $OUT/stress.json $PARTS
   grep -E "^D rows|^TOTAL|^exact" $OUT/stress.log
   grep -q "exact for all cases: True" $OUT/stress.log || FAIL=1
 fi

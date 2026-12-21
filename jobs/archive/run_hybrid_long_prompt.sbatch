@@ -20,10 +20,10 @@ nvidia-smi --query-gpu=name,memory.total --format=csv
 
 IMPLS=stock-default,stock-grouped_mm+graph,triton+graph,hybrid+graph
 
-python mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" \
+python experiments/mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" \
   --batch-sizes 1,4,8,16 --prompt-length 512 --new-tokens 64 --repeats 5 \
   --output-csv "logs/hybrid_long_p512_${SLURM_JOB_ID}.csv"
 
-python mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" \
+python experiments/mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" \
   --batch-sizes 1,4 --prompt-length 2048 --new-tokens 64 --repeats 3 \
   --output-csv "logs/hybrid_long_p2048_${SLURM_JOB_ID}.csv"

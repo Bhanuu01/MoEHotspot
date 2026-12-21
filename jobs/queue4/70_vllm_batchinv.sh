@@ -14,7 +14,7 @@ nvidia-smi --query-gpu=name,memory.total,power.limit --format=csv
   export TRITON_DEFAULT_FP_FUSION=1
   export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
   source logs/fused_best.env
-  python moe_batch_invariance.py --json $P/unused.json --save-pool $P/pool.pt
+  python experiments/moe_batch_invariance.py --json $P/unused.json --save-pool $P/pool.pt
 ) 2>&1 | tee $P/capture.log
 [ -f $P/pool.pt ] || { echo "CAPTURE FAILED"; exit 1; }
 # 2. vLLM, default and batch-invariant mode (vLLM venv, same environment as 48d)
@@ -27,6 +27,6 @@ export HOME=/scratch/$USER/moehotspot/home_vllm
 export LD_PRELOAD=/usr/lib64/libstdc++.so.6
 python -c "import vllm, torch; print('VERSIONS vllm', vllm.__version__, 'torch', torch.__version__)"
 grep -rln "VLLM_BATCH_INVARIANT" $(python -c "import vllm, os; print(os.path.dirname(vllm.__file__))") | head -5
-python moe_batch_invariance_vllm.py --load $P/pool.pt --json $P/vllm_default.json 2>&1 | tee $P/vllm_default.log
-VLLM_BATCH_INVARIANT=1 python moe_batch_invariance_vllm.py --load $P/pool.pt --json $P/vllm_bi.json 2>&1 | tee $P/vllm_bi.log
+python experiments/moe_batch_invariance_vllm.py --load $P/pool.pt --json $P/vllm_default.json 2>&1 | tee $P/vllm_default.log
+VLLM_BATCH_INVARIANT=1 python experiments/moe_batch_invariance_vllm.py --load $P/pool.pt --json $P/vllm_bi.json 2>&1 | tee $P/vllm_bi.log
 rm -f $P/pool.pt   # 3 layers of expert weights; not kept

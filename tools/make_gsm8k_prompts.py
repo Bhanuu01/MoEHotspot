@@ -12,7 +12,7 @@ import torch
 from transformers import AutoTokenizer
 
 URL = "https://raw.githubusercontent.com/openai/grade-school-math/master/grade_school_math/data/test.jsonl"
-MODEL = sys.argv[2] if len(sys.argv) > 2 else f"/scratch/{os.environ.get('USER', 'sa9876')}/models/Mixtral-8x7B-Instruct-v0.1"
+MODEL = sys.argv[2] if len(sys.argv) > 2 else f"/scratch/{os.environ.get('USER', 'user')}/models/Mixtral-8x7B-Instruct-v0.1"
 N = 128
 out = sys.argv[1] if len(sys.argv) > 1 else "logs/gsm8k_prompts.pt"
 raw = os.path.join(os.path.dirname(out), "gsm8k_test.jsonl")

@@ -17,7 +17,7 @@ nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
 [ -f $M/config.json ] || { echo "missing $M (tools/download_qwen3.sh)"; touch "${QDIR:-queue8}/STOP"; exit 1; }
 FAIL=0
 echo "### Tune $(date +%T)"
-python moehotspot_tune.py --model $M --real-text logs/gsm8k_test.jsonl \
+python experiments/moehotspot_tune.py --model $M --real-text logs/gsm8k_test.jsonl \
   --output-csv $P/tune.csv --env-out $P/fused_best.env 2>&1 | tee $P/tune.log
 if grep -q "^BEST exact" $P/tune.log; then
   cp $P/fused_best.env logs/qwen_fused_best.env
@@ -26,12 +26,12 @@ else
 fi
 [ -f logs/qwen_fused_best.env ] && source logs/qwen_fused_best.env
 echo "### Stress test $(date +%T)"
-python moehotspot_stress.py --model $M --real-text logs/gsm8k_test.jsonl --json $P/stress.json \
+python experiments/moehotspot_stress.py --model $M --real-text logs/gsm8k_test.jsonl --json $P/stress.json \
   2>&1 | tee $P/stress.log
 [ ${PIPESTATUS[0]} -eq 0 ] && grep -q "exact for all cases: True" $P/stress.log || FAIL=1
 echo "### KV caches, whole model, pinned backend $(date +%T)"
 for C in stock,stock+xkv,ours+graph,ours+graph+xkv stock,stock+fkv,ours+graph+fkv; do
-  python moe_kv_exact_check.py --model $M --ours package --attn-backend efficient --prompt-length 128 \
+  python experiments/moe_kv_exact_check.py --model $M --ours package --attn-backend efficient --prompt-length 128 \
     --batch-sizes 1,8,32 --configs $C --json $P/kv_${C//+/_}.json 2>&1 | tee -a $P/kv.log
   # Our kernels on the stock and expanded caches must be bit-exact. The folded set is information
   # only: its attention shapes differ, so equal bits are not guaranteed (kv_cache.py).

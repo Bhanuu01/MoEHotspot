@@ -21,13 +21,13 @@ source logs/fused_best.env
 echo "Fused configs: $MOE_FUSED_GATE_UP_CONFIG / $MOE_FUSED_DOWN_CONFIG"
 
 echo "### Gate 1: synthetic bitwise check, 1-128 tokens"
-python moe_fused_check.py --tokens 1,2,4,8,16,32,48,64,96,128 | tee "logs/limit128_check_${J}.log"
+python experiments/moe_fused_check.py --tokens 1,2,4,8,16,32,48,64,96,128 | tee "logs/limit128_check_${J}.log"
 grep -q "for all cases: True" "logs/limit128_check_${J}.log" || { echo "GATE 1 FAILED"; exit 1; }
 
 echo "### Gate 2: route-locked replay, adaptive-mix-fused threshold 32, batch 1/4/16/64/128"
 for spec in "1,4,16,64 " "128 --keep-grouped-mm-decode"; do
   set -- $spec
-  python mixtral_triton_generation_benchmark.py ${2:-} \
+  python experiments/mixtral_triton_generation_benchmark.py ${2:-} \
     --execution adaptive-mix-fused --adaptive-threshold 32 \
     --packing padded-vectorized --block-m 32 --block-n 128 --block-k 64 --num-warps 4 \
     --batch-sizes "$1" --prompt-length 128 --new-tokens 8 --repeats 1 \
@@ -44,11 +44,11 @@ for R in 1 2 3 4 5; do
   for L in 64 128; do
     # prompt 128 at batch 1 is the only section-99 point whose prefill (128 rows) changes
     # path; batch 4 and 16 (512 and 2048 prefill rows) are controls that must not change.
-    python mixtral_cuda_graph_decode_benchmark.py --hybrid-max-rows $L \
+    python experiments/mixtral_cuda_graph_decode_benchmark.py --hybrid-max-rows $L \
       --implementations "stock-default,stock-grouped_mm+graph,$OURS" \
       --batch-sizes 1,4,16 --prompt-length 128 --new-tokens 64 --repeats 3 \
       --output-csv "logs/limit128_L${L}_p128_r${R}_${J}.csv" || true
-    python mixtral_cuda_graph_decode_benchmark.py --hybrid-max-rows $L \
+    python experiments/mixtral_cuda_graph_decode_benchmark.py --hybrid-max-rows $L \
       --implementations "stock-default,stock-grouped_mm+graph,$OURS" \
       --batch-sizes 64,128 --prompt-length 128 --new-tokens 64 --repeats 3 \
       --output-csv "logs/limit128_L${L}_big_r${R}_${J}.csv" || true

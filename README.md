@@ -43,7 +43,7 @@ The kernels' launch settings are tuned for Mixtral. The Qwen3 and OLMoE speeds b
 does not apply by itself. They change the speed, not the bits:
 
 ```bash
-python moehotspot_tune.py --model /path/to/model --env-out fused.env
+python experiments/moehotspot_tune.py --model /path/to/model --env-out fused.env
 source fused.env    # before starting Python
 ```
 
@@ -135,7 +135,7 @@ inputs are slow. One pass over one sequence, time against stock, median of 3 pro
 ### Does it matter in training?
 
 We trained OLMoE with GRPO on GSM8K, 200 steps, 5 seeds per variant, 1,319 held-out test questions
-([moe_grpo.py](moe_grpo.py)). Design and analysis were fixed before the runs. **In neither experiment did removing the
+([experiments/moe_grpo.py](experiments/moe_grpo.py)). Design and analysis were fixed before the runs. **In neither experiment did removing the
 mismatch change accuracy measurably.**
 
 **With the clipped objective**, as RL pipelines use it: the ratio of new to old probability is clipped at 1 +- 0.2, four
@@ -402,31 +402,40 @@ other expert counts and top-1, small tiles so every K loop runs several blocks, 
 any tile, both route sorts (also against `torch.sort`), and every fallback boundary (128/129 rows, 256/264
 routes). Twelve deliberately broken kernels must be caught, each by the path it breaks. On a GPU, whole patched
 models must also give stock's logits and tokens bit for bit, against both `grouped_mm` and `batched_mm`; GPU
-arithmetic on real weights is checked by `moehotspot_stress.py` and `moe_kv_exact_check.py`.
+arithmetic on real weights is checked by `experiments/moehotspot_stress.py` and `experiments/moe_kv_exact_check.py`.
 
 ## Repository
 
 | path | role |
 |---|---|
-| `moehotspot/` | the package: kernels, Transformers plug-in, invariant forward, CUDA-graph decoding, KV caches |
+| `moehotspot/` | the package: kernels, Transformers plug-in, invariant forward, CUDA-graph decoding, sampling and scoring, KV caches |
+| `experiments/` | one script per experiment (below); run them from the repository root |
+| `tests/` | the test suite (536 tests, below) |
+| `results/` | the output of every GPU job: logs, CSV, JSON and tables ([index](results/README.md), which starts with the final table of each claim) |
+| `jobs/` | the Slurm scripts that made them ([jobs/README.md](jobs/README.md)) |
+| `tools/` | tables and figures from the raw results; `tools/diagnostics/`: early checks |
+| `docs/` | [experiment log](docs/experiment_log.md) with every command, result and caveat (corrections in sections 128, 150, 153, 157, 164, 165 and 166); [what each step had to show](docs/results_checklist.md), written before its run; [related work](docs/related_work.md) and [references](docs/references.md) |
+| `report/` | the course report (NeurIPS format): LaTeX source, figures and [PDF](report/main.pdf) |
+| `examples/` | [quickstart.py](examples/quickstart.py) |
+
+The scripts in `experiments/`:
+
+| script | role |
+|---|---|
 | `moe_mismatch_components.py`, `moe_invariant_check.py`, `moe_router_ties.py` | which component causes the mismatch; equality, accuracy and cost of the invariant forward; the router-tie test |
 | `moe_exact_scale.py`, `moe_sample_bench.py`, `moe_sample_vllm.py` | sampler against trainer over a million tokens; the exact sampler against vLLM |
 | `moe_grpo.py`, `moe_vllm_sampler.py`, `moe_answer_length.py` | the training experiments; vLLM as their sampler; the choice of an instruction for long answers |
 | `moehotspot_stress.py`, `moehotspot_tune.py` | exactness stress test and launch tuning for any supported model |
 | `mixtral_cuda_graph_decode_benchmark.py`, `mixtral_generate_benchmark.py` | speed and energy on our loop; speed of ordinary `generate()` |
 | `moe_layer_fair_bench.py`, `mixtral_vllm_e2e.py` | comparisons with tuned SonicMoE and vLLM, per layer and end to end (`moe_layer_capture_bench.py`, `moe_layer_vllm_bench.py`: the earlier ones) |
-| `moe_exact_stress.py`, `moe_kv_exact_check.py`, `moe_batch_invariance.py` | exactness checks on Mixtral |
+| `moe_exact_stress.py`, `moe_kv_exact_check.py`, `moe_batch_invariance.py`, `moe_batch_invariance_vllm.py` | exactness checks on Mixtral, and vLLM's MoE kernel |
 | `moe_*_tune.py`, `moe_step_profile.py`, `moe_path_timing.py`, `moe_cost_model.py` | launch tuning, profiling, a descriptive fit of kernel time (it does not drive any choice) |
 | `moe_fused_check.py`, `moe_grouped_small_check.py`, `moe_route_sort_check.py`, `moe_planA_diag.py`, `moe_power.py`, `pick_launch_configs.py`, `analyze_e2e.py` | kernel checks, diagnostics, power sampling, launch-config choice and the tables of sections 94-121 |
-| `mixtral_triton_generation_benchmark.py`, `mixtral_batch_baseline.py`, `mixtral_decode_quality_check.py`, `mixtral_serving_sim.py`, `moe_invariance_suite.py`, `moe_batch_invariance_vllm.py` | the earlier Mixtral benchmarks and checks (sections up to 122) |
-| `moe_fixed_triton_baseline.py`, `moe_kv_cache.py` | old names of `moehotspot/kernels.py` and `moehotspot/kv_cache.py`, so old scripts still run |
-| `tests/` | the test suite (below) |
+| `mixtral_triton_generation_benchmark.py`, `mixtral_batch_baseline.py`, `mixtral_decode_quality_check.py`, `mixtral_serving_sim.py`, `moe_invariance_suite.py` | the earlier Mixtral benchmarks and checks (sections up to 122) |
 | `moe_rl_*.py` | the first mismatch study, with vLLM as sampler (log sections 125-127) |
-| `tools/` | tables and figures from the raw results |
-| `results/`, `jobs/` | raw results ([index](results/README.md)) and the Slurm scripts that made them (`jobs/README.md`) |
-| [docs/experiment_log.md](docs/experiment_log.md) | full experiment log with every command and caveat; corrections in sections 128, 150, 153, 157, 164, 165 and 166 |
-| [docs/results_checklist.md](docs/results_checklist.md) | what each step had to show, written before its run |
-| [docs/related_work.md](docs/related_work.md), [docs/references.md](docs/references.md) | what eight related papers do and what is new here; all references |
+| `moe_fixed_triton_baseline.py` | the old name of `moehotspot/kernels.py`, which the earlier scripts import |
+
+The log records the commands as they were run, from the repository root before the scripts moved to `experiments/` (section 166).
 
 ## Reproducing
 
@@ -434,7 +443,7 @@ Versions: PyTorch 2.15, Transformers 5.22.2, Triton 3.9; vLLM 0.35 in a separate
 needs about 100 GB of GPU memory. Weights are not stored here.
 
 ```bash
-python mixtral_cuda_graph_decode_benchmark.py \
+python experiments/mixtral_cuda_graph_decode_benchmark.py \
   --implementations stock-default,stock-grouped_mm+graph,hybrid@adaptive-all-fused/128+graph \
   --batch-sizes 1,4,16 --prompt-length 128 --new-tokens 64 --repeats 3
 ```

@@ -1,7 +1,41 @@
 name, memory.total [MiB], power.limit [W]
 NVIDIA H200, 143771 MiB, 700.00 W
 Idle GPU power before loading the model: 118.9 W
-Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:   1%|          | 3/291 [00:00<00:49,  5.87it/s]Loading weights:   4%|▍         | 12/291 [00:00<00:16, 16.56it/s]Loading weights:   7%|▋         | 21/291 [00:01<00:13, 20.20it/s]Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.98it/s]Loading weights:  13%|█▎        | 39/291 [00:01<00:11, 22.35it/s]Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 23.34it/s]Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 23.33it/s]Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.51it/s]Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.75it/s]Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 24.20it/s]Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 24.42it/s]Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 23.76it/s]Loading weights:  38%|███▊      | 111/291 [00:04<00:07, 24.51it/s]Loading weights:  41%|████      | 120/291 [00:05<00:07, 24.02it/s]Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.52it/s]Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.59it/s]Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.65it/s]Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 23.94it/s]Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.64it/s]Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.72it/s]Loading weights:  63%|██████▎   | 183/291 [00:07<00:04, 23.74it/s]Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.37it/s]Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.12it/s]Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 23.70it/s]Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 23.92it/s]Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 23.83it/s]Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.64it/s]Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 23.87it/s]Loading weights:  88%|████████▊ | 255/291 [00:10<00:01, 24.38it/s]Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.02it/s]Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.00it/s]Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.20it/s]Loading weights: 100%|██████████| 291/291 [00:12<00:00, 24.18it/s]
+
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]
+Loading weights:   1%|          | 3/291 [00:00<00:49,  5.87it/s]
+Loading weights:   4%|▍         | 12/291 [00:00<00:16, 16.56it/s]
+Loading weights:   7%|▋         | 21/291 [00:01<00:13, 20.20it/s]
+Loading weights:  10%|█         | 30/291 [00:01<00:12, 20.98it/s]
+Loading weights:  13%|█▎        | 39/291 [00:01<00:11, 22.35it/s]
+Loading weights:  16%|█▋        | 48/291 [00:02<00:10, 23.34it/s]
+Loading weights:  20%|█▉        | 57/291 [00:02<00:10, 23.33it/s]
+Loading weights:  23%|██▎       | 66/291 [00:03<00:09, 23.51it/s]
+Loading weights:  26%|██▌       | 75/291 [00:03<00:09, 23.75it/s]
+Loading weights:  29%|██▉       | 84/291 [00:03<00:08, 24.20it/s]
+Loading weights:  32%|███▏      | 93/291 [00:04<00:08, 24.42it/s]
+Loading weights:  35%|███▌      | 102/291 [00:04<00:07, 23.76it/s]
+Loading weights:  38%|███▊      | 111/291 [00:04<00:07, 24.51it/s]
+Loading weights:  41%|████      | 120/291 [00:05<00:07, 24.02it/s]
+Loading weights:  44%|████▍     | 129/291 [00:05<00:06, 23.52it/s]
+Loading weights:  47%|████▋     | 138/291 [00:06<00:06, 23.59it/s]
+Loading weights:  51%|█████     | 147/291 [00:06<00:06, 23.65it/s]
+Loading weights:  54%|█████▎    | 156/291 [00:06<00:05, 23.94it/s]
+Loading weights:  57%|█████▋    | 165/291 [00:07<00:05, 23.64it/s]
+Loading weights:  60%|█████▉    | 174/291 [00:07<00:04, 23.72it/s]
+Loading weights:  63%|██████▎   | 183/291 [00:07<00:04, 23.74it/s]
+Loading weights:  66%|██████▌   | 192/291 [00:08<00:04, 23.37it/s]
+Loading weights:  69%|██████▉   | 201/291 [00:08<00:03, 24.12it/s]
+Loading weights:  72%|███████▏  | 210/291 [00:09<00:03, 23.70it/s]
+Loading weights:  75%|███████▌  | 219/291 [00:09<00:03, 23.92it/s]
+Loading weights:  78%|███████▊  | 228/291 [00:09<00:02, 23.83it/s]
+Loading weights:  81%|████████▏ | 237/291 [00:10<00:02, 23.64it/s]
+Loading weights:  85%|████████▍ | 246/291 [00:10<00:01, 23.87it/s]
+Loading weights:  88%|████████▊ | 255/291 [00:10<00:01, 24.38it/s]
+Loading weights:  91%|█████████ | 264/291 [00:11<00:01, 24.02it/s]
+Loading weights:  94%|█████████▍| 273/291 [00:11<00:00, 24.00it/s]
+Loading weights:  97%|█████████▋| 282/291 [00:12<00:00, 25.20it/s]
+Loading weights: 100%|██████████| 291/291 [00:12<00:00, 24.18it/s]
 Experts implementation: grouped_mm
 | batch | layer | stock us | ours us | fused us | ours/stock | fused/stock | ours exact | fused exact | fused==ours | max abs |
 | 1 | 0 | 349.3 | 196.2 | 172.8 | 1.78x | 2.02x | True | True | True | 0.000e+00 |
@@ -64,7 +98,7 @@ Experts implementation: grouped_mm
 |   | 15 energy mJ/call (median of 3): stock 670.038 (682 W), ours 649.758 (695 W), fused 488.332 (689 W) |
 | 128 | 31 | 941.8 | 933.6 | 717.2 | 1.01x | 1.31x | True | True | True | 0.000e+00 |
 |   | 31 energy mJ/call (median of 3): stock 654.952 (694 W), ours 652.989 (696 W), fused 496.481 (689 W) |
-Saved /scratch/sa9876/moehotspot/refresh_capture_26412093.pt
+Saved /scratch/<user>/moehotspot/refresh_capture_26412093.pt
 Idle GPU power (vLLM process): 119.9 W
 vllm 0.35.0, torch 2.14.0+cu130, GPU NVIDIA H200
 fused_experts signature: (hidden_states: torch.Tensor, w1: torch.Tensor, w2: torch.Tensor, topk_weights: torch.Tensor, topk_ids: torch.Tensor, activation: vllm.model_executor.layers.fused_moe.activation.MoEActivation = <MoEActivation.SILU: 'silu'>, apply_router_weight_on_input: bool = False, global_num_experts: int = -1, expert_map: torch.Tensor | None = None, quant_config: vllm.model_executor.layers.fused_moe.config.FusedMoEQuantConfig | None = None) -> torch.Tensor

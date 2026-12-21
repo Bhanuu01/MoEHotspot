@@ -19,11 +19,11 @@ export TRITON_DEFAULT_FP_FUSION=1
 export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
 source logs/fused_best.env
 CALLS=/scratch/$USER/moehotspot/rows_calls_${J}.pt
-python moe_path_timing.py --mode decode \
+python experiments/moe_path_timing.py --mode decode \
   --tokens 1,2,4,8,16,32,64,128,256,512,1024,2048 \
   --output-csv "logs/rows_${J}.csv" --save-calls "$CALLS" || exit 1
 deactivate
 source venv_vllm/bin/activate
-TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache_vllm python moe_layer_vllm_bench.py --load "$CALLS"
+TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache_vllm python experiments/moe_layer_vllm_bench.py --load "$CALLS"
 deactivate
 rm -f "$CALLS"

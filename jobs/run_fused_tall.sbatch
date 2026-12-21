@@ -19,23 +19,23 @@ export TRITON_DEFAULT_FP_FUSION=1
 export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
 source logs/fused_best.env
 # The new kernel code was staged while an earlier job was still importing the old file.
-cp staged/moe_fixed_triton_baseline.py moe_fixed_triton_baseline.py
+cp staged/moe_fixed_triton_baseline.py experiments/moe_fixed_triton_baseline.py
 
 echo "### Step 1: tune tall settings (exact candidates only)"
-python moe_fused_tall_tune.py --tokens 40,48,64,96,128 \
+python experiments/moe_fused_tall_tune.py --tokens 40,48,64,96,128 \
   --output-csv "logs/fused_tall_tune_${J}.csv" --env-out "logs/fused_tall_best_${J}.env" || exit 1
 source "logs/fused_tall_best_${J}.env"
 cat "logs/fused_tall_best_${J}.env"
 
 echo "### Gate 1: bitwise, fused vs grouped-small, 1-128 tokens"
-python moe_fused_check.py --tokens 1,2,4,8,16,24,32,33,40,48,64,80,96,112,128 | tee "logs/fused_tall_check_${J}.log"
+python experiments/moe_fused_check.py --tokens 1,2,4,8,16,24,32,33,40,48,64,80,96,112,128 | tee "logs/fused_tall_check_${J}.log"
 grep -q "for all cases: True" "logs/fused_tall_check_${J}.log" || { echo "GATE 1 FAILED"; exit 1; }
 
 echo "### Gate 2: route-locked replay, adaptive-mix-fused threshold 128 at batch 32/48/64/96/128"
 # stock generate() switches decode to batched_mm, which OOMs from batch 96 (job 26393975)
 for spec in "32,48,64 " "96,128 --keep-grouped-mm-decode"; do
   set -- $spec
-  python mixtral_triton_generation_benchmark.py ${2:-} \
+  python experiments/mixtral_triton_generation_benchmark.py ${2:-} \
     --execution adaptive-mix-fused --adaptive-threshold 128 \
     --packing padded-vectorized --block-m 32 --block-n 128 --block-k 64 --num-warps 4 \
     --batch-sizes "$1" --prompt-length 128 --new-tokens 8 --repeats 1 \
@@ -47,11 +47,11 @@ echo "Exactness gate: ${passes}/5 batches passed"
 
 echo "### Step 4: per-layer, 5 captures: stock / old (ours = adaptive-mix thr16: grouped above 16) / new fused thr128 / vLLM"
 CAP=/scratch/$USER/moehotspot/fused_tall_capture_${J}.pt
-python moe_layer_capture_bench.py --batch-sizes 32,48,64,96,128 --threshold 16 \
+python experiments/moe_layer_capture_bench.py --batch-sizes 32,48,64,96,128 --threshold 16 \
   --fused-execution adaptive-mix-fused --fused-threshold 128 --captures 5 --save "$CAP" || exit 1
 deactivate
 source venv_vllm/bin/activate
-TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache_vllm python moe_layer_vllm_bench.py --load "$CAP" --captures 5
+TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache_vllm python experiments/moe_layer_vllm_bench.py --load "$CAP" --captures 5
 deactivate
 rm -f "$CAP"
 source venv/bin/activate
@@ -60,7 +60,7 @@ echo "### Step 5: end to end, old (fused <=32, grouped 33-128) vs new (fused <=1
 IMPLS=stock-default,stock-grouped_mm+graph,hybrid@adaptive-mix-fused/32+graph,hybrid@adaptive-mix-fused/128+graph
 for R in 1 2 3; do
   echo "### Process repeat $R"
-  python mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" --hybrid-max-rows 128 \
+  python experiments/mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" --hybrid-max-rows 128 \
     --batch-sizes 32,48,64,96,128 --prompt-length 128 --new-tokens 64 --repeats 3 \
     --output-csv "logs/fused_tall_e2e_r${R}_${J}.csv" || true
 done

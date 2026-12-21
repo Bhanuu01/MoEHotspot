@@ -1,6 +1,6 @@
 {
  "args": {
-  "model": "/scratch/sa9876/models/Mixtral-8x7B-Instruct-v0.1",
+  "model": "/scratch/<user>/models/Mixtral-8x7B-Instruct-v0.1",
   "batch_sizes": "8",
   "prompt_length": 2048,
   "new_tokens": 64,

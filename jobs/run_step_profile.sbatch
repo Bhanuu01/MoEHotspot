@@ -15,5 +15,5 @@ J=${SLURM_JOB_ID}
 source venv/bin/activate
 export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
 source logs/fused_best.env
-python moe_step_profile.py --batch-sizes 1,4,16,64 --prompt-length 128 \
+python experiments/moe_step_profile.py --batch-sizes 1,4,16,64 --prompt-length 128 \
   --threshold 32 --hybrid-max-rows 128 --output-prefix "logs/profile_${J}"

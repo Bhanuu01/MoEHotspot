@@ -18,10 +18,10 @@ mkdir -p logs
 nvidia-smi --query-gpu=name,memory.total --format=csv
 
 echo "### Step 1: launch-config sweep (synthetic Mixtral shapes)"
-python moe_small_m_tune.py --output-csv "logs/tune_small_m_${SLURM_JOB_ID}.csv"
+python experiments/moe_small_m_tune.py --output-csv "logs/tune_small_m_${SLURM_JOB_ID}.csv"
 
 echo "### Step 2: CUDA-graph timing, adaptive-mix vs adaptive-gs vs adaptive-tc (default launch)"
 IMPLS=stock-default,stock-grouped_mm+graph,hybrid@adaptive-tc/12+graph,hybrid@adaptive-gs/16+graph,hybrid@adaptive-mix/16+graph
-python mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" \
+python experiments/mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" \
   --batch-sizes 1,2,4,8,16 --prompt-length 128 --new-tokens 64 --repeats 5 \
   --output-csv "logs/tune_mix_p128_${SLURM_JOB_ID}.csv"

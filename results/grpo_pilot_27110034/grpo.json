@@ -1,6 +1,6 @@
 {
  "config": {
-  "model": "/scratch/sa9876/models/OLMoE-1B-7B-0924-Instruct",
+  "model": "/scratch/<user>/models/OLMoE-1B-7B-0924-Instruct",
   "train": "logs/gsm8k_train.jsonl",
   "test": "logs/gsm8k_test.jsonl",
   "questions": 16,

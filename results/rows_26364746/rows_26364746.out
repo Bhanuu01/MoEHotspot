@@ -13,7 +13,7 @@ tokens | stock us | small-tc us | grouped-small us | grouped-small-fused us | gr
 1024 | 2081.4 | nan | 11104.7 | nan | 3571.9 | True
 2048 | 3268.7 | nan | 21947.9 | nan | 7016.1 | True
 all our paths bitwise equal at every token count: True
-Saved calls to /scratch/sa9876/moehotspot/rows_calls_26364746.pt
+Saved calls to /scratch/<user>/moehotspot/rows_calls_26364746.pt
 Saved logs/rows_26364746.csv
 vllm 0.35.0, torch 2.14.0+cu130, GPU NVIDIA H200
 fused_experts signature: (hidden_states: torch.Tensor, w1: torch.Tensor, w2: torch.Tensor, topk_weights: torch.Tensor, topk_ids: torch.Tensor, activation: vllm.model_executor.layers.fused_moe.activation.MoEActivation = <MoEActivation.SILU: 'silu'>, apply_router_weight_on_input: bool = False, global_num_experts: int = -1, expert_map: torch.Tensor | None = None, quant_config: vllm.model_executor.layers.fused_moe.config.FusedMoEQuantConfig | None = None) -> torch.Tensor

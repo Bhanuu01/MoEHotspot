@@ -27,7 +27,7 @@ export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
 A=stock-default,stock-grouped_mm+graph,triton@grouped+graph,hybrid@grouped+graph,hybrid@adaptive-mix/16+graph,hybrid@adaptive-mix-fused/16+graph
 B=hybrid@adaptive-mix-fused/16+graph
 run() {  # tag impls prompt batches
-  python mixtral_cuda_graph_decode_benchmark.py --implementations "$2" \
+  python experiments/mixtral_cuda_graph_decode_benchmark.py --implementations "$2" \
     --batch-sizes "$4" --prompt-length "$3" --new-tokens 64 --repeats 3 \
     --output-csv "logs/ablation_${1}_p${3}_r${R}_${J}.csv" || true
 }

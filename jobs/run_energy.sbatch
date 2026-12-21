@@ -26,7 +26,7 @@ for R in 1 2 3; do
   for SPEC in "${POINTS[@]}"; do
     set -- $SPEC
     NAME=energy_b${1//,/-}_r$R.csv
-    step $NAME python mixtral_generate_benchmark.py --model $M --real-text $TEXT --batch-sizes $1 --implementations $2 \
+    step $NAME python experiments/mixtral_generate_benchmark.py --model $M --real-text $TEXT --batch-sizes $1 --implementations $2 \
       --repeats 1 --energy-seconds 10 --output-csv $OUT/$NAME
   done
 done

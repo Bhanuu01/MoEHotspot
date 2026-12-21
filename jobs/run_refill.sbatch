@@ -19,12 +19,12 @@ tests tests/test_sampling.py tests/test_sample_bench.py
 tuned
 vllm() ( source tools/vllm_env.sh; step "$@" )  # its own environment, for this step only
 for R in 1 2 3; do
-  step ours_r$R.csv python moe_sample_bench.py time --model $M --prompts $P --out $OUT/ours_r$R --batches "" --arithmetic invariant --refill
-  vllm vllm_r$R.csv python moe_sample_vllm.py --model $M --prompts $P --out $OUT/vllm_r$R --batches "" --more-samples 8 || FAIL=1
-  VLLM_BATCH_INVARIANT=1 vllm vllm_bi_r$R.csv python moe_sample_vllm.py --model $M --prompts $P --out $OUT/vllm_bi_r$R --batches "" --more-samples 8 || FAIL=1
+  step ours_r$R.csv python experiments/moe_sample_bench.py time --model $M --prompts $P --out $OUT/ours_r$R --batches "" --arithmetic invariant --refill
+  vllm vllm_r$R.csv python experiments/moe_sample_vllm.py --model $M --prompts $P --out $OUT/vllm_r$R --batches "" --more-samples 8 || FAIL=1
+  VLLM_BATCH_INVARIANT=1 vllm vllm_bi_r$R.csv python experiments/moe_sample_vllm.py --model $M --prompts $P --out $OUT/vllm_bi_r$R --batches "" --more-samples 8 || FAIL=1
 done
 # The promise: one pass gives the bits of every rollout, also of those that joined later.
-step agree.txt python moe_sample_bench.py agree --model $M --files $OUT/ours_r1_rollouts_invariant.pt $OUT/ours_r1_rollouts_invariant_refill.pt
+step agree.txt python experiments/moe_sample_bench.py agree --model $M --files $OUT/ours_r1_rollouts_invariant.pt $OUT/ours_r1_rollouts_invariant_refill.pt
 grep -h "one pass" $OUT/*.log | cut -c1-250
 python tools/sample_report.py $OUT --out $OUT || FAIL=1
 finish

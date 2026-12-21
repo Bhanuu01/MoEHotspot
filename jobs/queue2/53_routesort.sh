@@ -17,18 +17,18 @@ P=logs/routesort_${J}
 mkdir -p $P
 
 echo "### Gate 1: counting sort = all-pairs sort = torch stable sort (2-512 routes)"
-python moe_route_sort_check.py | tee $P/sort_check.log
+python experiments/moe_route_sort_check.py | tee $P/sort_check.log
 grep -q "identical for all cases: True" $P/sort_check.log || { echo "GATE 1 FAILED"; exit 1; }
 
 export MOE_ROUTE_SORT=counting
 echo "### Gate 2: bitwise kernel check with the counting sort"
-python moe_fused_check.py --tokens 1,2,4,8,16,32,33,48,64,96,128 | tee $P/fused_check.log
+python experiments/moe_fused_check.py --tokens 1,2,4,8,16,32,33,48,64,96,128 | tee $P/fused_check.log
 grep -q "for all cases: True" $P/fused_check.log || { echo "GATE 2 FAILED"; exit 1; }
 
 echo "### Gate 3: route-locked replay, 256 real calls per batch, counting sort"
 for spec in "1,2,4,16,48,64 " "96,128 --keep-grouped-mm-decode"; do
   set -- $spec
-  python mixtral_triton_generation_benchmark.py ${2:-} \
+  python experiments/mixtral_triton_generation_benchmark.py ${2:-} \
     --execution adaptive-all-fused --adaptive-threshold 128 \
     --packing padded-vectorized --block-m 32 --block-n 128 --block-k 64 --num-warps 4 \
     --batch-sizes "$1" --prompt-length 128 --new-tokens 8 --repeats 1 \
@@ -41,15 +41,15 @@ echo "Gate 3: ${passes}/8 batches passed"
 echo "### Per layer: real calls b48-128, ours with each sort vs vLLM"
 CAP=/scratch/$USER/moehotspot/routesort_capture_${J}.pt
 unset MOE_ROUTE_SORT
-python moe_layer_capture_bench.py --batch-sizes 48,64,96,128 --threshold 16 \
+python experiments/moe_layer_capture_bench.py --batch-sizes 48,64,96,128 --threshold 16 \
   --fused-execution adaptive-all-fused --fused-threshold 128 --captures 5 --save "$CAP" || exit 1
-MOE_ROUTE_SORT=pairs python moe_planA_diag.py --load "$CAP" --impl ours --json "$P/diag_pairs.json"
-MOE_ROUTE_SORT=counting python moe_planA_diag.py --load "$CAP" --impl ours --json "$P/diag_counting.json"
+MOE_ROUTE_SORT=pairs python experiments/moe_planA_diag.py --load "$CAP" --impl ours --json "$P/diag_pairs.json"
+MOE_ROUTE_SORT=counting python experiments/moe_planA_diag.py --load "$CAP" --impl ours --json "$P/diag_counting.json"
 deactivate
 source venv_vllm/bin/activate
 export XDG_CACHE_HOME=/scratch/$USER/moehotspot/cache_home XDG_CONFIG_HOME=/scratch/$USER/moehotspot/config_home
 TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache_vllm HOME=/scratch/$USER/moehotspot/home_vllm \
-  python moe_planA_diag.py --load "$CAP" --impl vllm --json "$P/diag_vllm.json"
+  python experiments/moe_planA_diag.py --load "$CAP" --impl vllm --json "$P/diag_vllm.json"
 deactivate
 rm -f "$CAP"
 source venv/bin/activate
@@ -59,11 +59,11 @@ for R in 1 2 3; do
   echo "### Process repeat $R"
   for spec in "128 64,96,128" "512 96,128" "1024 96"; do
     set -- $spec
-    MOE_ROUTE_SORT=pairs python mixtral_cuda_graph_decode_benchmark.py \
+    MOE_ROUTE_SORT=pairs python experiments/mixtral_cuda_graph_decode_benchmark.py \
       --implementations "stock-grouped_mm+graph,$FINAL" --batch-sizes "$2" --prompt-length $1 \
       --new-tokens 64 --repeats 3 --save-tokens "$P/tokens_pairs_r$R" \
       --output-csv "$P/e2e_pairs_p$1_r$R.csv" || true
-    MOE_ROUTE_SORT=counting python mixtral_cuda_graph_decode_benchmark.py \
+    MOE_ROUTE_SORT=counting python experiments/mixtral_cuda_graph_decode_benchmark.py \
       --implementations "stock-grouped_mm+graph,$FINAL" --batch-sizes "$2" --prompt-length $1 \
       --new-tokens 64 --repeats 3 --save-tokens "$P/tokens_counting_r$R" \
       --output-csv "$P/e2e_counting_p$1_r$R.csv" || true

@@ -22,11 +22,11 @@ python -m pytest -q -p no:cacheprovider tests/test_kernels.py tests/test_models.
 grep -E "^FAILED|^ERROR|passed|failed" $OUT/tests.log | cut -c1-200 | tail -15
 if [ "${STOCK:-0}" = 1 ]; then
   echo "### stress $(date +%T)"
-  python moehotspot_stress.py --model $M --real-text logs/gsm8k_test.jsonl --json $OUT/stress.json > $OUT/stress.log 2>&1 || FAIL=1
+  python experiments/moehotspot_stress.py --model $M --real-text logs/gsm8k_test.jsonl --json $OUT/stress.json > $OUT/stress.log 2>&1 || FAIL=1
   grep -E "^D rows|^TOTAL|^exact" $OUT/stress.log
   grep -q "exact for all cases: True" $OUT/stress.log || FAIL=1
   echo "### stock on the sequences of step 7 $(date +%T)"
-  python moe_invariant_check.py exact --control --model $M --prompts logs/gsm8k_prompts_olmoe.pt \
+  python experiments/moe_invariant_check.py exact --control --model $M --prompts logs/gsm8k_prompts_olmoe.pt \
     --gen logs/consistency_olmoe_l40s_7122f09/gen.pt --out $OUT/control.json > $OUT/control.log 2>&1 || FAIL=1
   grep -E "^decoding, alone|CONTROL" $OUT/control.log | cut -c1-330
 fi

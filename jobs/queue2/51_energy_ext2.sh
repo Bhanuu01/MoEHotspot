@@ -22,12 +22,12 @@ for R in 1 2 3; do
               "8192 1" "8192 2" "8192 4" "8192 8" "32768 1" "128 192" "128 256"; do
     set -- $spec
     TMP=logs/energyext2_tmp_${J}.txt
-    python mixtral_cuda_graph_decode_benchmark.py --energy --implementations "$IMPLS" \
+    python experiments/mixtral_cuda_graph_decode_benchmark.py --energy --implementations "$IMPLS" \
       --batch-sizes "$2" --prompt-length $1 --new-tokens 256 --repeats 3 \
       --output-csv "logs/refresh_energyext2_p${1}_b${2}_r${R}_${J}.csv" 2>&1 | tee $TMP
     if grep -q "OutOfMemoryError" $TMP; then
       echo "OOM at p$1 b$2 with 256 new tokens; retry with 128"
-      python mixtral_cuda_graph_decode_benchmark.py --energy --implementations "$IMPLS" \
+      python experiments/mixtral_cuda_graph_decode_benchmark.py --energy --implementations "$IMPLS" \
         --batch-sizes "$2" --prompt-length $1 --new-tokens 128 --repeats 3 \
         --output-csv "logs/refresh_energyext2_p${1}_b${2}_n128_r${R}_${J}.csv" || true
     fi

@@ -20,15 +20,15 @@ P=logs/counting_${J}
 mkdir -p $P
 nvidia-smi --query-gpu=name,memory.total,power.limit --format=csv
 # Gate 1: pairs, counting and auto all equal the stable sort (2-512 routes)
-python moe_route_sort_check.py | tee $P/sort_check.log
+python experiments/moe_route_sort_check.py | tee $P/sort_check.log
 grep -q "identical for all cases: True" $P/sort_check.log || { echo "GATE 1 FAILED"; exit 1; }
 # Gate 2: fused kernels bitwise equal, all row counts up to 128
-python moe_fused_check.py --tokens 1,2,4,8,16,32,33,48,64,65,96,128 | tee $P/fused_check.log
+python experiments/moe_fused_check.py --tokens 1,2,4,8,16,32,33,48,64,65,96,128 | tee $P/fused_check.log
 grep -q "for all cases: True" $P/fused_check.log || { echo "GATE 2 FAILED"; exit 1; }
 # Gate 3: route-locked all-layer replay vs stock, around and above the switch
 for spec in "1,16,64 " "96,128 --keep-grouped-mm-decode"; do
   set -- $spec
-  python mixtral_triton_generation_benchmark.py ${2:-} \
+  python experiments/mixtral_triton_generation_benchmark.py ${2:-} \
     --execution adaptive-all-fused --adaptive-threshold 128 \
     --packing padded-vectorized --block-m 32 --block-n 128 --block-k 64 --num-warps 4 \
     --batch-sizes "$1" --prompt-length 128 --new-tokens 8 --repeats 1 \
@@ -38,16 +38,16 @@ passes=$(grep -c "exact BF16-boundary outputs=256/256" $P/validate.log)
 echo "Replay gate: ${passes}/5 batches passed"
 [ "$passes" -eq 5 ] || { echo "GATE 3 FAILED"; exit 1; }
 # Gate 4: batch invariance across the 64 -> 65 row switch (as section 120)
-python moe_batch_invariance.py --json $P/batch_invariance.json 2>&1 | tee $P/batch_invariance.log
+python experiments/moe_batch_invariance.py --json $P/batch_invariance.json 2>&1 | tee $P/batch_invariance.log
 # Speed (64 new tokens)
 for R in 1 2 3 4 5; do
   echo "### Process repeat $R"
   SAVE="--save-tokens $P/tokens_r${R}"
-  python mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" $SAVE \
+  python experiments/mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" $SAVE \
     --batch-sizes 96,128 --prompt-length 128 --new-tokens 64 --repeats 3 \
     --output-csv "$P/speed_p128_b96-128_r${R}.csv" || true
   if [ "$R" -le 3 ]; then
-    python mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" $SAVE \
+    python experiments/mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" $SAVE \
       --batch-sizes 128 --prompt-length 512 --new-tokens 64 --repeats 3 \
       --output-csv "$P/speed_p512_b128_r${R}.csv" || true
   fi
@@ -57,7 +57,7 @@ for R in 1 2 3; do
   echo "### Energy process repeat $R"
   for spec in "128 96" "128 128" "512 128"; do
     set -- $spec
-    python mixtral_cuda_graph_decode_benchmark.py --energy --implementations "$IMPLS" \
+    python experiments/mixtral_cuda_graph_decode_benchmark.py --energy --implementations "$IMPLS" \
       --batch-sizes "$2" --prompt-length $1 --new-tokens 256 --repeats 3 \
       --output-csv "$P/energy_p${1}_b${2}_r${R}_${J}.csv" || true
   done

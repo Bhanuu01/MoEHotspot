@@ -13,7 +13,7 @@ for R in 1 2 3; do
     echo "### vLLM, prompt $1, process $R $(date +%T)"
     (
       source tools/vllm_env.sh
-      python mixtral_vllm_e2e.py --prompt-length $1 --batch-sizes $2 --tokens-dir $T/tokens_r$R \
+      python experiments/mixtral_vllm_e2e.py --prompt-length $1 --batch-sizes $2 --tokens-dir $T/tokens_r$R \
         --output-csv $P/vllm_p$1_r$R.csv
     ) 2>&1 | tee $P/vllm_p$1_r$R.log
   done

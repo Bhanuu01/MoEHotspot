@@ -21,10 +21,10 @@ source "${WORK:?}/jobs/steps.sh"
 begin olmoe_full_${GPU:?}
 M=$MODELS/OLMoE-1B-7B-0924-Instruct T=$TEXT
 main_env
-step bits.pt python moe_invariant_check.py bits --model $M --prompts logs/gsm8k_prompts_olmoe.pt \
+step bits.pt python experiments/moe_invariant_check.py bits --model $M --prompts logs/gsm8k_prompts_olmoe.pt \
   --gen logs/consistency_olmoe_l40s_7122f09/gen.pt --out $OUT/bits.pt
 [ -z "${TUNED:-}" ] || { cp "$TUNED" $OUT/fused.env; touch $OUT/fused.env.done; }
-step fused.env python moehotspot_tune.py --model $M --real-text $T --output-csv $OUT/tune.csv --env-out $OUT/fused.env
+step fused.env python experiments/moehotspot_tune.py --model $M --real-text $T --output-csv $OUT/tune.csv --env-out $OUT/fused.env
 [ -n "${TUNED:-}" ] || grep -E "^reference|best|WARNING" $OUT/fused.log | tail -4
 [ -s $OUT/fused.env ] || { echo "### no tuned setting: stop"; FAIL=1; finish; }
 if [ "${TESTS:-0}" = 1 ]; then
@@ -33,8 +33,8 @@ fi
 source $OUT/fused.env; env | grep MOE_FUSED
 # Gate with the tuned setting: timings of kernels that are not exact are worth nothing.
 PARTS=""; python -c "import torch, sys; from moehotspot.experts import stock_depends_on_rows as s; sys.exit(s(torch.device('cuda', 0)))" || PARTS="--parts D"
-step stress.json python moehotspot_stress.py --model $M --real-text $T --json $OUT/stress.json $PARTS
-step exact_kernels.json python moe_invariant_check.py exact --model $M --prompts logs/gsm8k_prompts_olmoe.pt \
+step stress.json python experiments/moehotspot_stress.py --model $M --real-text $T --json $OUT/stress.json $PARTS
+step exact_kernels.json python experiments/moe_invariant_check.py exact --model $M --prompts logs/gsm8k_prompts_olmoe.pt \
   --gen logs/consistency_olmoe_l40s_7122f09/gen.pt --mode kernels --out $OUT/exact_kernels.json
 grep -E "^D rows|^TOTAL|^exact" $OUT/stress.log; grep INVARIANT $OUT/exact_kernels.log
 grep -q "exact for all cases: True" $OUT/stress.log && grep -q "every suite: True" $OUT/exact_kernels.log || FAIL=1
@@ -44,18 +44,18 @@ POINTS=("128 1,2,4,8,16,32,64,96,128" "512 1,8,32,128" "2048 1,8,32")
 for R in 1 2 3; do
   for SPEC in "${POINTS[@]}"; do
     set -- $SPEC
-    step loop_p$1_r$R.csv python mixtral_cuda_graph_decode_benchmark.py --model $M --real-text $T \
+    step loop_p$1_r$R.csv python experiments/mixtral_cuda_graph_decode_benchmark.py --model $M --real-text $T \
       --implementations stock-default,stock-grouped_mm,stock-grouped_mm+graph,moehotspot,moehotspot+graph \
       --prompt-length $1 --batch-sizes $2 --new-tokens 64 --repeats 3 --save-tokens $OUT/tokens_r$R --output-csv $OUT/loop_p$1_r$R.csv
     # Stock's batched_mm can be recorded on every GPU, grouped_mm not on all; it pays off at small batches only.
     SMALL=$(echo $2 | tr ',' '\n' | awk '$1 <= 16' | paste -sd, -)
-    step loop_switched_p$1_r$R.csv python mixtral_cuda_graph_decode_benchmark.py --model $M --real-text $T --implementations stock-switched+graph \
+    step loop_switched_p$1_r$R.csv python experiments/mixtral_cuda_graph_decode_benchmark.py --model $M --real-text $T --implementations stock-switched+graph \
       --prompt-length $1 --batch-sizes $SMALL --new-tokens 64 --repeats 3 --output-csv $OUT/loop_switched_p$1_r$R.csv
     [ "${VLLM:-0}" = 1 ] && ( source tools/vllm_env.sh
-      step vllm_p$1_r$R.csv python mixtral_vllm_e2e.py --model $M --prompt-length $1 --batch-sizes $2 \
+      step vllm_p$1_r$R.csv python experiments/mixtral_vllm_e2e.py --model $M --prompt-length $1 --batch-sizes $2 \
         --tokens-dir $OUT/tokens_r$R --output-csv $OUT/vllm_p$1_r$R.csv; exit $FAIL ) || { [ "${VLLM:-0}" = 1 ] && FAIL=1; }
   done
-  step generate_r$R.csv python mixtral_generate_benchmark.py --model $M --real-text $T \
+  step generate_r$R.csv python experiments/mixtral_generate_benchmark.py --model $M --real-text $T \
     --implementations generate,generate+grouped,generate+moehotspot,moehotspot \
     --batch-sizes 1,2,4,8,16,32,64,96,128 --output-csv $OUT/generate_r$R.csv
 done

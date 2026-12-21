@@ -18,7 +18,7 @@ for R in 1 2 3; do
   for TEXT in filler real; do
     echo "### $TEXT prompts, process $R $(date +%T)"
     ARG=""; [ $TEXT = real ] && ARG="--real-text logs/gsm8k_test.jsonl"
-    python mixtral_generate_benchmark.py --batch-sizes 1,2,4,8,16,32,64,96,128 $ARG \
+    python experiments/mixtral_generate_benchmark.py --batch-sizes 1,2,4,8,16,32,64,96,128 $ARG \
       --output-csv $P/generate_${TEXT}_r$R.csv 2>&1 | tee $P/generate_${TEXT}_r$R.log
   done
 done

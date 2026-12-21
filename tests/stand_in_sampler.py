@@ -4,7 +4,8 @@ import os
 import sys
 from multiprocessing.connection import Connection
 
-sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__))), os.path.dirname(os.path.abspath(__file__))]
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [ROOT, os.path.join(ROOT, "experiments"), os.path.dirname(os.path.abspath(__file__))]
 import conftest  # noqa: F401  without a GPU: the interpreter and its corrections
 import moe_grpo as grpo
 import moe_vllm_sampler as remote

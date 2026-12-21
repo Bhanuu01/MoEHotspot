@@ -19,7 +19,7 @@ export TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
 echo "Fused configs: ${MOE_FUSED_GATE_UP_CONFIG:-default} / ${MOE_FUSED_DOWN_CONFIG:-default}"
 
 echo "### Step 1: synthetic bitwise check and timing, 16-128 tokens (fused vs grouped-small; time vs grouped)"
-python moe_fused_check.py --tokens 16,24,32,48,64,96,128 | tee "logs/bigbatch_check_${J}.log"
+python experiments/moe_fused_check.py --tokens 16,24,32,48,64,96,128 | tee "logs/bigbatch_check_${J}.log"
 grep -q "for all cases: True" "logs/bigbatch_check_${J}.log" || { echo "GATE 1 FAILED"; exit 1; }
 
 echo "### Step 2: route-locked replay, adaptive-mix-fused threshold 128 at batch 32/64/128"
@@ -28,7 +28,7 @@ echo "### Step 2: route-locked replay, adaptive-mix-fused threshold 128 at batch
 # reference keeps grouped_mm for decode (--keep-grouped-mm-decode).
 for spec in "32,64 128 " "128 128 --keep-grouped-mm-decode"; do
   set -- $spec
-  python mixtral_triton_generation_benchmark.py ${3:-} \
+  python experiments/mixtral_triton_generation_benchmark.py ${3:-} \
     --execution adaptive-mix-fused --adaptive-threshold 128 \
     --packing padded-vectorized --block-m 32 --block-n 128 --block-k 64 --num-warps 4 \
     --batch-sizes "$1" --prompt-length "$2" --new-tokens 8 --repeats 1 \
@@ -40,11 +40,11 @@ echo "Exactness gate: ${passes}/3 batches passed"
 
 echo "### Step 3: per-layer stock / ours (adaptive-mix thr16) / fused (adaptive-mix-fused thr128) / vLLM, batch 1-128"
 CAP=/scratch/$USER/moehotspot/bigbatch_capture_${J}.pt
-python moe_layer_capture_bench.py --batch-sizes 1,2,4,8,16,32,64,128 --threshold 16 \
+python experiments/moe_layer_capture_bench.py --batch-sizes 1,2,4,8,16,32,64,128 --threshold 16 \
   --fused-execution adaptive-mix-fused --fused-threshold 128 --save "$CAP" || exit 1
 deactivate
 source venv_vllm/bin/activate
-TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache_vllm python moe_layer_vllm_bench.py --load "$CAP"
+TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache_vllm python experiments/moe_layer_vllm_bench.py --load "$CAP"
 deactivate
 rm -f "$CAP"
 source venv/bin/activate
@@ -52,6 +52,6 @@ source venv/bin/activate
 
 echo "### Step 4: end-to-end CUDA-graph decode at batch 32/64/128 (hybrid rows <=128 go to Triton)"
 IMPLS=stock-default,stock-grouped_mm+graph,hybrid@adaptive-mix/16+graph,hybrid@adaptive-mix-fused/32+graph,hybrid@adaptive-mix-fused/128+graph
-python mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" --hybrid-max-rows 128 \
+python experiments/mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" --hybrid-max-rows 128 \
   --batch-sizes 32,64,128 --prompt-length 128 --new-tokens 64 --repeats 5 \
   --output-csv "logs/bigbatch_e2e_${J}.csv"

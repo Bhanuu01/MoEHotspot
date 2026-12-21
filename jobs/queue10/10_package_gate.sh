@@ -18,7 +18,7 @@ if python -c "import pytest" 2>/dev/null; then
 else
   echo "pytest is not installed in venv: tests NOT run"; FAIL=1
 fi
-python moe_exact_stress.py --json $P/stress.json 2>&1 | tee $P/stress.log
+python experiments/moe_exact_stress.py --json $P/stress.json 2>&1 | tee $P/stress.log
 [ ${PIPESTATUS[0]} -eq 0 ] || FAIL=1
 python - $P/stress.json <<'PY' || FAIL=1
 import json, sys

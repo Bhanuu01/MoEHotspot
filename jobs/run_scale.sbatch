@@ -30,12 +30,12 @@ env | grep MOE_FUSED
 # The comparison must be able to fail: stock on both sides has to show differences.
 if ! grep -q "^CONTROL (stock): differences found" $OUT/control.log 2>/dev/null; then
   echo "### control $(date +%T)"
-  python moe_exact_scale.py --model $M --text gsm8k=logs/gsm8k_test.jsonl --tokens 10000 --round 128 --control --out $OUT/control.jsonl > $OUT/control.log 2>&1
+  python experiments/moe_exact_scale.py --model $M --text gsm8k=logs/gsm8k_test.jsonl --tokens 10000 --round 128 --control --out $OUT/control.jsonl > $OUT/control.log 2>&1
   tail -2 $OUT/control.log | cut -c1-600
   grep -q "^CONTROL (stock): differences found" $OUT/control.log || { echo "### control failed: stop"; exit 1; }
 fi
 echo "### scale $(date +%T)"
-python moe_exact_scale.py --model $M $TEXT --tokens 350000 --long $LONG --out $OUT/scale.jsonl >> $OUT/scale.log 2>&1; RC=$?
+python experiments/moe_exact_scale.py --model $M $TEXT --tokens 350000 --long $LONG --out $OUT/scale.jsonl >> $OUT/scale.log 2>&1; RC=$?
 grep -E "^\{|^TOTAL|^SCALE" $OUT/scale.log | cut -c1-420; [ $RC = 0 ] || tail -5 $OUT/scale.log | cut -c1-400
 echo "### done $(date +%T), exit $RC"
 exit $RC

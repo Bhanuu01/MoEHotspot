@@ -19,10 +19,10 @@ mkdir -p logs
 nvidia-smi --query-gpu=name,memory.total --format=csv
 
 echo "### Step 1: kernel bitwise check (synthetic)"
-python moe_grouped_small_check.py || exit 1
+python experiments/moe_grouped_small_check.py || exit 1
 
 echo "### Step 2: route-locked replay validation, adaptive-gs threshold 16"
-python mixtral_triton_generation_benchmark.py \
+python experiments/mixtral_triton_generation_benchmark.py \
   --execution adaptive-gs --adaptive-threshold 16 \
   --packing padded-vectorized --block-m 32 --block-n 128 --block-k 64 --num-warps 4 \
   --batch-sizes 4,16 --prompt-length 128 --new-tokens 8 --repeats 1 \
@@ -32,7 +32,7 @@ python mixtral_triton_generation_benchmark.py \
 echo "### Step 3: CUDA-graph timing, adaptive-gs vs adaptive-tc (hybrid prefill)"
 IMPLS=stock-default,stock-grouped_mm+graph,hybrid@adaptive-tc/12+graph,hybrid@adaptive-gs/16+graph
 for P in 128 512; do
-  python mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" \
+  python experiments/mixtral_cuda_graph_decode_benchmark.py --implementations "$IMPLS" \
     --batch-sizes 1,2,4,8,16 --prompt-length $P --new-tokens 64 --repeats 5 \
     --output-csv "logs/gsmall_p${P}_${SLURM_JOB_ID}.csv"
 done

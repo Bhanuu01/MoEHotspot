@@ -30,7 +30,7 @@ PY
 FAIL=0
 for R in stock fp32; do
   echo "### breakdown, $R router $(date +%T)"
-  [ -s $P/$R.pt ] || python moe_mismatch_components.py components --model $M --prompts logs/gsm8k_prompts_qwen.pt --gen $P/gen.pt \
+  [ -s $P/$R.pt ] || python experiments/moe_mismatch_components.py components --model $M --prompts logs/gsm8k_prompts_qwen.pt --gen $P/gen.pt \
     --router $R --only none,dense+norm,attn+dense+router+experts+norm --arms repeat-T1,T1-replay --workers 6 \
     --out $P/$R.pt > $P/$R.log 2>&1 || FAIL=1
   tail -3 $P/$R.log | cut -c1-300
@@ -42,7 +42,7 @@ same = torch.equal(a["t2_logp"], b["t2_logp"]) and torch.equal(a["results"]["non
 print("stock's numbers equal section 137's bit for bit:", same)
 PY
 echo "### accuracy $(date +%T)"
-[ -s $P/accuracy.json ] || python moe_router_ties.py accuracy --model $M --test logs/gsm8k_test.jsonl --out $P/accuracy.json || FAIL=1
-python moe_router_ties.py report --stock $P/stock.pt --fp32 $P/fp32.pt --accuracy $P/accuracy.json --out $P/ties.md || FAIL=1
+[ -s $P/accuracy.json ] || python experiments/moe_router_ties.py accuracy --model $M --test logs/gsm8k_test.jsonl --out $P/accuracy.json || FAIL=1
+python experiments/moe_router_ties.py report --stock $P/stock.pt --fp32 $P/fp32.pt --accuracy $P/accuracy.json --out $P/ties.md || FAIL=1
 echo "### done $(date +%T), exit $FAIL"
 exit $FAIL

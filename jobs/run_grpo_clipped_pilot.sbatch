@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pilot of step 6: the tests of moe_grpo.py on the GPU (CUDA graphs need one), then 20 steps of each arm with
+# Pilot of step 6: the tests of experiments/moe_grpo.py on the GPU (CUDA graphs need one), then 20 steps of each arm with
 # the settings of the full run. Exit 0 only if all passed, so the seeds can wait for it (afterok).
 #   sbatch --export=ALL,WORK=$PWD jobs/run_grpo_clipped_pilot.sbatch
 #SBATCH --job-name=ppo-pilot

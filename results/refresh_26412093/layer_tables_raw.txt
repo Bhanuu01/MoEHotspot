@@ -60,7 +60,7 @@ Idle GPU power before loading the model: 118.9 W
 |   | 15 energy mJ/call (median of 3): stock 670.038 (682 W), ours 649.758 (695 W), fused 488.332 (689 W) |
 | 128 | 31 | 941.8 | 933.6 | 717.2 | 1.01x | 1.31x | True | True | True | 0.000e+00 |
 |   | 31 energy mJ/call (median of 3): stock 654.952 (694 W), ours 652.989 (696 W), fused 496.481 (689 W) |
-Saved /scratch/sa9876/moehotspot/refresh_capture_26412093.pt
+Saved /scratch/<user>/moehotspot/refresh_capture_26412093.pt
 Idle GPU power (vLLM process): 119.9 W
 | batch | layer | stock us | ours us | fused us | vLLM us | vLLM/stock | vLLM time / fused time | vLLM exact | vLLM max abs | vLLM rel L2 |
 | 1 | 0 | 349.3 | 196.2 | 172.8 | 183.0 | 1.91x | 1.06 | False | 9.766e-04 | 3.009e-03 |

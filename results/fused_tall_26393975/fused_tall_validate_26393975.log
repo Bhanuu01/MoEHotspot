@@ -1,5 +1,5 @@
 GPU: NVIDIA H200
-Model: /scratch/sa9876/models/Mixtral-8x7B-Instruct-v0.1
+Model: /scratch/<user>/models/Mixtral-8x7B-Instruct-v0.1
 Precision: BF16; decoding: greedy; patched scope: all 32 MoE layers; Triton execution: adaptive-mix-fused; combine mode: fp32; packing: padded-vectorized; GEMM tile=(32, 128, 64); warps=4; adaptive threshold=128 rows
 Workloads: batches=[32, 48, 64, 96], prompt_tokens=128, new_tokens=8, timed_repeats=1
 
@@ -99,7 +99,7 @@ Triton median=1.1144s; aggregate throughput=459.43 tokens/s; peak=90.58 GiB
 === batch=96; prompt length=128; new tokens/request=8 ===
 Benchmarking stock Transformers...
 GPU: NVIDIA H200
-Model: /scratch/sa9876/models/Mixtral-8x7B-Instruct-v0.1
+Model: /scratch/<user>/models/Mixtral-8x7B-Instruct-v0.1
 Precision: BF16; decoding: greedy; patched scope: all 32 MoE layers; Triton execution: adaptive-mix-fused; combine mode: fp32; packing: padded-vectorized; GEMM tile=(32, 128, 64); warps=4; adaptive threshold=128 rows
 Workloads: batches=[128], prompt_tokens=128, new_tokens=8, timed_repeats=1
 Stock decode keeps grouped_mm (generate() batched_mm switch disabled)
@@ -135,4 +135,4 @@ Benchmarking all-layer Triton...
 Run 1: 2.068 s
 Triton median=2.0679s; aggregate throughput=495.18 tokens/s; peak=94.15 GiB
 
-Saved results to: /scratch/sa9876/moehotspot/logs/fused_tall_validate_b128_26393975.csv
+Saved results to: /scratch/<user>/moehotspot/logs/fused_tall_validate_b128_26393975.csv

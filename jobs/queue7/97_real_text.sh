@@ -15,7 +15,7 @@ for R in 1 2 3; do
       source venv/bin/activate
 export TRITON_DEFAULT_FP_FUSION=1 TRITON_CACHE_DIR=/scratch/$USER/moehotspot/triton_cache
 source logs/fused_best.env
-      python mixtral_cuda_graph_decode_benchmark.py --real-text logs/gsm8k_test.jsonl \
+      python experiments/mixtral_cuda_graph_decode_benchmark.py --real-text logs/gsm8k_test.jsonl \
         --implementations stock-default,stock-grouped_mm+graph,hybrid@adaptive-all-fused/128+graph \
         --prompt-length $1 --batch-sizes $2 --new-tokens 64 --repeats 3 \
         --save-tokens $P/tokens_r$R --output-csv $P/ours_p$1_r$R.csv
@@ -31,7 +31,7 @@ source logs/fused_best.env
       # the system one (6.0.33) has it (jobs 26981673 steps 97 and 98 failed on this)
       export LD_PRELOAD=/usr/lib64/libstdc++.so.6
       mkdir -p "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$HOME"
-      python mixtral_vllm_e2e.py --prompt-length $1 --batch-sizes $2 --tokens-dir $P/tokens_r$R \
+      python experiments/mixtral_vllm_e2e.py --prompt-length $1 --batch-sizes $2 --tokens-dir $P/tokens_r$R \
         --output-csv $P/vllm_p$1_r$R.csv
     ) 2>&1 | tee $P/vllm_p$1_r$R.log
   done
