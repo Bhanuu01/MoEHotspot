@@ -40,7 +40,7 @@ rows = [("Clipped, 4 updates: sampler's log-probs", 0.9, -1.0, 2.8),
         ("vLLM sampler vs stock samples", 0.3, -1.9, 2.5),
         ("vLLM sampler vs exact samples", 0.4, -1.9, 2.8),
         ("vLLM sampler, importance-corrected", -1.7, -4.1, 0.7)]
-fig, ax = plt.subplots(figsize=(5.4, 2.15))
+fig, ax = plt.subplots(figsize=(5.4, 1.95))
 ax.axvline(0, color="#999999", lw=0.8, ls="--")
 for i, (name, m, lo, hi) in enumerate(rows):
     y = len(rows) - 1 - i
