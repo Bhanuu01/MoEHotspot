@@ -1,0 +1,4 @@
+batch,first_token_ms,implementation,new_tokens,peak_gib,prompt_length,prompts,same_sequences,status,total_s,tpot_ms,tpot_samples_ms
+128,139.465,generate+grouped,256,19.12,128,real,128/128,ok,5.28104,20.1630,20.1630
+128,139.237,generate+moehotspot,256,19.12,128,real,35/128,ok,5.39457,20.6091,20.6091
+128,137.790,moehotspot,256,21.28,128,real,32/128,ok,2.72400,10.1420,10.1420

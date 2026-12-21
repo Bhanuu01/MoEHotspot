@@ -244,7 +244,17 @@ by 2% from 64, on the B200 by 2-4% at batch 1-4 and 2% from 64. It is level or f
 All times: [H200, H100 and B200](results/olmoe_full/full_setup.md), [A100 and L40S](results/olmoe_prompt_to_stock/full_setup.md) (medians), log sections
 148, 150, 153 and 161.
 
-All speeds are for 64 new tokens. Longer outputs were run, but stock's times there are wrong, so there is no comparison yet (log section 157).
+**Longer outputs.** The tables above are for 64 new tokens. Fastest stock `generate()` / `moehotspot.generate` per token after the first, H200,
+median of 3 processes, for 64 → 256 → 1,024 new tokens (folded KV cache on Mixtral and Qwen3):
+
+| batch | OLMoE | Qwen3 | Mixtral |
+|---|---|---|---|
+| 1 | 4.93x → 5.77x → 6.13x | 4.58x → 5.05x → 4.95x | 2.63x → 2.73x → 2.73x |
+| 16 | 3.44x → 3.69x → 3.68x | 2.95x → 3.14x → 3.12x | 1.66x → 1.66x → 1.66x |
+| 128 | 2.03x → 1.97x → 1.60x | 1.94x → 1.86x → 1.70x | 1.54x → 1.48x → 1.42x |
+
+At batch 128 the gain shrinks as attention over the growing cache takes a larger share. There the normal static cache is slower than stock on
+Qwen3 and Mixtral with long outputs (0.33x and 0.40x at 1,024 tokens), so use the folded one. Log section 163, [results/longer_outputs](results/longer_outputs/).
 
 **Where the gain comes from.** Three separate things, measured separately in our own static-cache loop:
 
@@ -348,7 +358,7 @@ same bits in one pass, in decoding and in any batch tested.
 | 3-128 | stable route sort, then one program per expert and tile, so each expert's weights are read once |
 | above 128 | stock Transformers |
 
-On GPUs where stock's bits depend on the number of rows, `patch()` hands over above 192 rows (A100, tuned on OLMoE) or 64 rows (L40S). With
+On GPUs where stock's bits depend on the number of rows, `patch()` hands over above 160 rows (A100, tuned on OLMoE) or 64 rows (L40S). With
 `patch_invariant` our kernels take every size there, in pieces, with stock's backward pass.
 
 Exactness comes from keeping stock's rounding points: BF16 after each projection and after SiLU, and an FP32

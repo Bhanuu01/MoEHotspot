@@ -4815,3 +4815,59 @@ GPU time: 1.63 hours, of which 0.51 before the preemption.
 - **A failed pin left an error behind** (`moe_vllm_sampler.py`, commit 398b7aa). The weights shared with vLLM lie in pinned memory that was never released. A later file at the same address could not be pinned, and CUDA reported that at the next unrelated kernel. It stopped the first three vLLM jobs in their tests. Pinned files are now released, and the error is cleared.
 
 GPU time of sections 154-161: 19.2 hours, failed and preempted runs included.
+
+## 163. Jobs 27387466-27387468: longer outputs, again with a full warm-up (2026-12-20)
+
+The rerun of section 157, approved by the owner. Commit c6d2682 (`jobs/run_longer.sbatch` without `--warmup-tokens 16`), H200, 3 processes, all
+steps passed. Raw files: `results/longer_outputs/<model>/`; the first try moved to `results/longer_outputs/first_try/`.
+
+**The flaw is gone.** The first setting at each batch now takes its 64-token time: shipped `generate` on OLMoE at batch 1 takes 16.19 ms per
+token over 256 tokens (16.84 with 64 tokens; 57.6 in the first try).
+
+Fastest stock `generate()` / `moehotspot.generate`, ms per token after the first, median of 3 processes (lowest-highest in one process). Mixtral and
+Qwen3 with the folded KV cache; 64 tokens from sections 130, 133 and 148:
+
+| model | batch | 64 tokens | 256 tokens | 1,024 tokens | all 1,024 tokens, prompt included |
+|---|---|---|---|---|---|
+| OLMoE | 1 | 4.93x | 5.77x (5.76-5.93) | 6.13x (6.05-6.19) | 6.07x |
+| | 16 | 3.44x | 3.69x (3.69-3.81) | 3.68x (3.64-3.72) | 3.66x |
+| | 128 | 2.03x | 1.97x (1.93-1.99) | 1.60x (1.59-1.65) | 1.60x |
+| Qwen3 | 1 | 4.58x | 5.05x (5.04-5.31) | 4.95x (4.94-5.47) | 4.92x |
+| | 16 | 2.95x | 3.14x (3.12-3.14) | 3.12x (3.09-3.21) | 3.10x |
+| | 128 | 1.94x | 1.86x (1.84-1.95) | 1.70x (1.67-1.82) | 1.70x |
+| Mixtral | 1 | 2.63x | 2.73x (2.69-2.86) | 2.73x (2.63-2.87) | 2.66x |
+| | 16 | 1.66x | 1.66x (1.66-1.67) | 1.66x (1.66-1.67) | 1.66x |
+| | 128 | 1.54x | 1.48x (1.47-1.48) | 1.42x (1.42-1.43) | 1.41x |
+
+- **As expected:** at batch 1 and 16 the gain stays or grows with the output length; at batch 128 it shrinks, because attention over the growing
+  cache, which is stock's in both, takes a larger share of a step.
+- **The normal static cache does not suit long outputs at batch 128:** 0.73x and 0.33x of stock's speed on Qwen3 (256 and 1,024 tokens), 0.75x and
+  0.40x on Mixtral. At batch 16 it still gains (Qwen3 2.27x and 1.51x, Mixtral 1.44x and 1.15x). OLMoE needs no folding, its heads are not shared.
+- **`patch()` alone**, stock's speed over its speed: 0.91-0.97x on OLMoE at batch 1 and 128 and 0.91-0.99x on Qwen3 at every batch (slower);
+  1.11-1.13x on OLMoE at batch 16, 0.96-0.97x on Mixtral at batch 1 and 1.33-1.43x at batch 16 and 128.
+- The slowest process of any setting is at most 1.13x the fastest (Qwen3; OLMoE 1.06x, Mixtral 1.10x).
+
+GPU time: 4.20 hours.
+
+## 164. Job 27387470: the A100's row limit on another node (2026-12-20)
+
+The GPU tests of the limit of 192 from section 160, and the same timing on another node, approved by the owner. Commit c6d2682, node ga036 (section
+160: ga039). The package's tests passed (232). Raw files: `results/rows_a100/second_job/`.
+
+**The limit works as designed:** with the default, `moehotspot.generate` takes the time of the 512-row limit at 160 and 192 rows, within 0.04% in
+every process; from 256 on it leaves the calls to stock.
+
+**But stock was faster on this node**, ms per token after the first, `generate()` with `grouped_mm`, processes 1 / 2 / 3:
+
+| batch | stock, section 160 | stock, now | ours, 512-row limit, now | stock / ours, now |
+|---|---|---|---|---|
+| 128 | 58.42 / 66.90 / 67.08 | 50.49 / 50.09 / 50.28 | 36.04 / 36.01 / 36.01 | 1.39-1.40x |
+| 160 | 58.32 / 65.33 / 66.38 | 50.74 / 50.77 / 50.71 | 44.03 / 44.06 / 44.05 | 1.15x |
+| 192 | 58.87 / 66.39 / 65.77 | 52.29 / 52.44 / 52.16 | 52.13 / 52.11 / 52.11 | 1.00-1.01x |
+| 256 | 60.64 / 66.00 / 67.60 | 55.29 / 54.47 / 55.15 | 68.17 / 68.18 / 68.16 | 0.80-0.81x |
+
+**The limit is now 160.** The rule of step 21 asks for 1.05x in every process; at 192 this job has 1.00-1.01x, at 160 1.13-1.15x (all 64 tokens:
+1.13x). The rule was written for one job; with two, every process of both counts. With the limit at 192, `generate()` after `patch()` was also 10%
+slower than stock at batch 192 here (1.03x faster at 160). Stock's own time on the A100 varies by node: 50 ms per token here, 58-67 there.
+
+The change to 160 itself was not run on a GPU: it moves calls of 161-192 rows back to the path timed as the old limit. GPU time: 0.63 hours.

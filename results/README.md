@@ -40,10 +40,10 @@ name is the Slurm job id. Every number in `docs/experiment_log.md` is computed f
 | `energy_generate/` | 154 | energy per new token of whole runs against `generate()`, three models on the H200 (`energy.md`) | **final** |
 | `scoring/` | 155 | time of one scoring pass with every invariant mode on the A100 and L40S (`<gpu>/consistency.md`); OLMoE's speed again on an L40S whose node was not quiet | **final** for scoring |
 | `grpo_long/` | 156 | GRPO with long answers, stock and invariant, 3 seeds (`harder.md`), and the pilot that chose the instruction (`pilot/`) | **final** |
-| `longer_outputs/` | 157 | 256 and 1,024 new tokens, three models on the H200 | **do not quote as speedups**: the first setting at each batch, always stock, was timed wrongly |
+| `longer_outputs/` | 157, 163 | 256 and 1,024 new tokens, three models on the H200 (`<model>/full_setup.md`); `first_try/`: the run with a 16-token warm-up | **final**; `first_try/` not usable: the first setting at each batch, always stock, was timed wrongly |
 | `grpo_vllm/` | 158 | GRPO with vLLM as the sampler, 2 arms x 3 seeds (`grpo_vllm.md`), and the gates (`check_*.txt`) | **final** |
 | `refill/` | 159 | `moehotspot.sample` with `slots` against groups and vLLM, three models (`<model>/sampler.md`) | **final** |
-| `rows_a100/` | 160 | batches of 128-512 on the A100 with row limits 128 and 512 (`full_setup.md`) | **final** |
+| `rows_a100/` | 160, 164 | batches of 128-512 on the A100 with row limits 128 and 512 (`full_setup.md`); `second_job/`: the same on another node, with the limit at 192 | **final** |
 | `fused_tune_26360965/` | 94 | launch-config sweep of the fused kernels (source of the tuned configs) | report |
 | `bigbatch_26365263/` | 96 | batch 32-128 gates, per-layer vs vLLM, end to end | report (per-layer at 33-128 superseded by 104) |
 | `rows_26364746/` | 96, 97 | per-layer sweep 1-2048 rows incl. vLLM; cost-model fits | report |

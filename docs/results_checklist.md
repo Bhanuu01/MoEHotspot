@@ -543,10 +543,14 @@ small. What is left of it after 256 and 1,024 tokens?
 
 | Needed | OLMoE | Qwen3 | Mixtral |
 |---|---|---|---|
-| `jobs/run_longer.sbatch` | run, not usable against stock | run, not usable against stock | run, not usable against stock |
+| `jobs/run_longer.sbatch` | first run not usable; done again | first run not usable; done again | first run not usable; done again |
 
 Result (log section 157): **not answered.** With a warm-up of only 16 tokens the first setting timed at each batch took 41-55 ms per token too long, and that
-setting was always stock. The "Timing" row above was the mistake. The job script now warms up with the full length; it has not been run again.
+setting was always stock. The "Timing" row above was the mistake. The job script now warms up with the full length.
+
+Rerun (log section 163, jobs 27387466-68, approved by the owner on 2026-12-20): every first setting now takes its 64-token time. As expected, the ratio stays
+or grows at batch 1 and 16 (OLMoE 4.93x at 64 tokens, 6.13x at 1,024) and shrinks at batch 128 (OLMoE 2.03x to 1.60x, Qwen3 1.94x to 1.70x and
+Mixtral 1.54x to 1.42x with the folded cache). With the normal static cache ours is slower than stock at batch 128 on Qwen3 and Mixtral.
 
 ## Step 21. The row limit on the A100
 
@@ -566,7 +570,11 @@ Question: on the A100 `patch()` hands calls of more than 128 rows to stock, and 
 |---|---|
 | `jobs/run_rows.sbatch` | done |
 
-Result (log section 160): the rule holds at 160 and 192 in every process and fails at 256, so **the limit is now 192** on the A100, tuned on OLMoE.
+Result (log section 160): the rule holds at 160 and 192 in every process and fails at 256, so the limit was set to 192 on the A100, tuned on OLMoE.
+
+Second job on another node (log section 164, job 27387470, approved by the owner on 2026-12-20, with the GPU tests of the new limit): stock was faster
+there, and at 192 ours was only 1.00x in every process. The rule asks for every process, of both jobs, so **the limit is 160**: 1.13-1.15x there and
+1.32-1.50x in the first job.
 
 ## Step 22. Speed on the H100 and the B200
 
