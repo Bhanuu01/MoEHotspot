@@ -1,8 +1,8 @@
 """Triton execution paths for one MoE layer (developed and tuned on Mixtral shapes).
 
-Routing and packing are handled in PyTorch. Triton provides grouped-GEMM,
-SIMT small-M GEMV, and Tensor Core small-M projection paths; experimental
-batch-size dispatchers can select between them. This remains a prototype.
+The route sort, packing and the fused expert kernels are Triton kernels. The earlier paths (grouped GEMM, SIMT
+small-M GEMV, Tensor Core small-M projections) and their dispatchers are kept for the benchmarks of the log;
+the package uses fused_small_moe and small_tc_fused_moe through moehotspot.experts.
 
 Run on a CUDA GPU:
     python -m moehotspot.kernels --tokens 16 --iterations 20

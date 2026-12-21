@@ -23,8 +23,8 @@ main_env() {
   export VLLM_CACHE_ROOT=$XDG_CACHE_HOME/vllm TORCHINDUCTOR_CACHE_DIR=$XDG_CACHE_HOME/inductor
   export FLASHINFER_WORKSPACE_BASE=/scratch/$USER/moehotspot/home_vllm HOME=/scratch/$USER/moehotspot/home_vllm
   export LD_PRELOAD=/usr/lib64/libstdc++.so.6
-  python moe_rl_sampler_vllm.py --out $P/gen_vllm.pt 2>&1 | tee $P/gen_vllm.log
-  VLLM_BATCH_INVARIANT=1 python moe_rl_sampler_vllm.py --out $P/gen_vllm_bi.pt 2>&1 | tee $P/gen_vllm_bi.log
+  python moe_rl_sampler_vllm.py --study 125 --out $P/gen_vllm.pt 2>&1 | tee $P/gen_vllm.log
+  VLLM_BATCH_INVARIANT=1 python moe_rl_sampler_vllm.py --study 125 --out $P/gen_vllm_bi.pt 2>&1 | tee $P/gen_vllm_bi.log
 )
 G="$P/gen_hf.pt"
 [ -f $P/gen_vllm.pt ] && G="$G $P/gen_vllm.pt"

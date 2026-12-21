@@ -489,10 +489,10 @@ Question: so far one program did both. RL frameworks sample with vLLM, whose log
 | Everything else | As in step 4: learning rate 1e-6, 256 new tokens, 200 steps, seeds 0, 1, 2; accuracy by the trainer's own greedy decoding on all 1,319 questions every 20 steps |
 | Gate 1 | At the start every weight in the shared file must be the checkpoint's, bit for bit, under the checkpoint's names |
 | Gate 2 | Every weight is multiplied by 1 + 5% noise. vLLM's log-probs must follow: mean gap below 0.06 before, with and after the change, while its old samples are more than 3 times that away from the changed model |
-| Gate 2, amended 2026-12-20 before any training | The first run of the gate failed (job 27291513): 5% noise moves the old samples only 0.105 away, not the 0.18 asked for, whatever vLLM does. vLLM followed: 0.0204 before, 0.0253 with the change, 0.0204 after. Both limits stay; the noise is now doubled from 5% until the trainer alone has moved by more than 0.18 (at most 40%), and only then is vLLM asked |
+| Gate 2, amended 2026-12-20 before any training | The first run of the gate failed (jobs 27291513, 27291526, 27291539): 5% noise moves the old samples only 0.105 away, not the 0.18 asked for, whatever vLLM does. vLLM followed: 0.0204 before, 0.0253 with the change, 0.0204 after. Both limits stay; the noise is now doubled from 5% until the trainer alone has moved by more than 0.18 (at most 40%), and only then is vLLM asked |
 | Reported | The gap in every step; final accuracy per seed; `stock` here minus step 4's `stock` and `invariant`, and `corrected` minus `stock` here, with the interval of step 4 |
 | Signal | A difference of at least 3 points on average with the same sign in all three seeds, or a collapse (step 15's definition) in 2 or 3 seeds on one side and none on the other |
-| What to expect | No signal. A mean gap of about 0.025 against 0.0105 in step 4 |
+| What to expect | No signal. A mean gap of about 0.025 against 0.0105 in step 4 (all five seeds; 0.0101 for seeds 0-2) |
 | Cost | 3 jobs, about 1.3 h each (limit 3:00) |
 | Not shown | vLLM's batch-invariant mode as the sampler, separate GPUs, asynchronous training |
 
@@ -549,7 +549,7 @@ Result (log section 157): **not answered.** With a warm-up of only 16 tokens the
 setting was always stock. The "Timing" row above was the mistake. The job script now warms up with the full length.
 
 Rerun (log section 163, jobs 27387466-68, approved by the owner on 2026-12-20): every first setting now takes its 64-token time. As expected, the ratio stays
-or grows at batch 1 and 16 (OLMoE 4.93x at 64 tokens, 6.13x at 1,024) and shrinks at batch 128 (OLMoE 2.03x to 1.60x, Qwen3 1.94x to 1.70x and
+or grows at batch 1 and 16 (OLMoE 4.93x at 64 tokens, 6.12x at 1,024) and shrinks at batch 128 (OLMoE 2.03x to 1.60x, Qwen3 1.94x to 1.70x and
 Mixtral 1.54x to 1.42x with the folded cache). With the normal static cache ours is slower than stock at batch 128 on Qwen3 and Mixtral.
 
 ## Step 21. The row limit on the A100

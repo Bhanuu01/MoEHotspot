@@ -59,7 +59,7 @@ def main():
     def inputs(tokens):
         x = torch.randn(tokens, hidden, device=device).bfloat16()
         ids = torch.stack([torch.randperm(n_experts, device=device)[:top_k] for _ in range(tokens)])
-        gates = torch.randn(tokens, top_k, device=device).softmax(-1).bfloat16()
+        gates = torch.randn(tokens, top_k, device=device).softmax(-1)  # FP32, as Mixtral's router gives them; BF16 gates take the per-route path, which these checks do not test
         return x, ids, gates
 
     def ours(x, ids, gates, execution, tiles=(32, 128, 64, 4)):

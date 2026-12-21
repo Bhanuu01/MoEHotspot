@@ -4,7 +4,7 @@ Triton 3.9's interpreter mishandles BF16 in two places, both corrected here for 
 only: ``dot`` multiplies the raw 16-bit patterns, and FP32 -> BF16 truncates where the GPU
 rounds to nearest even. It also runs other matrix code than a GPU, so these tests check
 routing, indexing, rounding points and the combine. Equality with stock on real inputs is
-checked on the GPU by moe_exact_stress.py.
+checked on the GPU by moehotspot_stress.py (moe_exact_stress.py: Mixtral only).
 """
 import os
 import sys

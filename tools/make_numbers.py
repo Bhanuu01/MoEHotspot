@@ -1,5 +1,5 @@
 """Build results/NUMBERS.md (one sheet of every final number) and the combined speed figure
-from the analysis tables of job 26412093 (log sections 107-114). No GPU, no new measurements.
+from the analysis tables of log sections 107-142 (job 26412093 and later). No GPU, no new measurements.
 
 Usage: python tools/make_numbers.py
 """

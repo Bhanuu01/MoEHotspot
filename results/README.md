@@ -8,19 +8,19 @@ name is the Slurm job id. Every number in `docs/experiment_log.md` is computed f
 
 | claim | table | log section |
 |---|---|---|
-| One pass equals decoding in every bit, over a million sampled tokens per model | `exact_scale/` | 147 |
+| One pass equals decoding in every bit, over a million sampled tokens per model | `exact_scale/*_scale.jsonl` (table in log section 147) | 147 |
 | What causes the mismatch | `consistency_mixtral/components.md`, `consistency_qwen/components.md`, `consistency_olmoe/components.md` | 137, 139 |
-| The invariant forward on other GPU types, and bits across types | `other_gpu/`, `gpu_types/bits_olmoe.md`, `gpu_types/bits_qwen.md` | 144, 146 |
-| What exactness costs: H200; A100 and L40S | `consistency_*/consistency.md`; `scoring/<gpu>/consistency.md` | 137, 139, 155 |
+| The invariant forward on other GPU types, and bits across types | `other_gpu/` (table in log section 144), `gpu_types/bits_olmoe.md`, `gpu_types/bits_qwen.md` | 144, 146 |
+| What exactness costs: H200; A100 and L40S | `consistency_*/consistency.md`; `scoring/<gpu>/consistency.md` | 135, 137, 139, 155 |
 | Each expert call equals stock | `exactness_26452627/`, `qwen_27024312/`, `consistency_olmoe/` | 119, 133, 139 |
 | Decoding speed against `generate()`: Mixtral, Qwen3 | `NUMBERS.md` sections 15 and 17 (`mixtral_26981673/`, `qwen_27024312/`) | 130, 133 |
-| Decoding speed against `generate()`: OLMoE on five GPU types | `olmoe_full/full_setup.md` (H200, H100, B200), `olmoe_prompt_to_stock/full_setup.md` (A100, L40S) | 148, 150, 153, 161 |
+| Decoding speed against `generate()`: OLMoE on five GPU types | `olmoe_full/full_setup.md` (H200, H100, B200), `olmoe_prompt_to_stock/full_setup.md` (A100, L40S; for the L40S use the first process, section 153) | 148, 150, 153, 161 |
 | Longer outputs | `longer_outputs/<model>/full_setup.md` | 163 |
 | Energy against `generate()` | `energy_generate/energy.md` | 154 |
 | Kernels against SonicMoE and vLLM's | `fair_27138100/fair.md` | 142 |
 | The exact sampler against vLLM | `sampler/<model>/sampler.md`, `refill/<model>/sampler.md` | 149, 159 |
 | Training: no measurable effect | `grpo_olmoe/grpo.md`, `grpo_clipped/grpo.md`, `grpo_harder/harder.md`, `grpo_long/harder.md`, `grpo_vllm/grpo_vllm.md` | 141, 145, 152, 156, 158 |
-| The A100's row limit | `rows_a100/full_setup.md`, `rows_a100/second_job/` | 160, 164 |
+| The A100's row limit | `rows_a100/full_setup.md`, `rows_a100/second_job/full_setup.md` | 160, 164 |
 
 ## Every folder
 

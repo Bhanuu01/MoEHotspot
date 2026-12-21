@@ -12,7 +12,7 @@ faster than stock Transformers.
 | Can scoring and decoding give the same bits? | Yes: 0 of 3,698,471 sampled tokens differ, over 1.1 million each on Mixtral-8x7B, Qwen3-30B-A3B and OLMoE-1B-7B (H200). Smaller tests also pass on an H100, B200, A100 and L40S |
 | What does that cost? | Against stock on an H200, scoring takes 0.94-1.12x the time, decoding 0.63-0.98x with our expert kernels. Exact scoring takes 1.4-8.2x stock's time on an A100 and 3.4-16.8x on an L40S |
 | Does it make training better? | Not measurably: two GRPO experiments on OLMoE, 5 seeds each, +0.1 points in both. A step takes 9% and 13% less time. Higher learning rates, longer answers and vLLM as the sampler, 3 seeds each, show no benefit either |
-| How fast is decoding? | On an H200 1.54-2.63x the fastest stock `generate()` on Mixtral, 1.94-4.58x on Qwen3, 2.03-4.93x on OLMoE, and up to 6.13x with 1,024-token outputs. Whole runs on OLMoE are 1.39-3.92x faster on an H100, 1.27-2.69x on a B200, 1.63-4.26x on an A100 and 0.99-2.15x on an L40S. The vLLM engine is faster than ours |
+| How fast is decoding? | On an H200 1.54-2.63x the fastest stock `generate()` on Mixtral, 1.94-4.58x on Qwen3, 2.03-4.93x on OLMoE, and up to 6.12x with 1,024-token outputs. Whole runs on OLMoE are 1.39-3.92x faster on an H100, 1.27-2.69x on a B200, 1.63-4.26x on an A100 and 0.99-2.15x on an L40S. The vLLM engine is faster than ours |
 | Does it save energy? | On an H200 it takes 0.26-0.84x the energy per token of the fastest stock `generate()`, with the folded cache on Mixtral and Qwen3. With the normal cache it can take more |
 
 ## Use
@@ -68,7 +68,7 @@ Batches of 64 give the same result, and so do 8 sequences of about 2,050 tokens 
 to each other, not to stock's; the mean error against FP64 is the same as stock's.
 
 **At scale.** A sampler that adds and removes sequences while it runs (up to 128 at once, temperature 1), against shuffled one-pass
-batches, on GSM8K, HumanEval and CNN/DailyMail: 1,241,205 (OLMoE), 1,159,141 (Mixtral) and 1,298,125 (Qwen) sampled tokens with **no
+batches, on GSM8K, HumanEval, CNN/DailyMail and a few long prompts (sequences up to 8,104 tokens): 1,241,205 (OLMoE), 1,159,141 (Mixtral) and 1,298,125 (Qwen) sampled tokens with **no
 difference** in any log-prob, output logit or router logit. With stock the logits of 97-100% of the tokens differ. Log section 147.
 
 **Size of stock's difference.** The log-prob of the most likely token, one pass against decoding one sequence at a time,
@@ -111,7 +111,7 @@ our kernels on all three. There `patch_invariant` therefore uses our expert kern
 [results/other_gpu](results/other_gpu/).
 
 **More GPU types.** Every comparison also gives 64 of 64 for OLMoE on an H100 and a B200 and for Qwen on an A100. The B200 first
-failed (48 of 64 in padded batches) and passes with a changed attention kernel, used only on GPUs newer than the H200; we do not
+failed (48 of 64 in padded batches) and passes with a changed attention kernel, used on every GPU type but the A100, L40S, H100 and H200 (capability 8 and 9); we do not
 know why the first one failed. Log section 146, [results/gpu_types](results/gpu_types/).
 
 **Across GPU types** the bits agree within two groups only: H200 and H100, also with stock, and A100 and L40S, only with
@@ -223,7 +223,8 @@ first and for all 64 tokens with the prompt:
 
 H200 and A100: median of 3 processes. **L40S: the first process only.** The node's CPU slowed down during the job, which hurt stock (10.79, 14.44
 and 17.82 ms per token at batch 1) far more than ours (5.43, 5.65, 5.84), so the medians (2.55x at batch 1, 1.18x at batch 64, per token)
-flatter us. An earlier job with three steady processes agrees with the first one: 1.94x and 0.99x.
+flatter us. An earlier job with three steady processes agrees with the first one: 1.94x and 0.99x. Stock's own time on the A100 varies by
+node: on a second one it was faster, and at batch 128 ours was 1.39-1.40x per token and 1.34-1.35x for all 64 tokens (log section 164).
 
 **OLMoE on an H100 and a B200**, the same comparison, median of 3 processes (log section 161). The gain is smaller than on the H200:
 
@@ -249,7 +250,7 @@ median of 3 processes, for 64 → 256 → 1,024 new tokens (folded KV cache on M
 
 | batch | OLMoE | Qwen3 | Mixtral |
 |---|---|---|---|
-| 1 | 4.93x → 5.77x → 6.13x | 4.58x → 5.05x → 4.95x | 2.63x → 2.73x → 2.73x |
+| 1 | 4.93x → 5.76x → 6.12x | 4.58x → 5.05x → 4.94x | 2.63x → 2.73x → 2.68x |
 | 16 | 3.44x → 3.69x → 3.68x | 2.95x → 3.14x → 3.12x | 1.66x → 1.66x → 1.66x |
 | 128 | 2.03x → 1.97x → 1.60x | 1.94x → 1.86x → 1.70x | 1.54x → 1.48x → 1.42x |
 
@@ -260,16 +261,16 @@ Qwen3 and Mixtral with long outputs (0.33x and 0.40x at 1,024 tokens), so use th
 
 - **CUDA graph:** most of the gain at batch 1, and most of it on Qwen (60.31 to 10.14 ms at batch 1 without our
   kernels). It removes the CPU's launching work.
-- **Expert kernels:** 1.28-1.61x over stock with the graph on Mixtral at prompt 128. On Qwen 1.20x at batch 1, 1.26-1.31x at batch 2-16 and
+- **Expert kernels:** 1.28-1.60x over stock with the graph on Mixtral at prompt 128. On Qwen 1.20x at batch 1, 1.26-1.31x at batch 2-16 and
   1.16x at batch 32; nothing at batch 64 and above, where stock's experts run. `patch()` alone is 3-5% slower
   than `generate()` as shipped on Qwen at batch 1-16. On OLMoE 1.27-1.39x up to batch 32 on an H200. On an A100 1.47x at
   batch 1 and 4.30x at batch 16, on an L40S 1.55x at batch 1 and 2.07x at batch 2, against a graph with stock's other expert method,
-  `batched_mm`; at larger batches a graph does not help stock there. On the H200 both of stock's methods were recorded at small batches and the
+  `batched_mm`; at batch 4-16 on the L40S a graph does not help stock, and on the A100 stock was not recorded above batch 16. On the H200 both of stock's methods were recorded at small batches and the
   faster one counts ([tables](results/stock_recorded/full_setup.md), log section 151).
 - **Folded KV cache:** Transformers copies the cache 4x (Mixtral) or 8x (Qwen) at every step. Not copying it
   takes Mixtral at prompt 512, batch 128 from 88.28 to 31.54 ms.
 
-Our kernels read expert weights at 84-85% of peak memory bandwidth, stock at 42-52%.
+On Mixtral at batch 4-64 our kernels read expert weights at an estimated 84-85% of peak memory bandwidth, stock at 42-52% (log section 123).
 
 **Energy.** GPU energy per new token of a whole run on an H200, `moehotspot.generate` / fastest stock `generate()`, median of 3 processes:
 
@@ -344,7 +345,7 @@ On an H200:
 |---|---|
 | Each expert call equals stock | Stress cases in the range our kernels take: 0 of 40,640 differ in any bit on Mixtral (9.2 billion output elements), 0 of 18,624 on Qwen, 0 of 14,144 on OLMoE. Larger calls, which `patch()` leaves to stock, were run too, also without a difference (72,640, 27,840 and 21,184 cases in all). All row counts, cancellation, subnormal, Inf and NaN inputs, and real calls |
 | Whole-model decoding equals stock | With one attention backend pinned: tokens equal stock's in every Mixtral run (batch 1-128, prompt 128-8192: 36 of 36 with the normal and the folded KV cache, 27 of 27 with the expanded one, which runs out of memory in the rest); Qwen: the gate at batch 1, 8, 32 |
-| Generated tokens with default settings | Often differ from stock at larger batches, with or without our kernels, because PyTorch's default attention choice is not repeatable. In the runs of the tables above, `patch()` gave `generate()`'s tokens at batch 1-4 on both models; `moehotspot.generate` did on Qwen3 and did not on Mixtral at batch 1 (0 of 1 sequence, in all 3 processes) |
+| Generated tokens with default settings | Often differ from stock at larger batches, with or without our kernels, because PyTorch's default attention choice is not repeatable. In the runs of the tables above, `patch()` gave `generate()`'s tokens at batch 1-4 on both models; `moehotspot.generate` did on Qwen3 and did not on Mixtral at batch 1, 2 and 4 (0 of 1, 1 of 2 and 2 of 4 sequences, in all 3 processes) |
 
 These are tests with one set of versions, not a proof. On an A100 or L40S nothing can equal stock, because stock's own bits
 there depend on how many tokens share an expert. The exactness of `patch_invariant` is another property: a token gets the
@@ -358,7 +359,7 @@ same bits in one pass, in decoding and in any batch tested.
 | 3-128 | stable route sort, then one program per expert and tile, so each expert's weights are read once |
 | above 128 | stock Transformers |
 
-On GPUs where stock's bits depend on the number of rows, `patch()` hands over above 160 rows (A100, tuned on OLMoE) or 64 rows (L40S). With
+On GPUs where stock's bits depend on the number of rows, `patch()` hands over above 160 rows (A100, tuned on OLMoE on two nodes) or 64 rows (L40S). With
 `patch_invariant` our kernels take every size there, in pieces, with stock's backward pass.
 
 Exactness comes from keeping stock's rounding points: BF16 after each projection and after SiLU, and an FP32
@@ -414,10 +415,14 @@ arithmetic on real weights is checked by `moehotspot_stress.py` and `moe_kv_exac
 | `moe_layer_fair_bench.py`, `mixtral_vllm_e2e.py` | comparisons with tuned SonicMoE and vLLM, per layer and end to end (`moe_layer_capture_bench.py`, `moe_layer_vllm_bench.py`: the earlier ones) |
 | `moe_exact_stress.py`, `moe_kv_exact_check.py`, `moe_batch_invariance.py` | exactness checks on Mixtral |
 | `moe_*_tune.py`, `moe_step_profile.py`, `moe_path_timing.py`, `moe_cost_model.py` | launch tuning, profiling, a descriptive fit of kernel time (it does not drive any choice) |
-| `moe_rl_*.py` | the first mismatch study, with vLLM as sampler (log section 127) |
+| `moe_fused_check.py`, `moe_grouped_small_check.py`, `moe_route_sort_check.py`, `moe_planA_diag.py`, `moe_power.py`, `pick_launch_configs.py`, `analyze_e2e.py` | kernel checks, diagnostics, power sampling, launch-config choice and the tables of sections 94-121 |
+| `mixtral_triton_generation_benchmark.py`, `mixtral_batch_baseline.py`, `mixtral_decode_quality_check.py`, `mixtral_serving_sim.py`, `moe_invariance_suite.py`, `moe_batch_invariance_vllm.py` | the earlier Mixtral benchmarks and checks (sections up to 122) |
+| `moe_fixed_triton_baseline.py`, `moe_kv_cache.py` | old names of `moehotspot/kernels.py` and `moehotspot/kv_cache.py`, so old scripts still run |
+| `tests/` | the test suite (below) |
+| `moe_rl_*.py` | the first mismatch study, with vLLM as sampler (log sections 125-127) |
 | `tools/` | tables and figures from the raw results |
 | `results/`, `jobs/` | raw results ([index](results/README.md)) and the Slurm scripts that made them (`jobs/README.md`) |
-| [docs/experiment_log.md](docs/experiment_log.md) | full experiment log with every command and caveat; corrections in sections 128, 153 and 157 |
+| [docs/experiment_log.md](docs/experiment_log.md) | full experiment log with every command and caveat; corrections in sections 128, 150, 153, 157 and 164 |
 | [docs/results_checklist.md](docs/results_checklist.md) | what each step had to show, written before its run |
 | [docs/related_work.md](docs/related_work.md), [docs/references.md](docs/references.md) | what eight related papers do and what is new here; all references |
 

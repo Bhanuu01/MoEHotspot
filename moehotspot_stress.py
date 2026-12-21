@@ -14,8 +14,10 @@ Parts:
   B. --full-layers: every row count x every input kind x every routing
   D. --full-layers: each row of a call against the same row alone, ours and, for comparison, stock's. On GPUs where
      stock's own bits depend on the number of rows (A100, L40S) this is the property that can hold, not A-C.
-Rows the kernels do not take (more than 256 routes or 128 rows) go to stock inside
-experts_forward and are trivially equal, so they are counted separately ("stock range").
+Calls of more than 256 routes or 128 rows are counted separately ("stock range"). On an H200, H100 or B200 they go to
+stock inside experts_forward and are trivially equal. Where stock depends on the rows (A100, L40S) the script makes our
+kernels take every size, as patch_invariant does, so there they run our kernels in pieces. (patch() alone hands over
+above 160 rows on an A100 and 64 on an L40S; this script does not use those limits.)
 
 Run on a CUDA GPU:
   python moehotspot_stress.py --model /path/to/Qwen3-30B-A3B-Instruct-2507 --json stress.json

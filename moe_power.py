@@ -51,7 +51,8 @@ def idle_watts(seconds=3.0):
 
 
 def graph_energy(fn, sampler, seconds=4.0, est_us=None):
-    """Joules per call and mean watts for back-to-back replays of fn's CUDA graph."""
+    """Joules per call, mean watts, microseconds per call and the number of power readings, for back-to-back
+    replays of fn's CUDA graph."""
     side = torch.cuda.Stream()
     side.wait_stream(torch.cuda.current_stream())
     with torch.cuda.stream(side):

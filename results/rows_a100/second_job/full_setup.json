@@ -1,0 +1,316 @@
+{
+ "a100": {
+  "generate": [
+   {
+    "prompt": 128,
+    "batch": 128,
+    "stock": [
+     "generate+grouped",
+     50.278
+    ],
+    "ours": [
+     "moehotspot",
+     36.0027
+    ],
+    "ratio": 1.3965063731331262,
+    "each_process": [
+     1.3910341150201626,
+     1.40234760170765
+    ]
+   },
+   {
+    "prompt": 128,
+    "batch": 160,
+    "stock": [
+     "generate+grouped",
+     50.7399
+    ],
+    "ours": [
+     "moehotspot",
+     44.0448
+    ],
+    "ratio": 1.152006593286835,
+    "each_process": [
+     1.1511592798004036,
+     1.1527919058344838
+    ]
+   },
+   {
+    "prompt": 128,
+    "batch": 192,
+    "stock": [
+     "generate+grouped",
+     52.2866
+    ],
+    "ours": [
+     "moehotspot+rows512",
+     52.1123
+    ],
+    "ratio": 1.0033446998117528,
+    "each_process": [
+     1.0010324195077394,
+     1.0062326936251136
+    ]
+   },
+   {
+    "prompt": 128,
+    "batch": 256,
+    "stock": [
+     "generate+grouped",
+     55.1467
+    ],
+    "ours": [
+     "moehotspot",
+     51.6565
+    ],
+    "ratio": 1.067565553221763,
+    "each_process": [
+     1.063855511109722,
+     1.0696189184535405
+    ]
+   },
+   {
+    "prompt": 128,
+    "batch": 384,
+    "stock": [
+     "generate+grouped",
+     61.5433
+    ],
+    "ours": [
+     "moehotspot",
+     55.0132
+    ],
+    "ratio": 1.1187006027644275,
+    "each_process": [
+     1.1187006027644275,
+     1.1229354050433529
+    ]
+   },
+   {
+    "prompt": 128,
+    "batch": 512,
+    "stock": [
+     "generate+grouped",
+     68.2359
+    ],
+    "ours": [
+     "moehotspot",
+     58.5681
+    ],
+    "ratio": 1.1650693807721269,
+    "each_process": [
+     1.162580183495617,
+     1.1752835604121998
+    ]
+   }
+  ],
+  "total": [
+   {
+    "prompt": 128,
+    "batch": 128,
+    "stock": [
+     "generate+grouped",
+     3.5116
+    ],
+    "ours": [
+     "moehotspot",
+     2.61086
+    ],
+    "ratio": 1.3449974337957606,
+    "each_process": [
+     1.340348606073605,
+     1.3501087805849639
+    ]
+   },
+   {
+    "prompt": 128,
+    "batch": 160,
+    "stock": [
+     "generate+grouped",
+     3.6143
+    ],
+    "ours": [
+     "moehotspot",
+     3.19051
+    ],
+    "ratio": 1.132828293909124,
+    "each_process": [
+     1.1319233348584465,
+     1.133572807743424
+    ]
+   },
+   {
+    "prompt": 128,
+    "batch": 192,
+    "stock": [
+     "generate+grouped",
+     3.78596
+    ],
+    "ours": [
+     "moehotspot+rows512",
+     3.77269
+    ],
+    "ratio": 1.0035173841476508,
+    "each_process": [
+     1.0014843520140801,
+     1.0061976953480172
+    ]
+   },
+   {
+    "prompt": 128,
+    "batch": 256,
+    "stock": [
+     "generate+grouped",
+     4.11029
+    ],
+    "ours": [
+     "moehotspot",
+     3.88639
+    ],
+    "ratio": 1.057611305092901,
+    "each_process": [
+     1.0542476307003172,
+     1.0592635834344848
+    ]
+   },
+   {
+    "prompt": 128,
+    "batch": 384,
+    "stock": [
+     "generate+grouped",
+     4.8048
+    ],
+    "ours": [
+     "moehotspot",
+     4.38782
+    ],
+    "ratio": 1.0950312455843678,
+    "each_process": [
+     1.0950312455843678,
+     1.0981978270825328
+    ]
+   },
+   {
+    "prompt": 128,
+    "batch": 512,
+    "stock": [
+     "generate+grouped",
+     5.51363
+    ],
+    "ours": [
+     "moehotspot",
+     4.89804
+    ],
+    "ratio": 1.1256808845987374,
+    "each_process": [
+     1.1239621406861238,
+     1.1333935356709157
+    ]
+   }
+  ],
+  "generate_first_token": [
+   {
+    "prompt": 128,
+    "batch": 128,
+    "stock": [
+     "generate+grouped",
+     344.042
+    ],
+    "ours": [
+     "moehotspot",
+     342.707
+    ],
+    "ratio": 1.0038954558850564,
+    "each_process": [
+     1.003637742674193,
+     1.0043497299664284
+    ]
+   },
+   {
+    "prompt": 128,
+    "batch": 160,
+    "stock": [
+     "generate+grouped",
+     417.777
+    ],
+    "ours": [
+     "moehotspot",
+     415.697
+    ],
+    "ratio": 1.0050036444814372,
+    "each_process": [
+     1.0042149960567064,
+     1.005451106105239
+    ]
+   },
+   {
+    "prompt": 128,
+    "batch": 192,
+    "stock": [
+     "generate+grouped",
+     491.954
+    ],
+    "ours": [
+     "moehotspot",
+     489.615
+    ],
+    "ratio": 1.0047772229200493,
+    "each_process": [
+     1.0047772229200493,
+     1.0053914084901399
+    ]
+   },
+   {
+    "prompt": 128,
+    "batch": 256,
+    "stock": [
+     "generate+grouped",
+     635.847
+    ],
+    "ours": [
+     "moehotspot",
+     632.086
+    ],
+    "ratio": 1.0059501396961805,
+    "each_process": [
+     1.0050475970527475,
+     1.0062845217545398
+    ]
+   },
+   {
+    "prompt": 128,
+    "batch": 384,
+    "stock": [
+     "generate+grouped",
+     927.709
+    ],
+    "ours": [
+     "moehotspot",
+     921.865
+    ],
+    "ratio": 1.0063393230028257,
+    "each_process": [
+     1.0063171413200047,
+     1.0063393230028257
+    ]
+   },
+   {
+    "prompt": 128,
+    "batch": 512,
+    "stock": [
+     "generate+grouped",
+     1214.644
+    ],
+    "ours": [
+     "moehotspot",
+     1207.84
+    ],
+    "ratio": 1.005633196449861,
+    "each_process": [
+     1.0052902871255334,
+     1.0064134282500823
+    ]
+   }
+  ]
+ }
+}

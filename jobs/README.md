@@ -1,14 +1,21 @@
 # Cluster job scripts
 
-One script per experiment, for the NYU Torch H200 nodes (account and paths inside). Copy the needed
-script and the Python files to the cluster working directory (`/scratch/$USER/moehotspot`) and submit
-from there, e.g. `sbatch run_report_layer.sbatch`; each writes `logs/<name>_<jobid>.*`, which were copied
-into `results/<name>_<jobid>/`. The log section that used each script names it.
+One script per experiment, for the NYU Torch GPU nodes (account and paths inside). Up to section 127 a script was
+copied with the Python files to the cluster working directory (`/scratch/$USER/moehotspot`) and submitted from there,
+writing `logs/<name>_<jobid>.*`. From section 128 on every job runs from a snapshot folder of one commit
+(`/scratch/$USER/moehotspot_<commit>`, made by `tools/snapshot.sh` or `git archive`, with `logs`, `venv` and the caches linked
+to the main folder) and is submitted with `--export=ALL,WORK=$PWD`; its folder is `logs/<name>_<commit>`. Results were copied
+into `results/`. The log section that used each script names it.
 
 - `run_worker.sbatch`: one long allocation that runs queued scripts from `queue/` back to back
-  (used from section 104 on); `queue_final/` holds the scripts of the final-numbers refresh.
+  (used from section 104 on; that folder is not kept); `queue_final/` holds the scripts of the final-numbers refresh.
+- Kernel development, sections 94-106 (results in `results/<name>_<jobid>/`): `run_fused_tune.sbatch` (94), `run_big_batch.sbatch`
+  and `run_rows_sweep.sbatch` (96-97), `run_path_timing.sbatch` (97-98), `run_ablation.sbatch` (100; results archived), `run_limit128.sbatch`
+  and `run_limit_split.sh` (102), `run_step_profile.sbatch` (103), `run_fused_tall.sbatch` and `run_fused_tall_resume.sh` (104),
+  `run_small_fused.sbatch` (105), `run_final_check.sh` (106). The `.sh` ones ran from `queue/`. `run_fused_tall.sbatch`, `run_small_fused.sbatch`
+  and `run_final_check.sh` copy a `staged/` kernel file that is not kept: run them at their own commits, not on the package.
 - `run_worker_q.sbatch`: a second worker on its own queue folder (`QDIR`, default `queue2/`); `queue2/` holds the steps of job 26452627 (sections 115, 116, 118-120); `archive/queue2_hold/` holds a vLLM step that was never run.
-- `run_gpu_port.sbatch`: re-tunes the launch configs on a different GPU (uses `pick_launch_configs.py`).
+- `run_gpu_port.sbatch`: re-tunes the Mixtral launch configs on a different GPU (uses `pick_launch_configs.py`); never used for a logged result. The package's own tuner is `moehotspot_tune.py`.
 - `queue3/`: the step of job 26498699 (section 121: counting route sort default, re-measurement).
 - `queue4/`: the step of job 26516031 (section 122: vLLM batch invariance) and the CPU-only sbatch of job 26520351 (section 124: weight entropy).
 - `queue5/`: the steps of job 26528100 (`90_rl_mismatch.sh`, sections 125-126 pilot) and job 26539536 (`92_rl_study.sh`, section 127).
@@ -17,8 +24,9 @@ into `results/<name>_<jobid>/`. The log section that used each script names it.
 - `queue8/`: Qwen3-30B-A3B, the second model (§129): tuning and exactness gate (`80`, stops the queue if it fails), speed (`81`), `generate()`, SonicMoE and the vLLM engine (`82`). Needs `tools/download_qwen3.sh` first. Job 26990179 stopped at the gate (prompt bug, §130); rerun as job 27024312.
 - `queue9/`: the vLLM parts of `queue7` that failed on a C++ library (§130): a load gate (`90`), the engine on real text (`91`), vLLM's kernels per layer (`92`). Job 27023081, §132. Needs `tools/vllm_env.sh`.
 - `queue10/`: the package gate on the audited code (`10`), then the breakdown of the one-pass vs decode mismatch by component for Mixtral (`20`) and Qwen3 (`30`, needs `tools/make_gsm8k_prompts.py logs/gsm8k_prompts_qwen.pt <Qwen folder>`). Run from a snapshot folder: `tools/snapshot.sh`, then submit with `WORK=<folder>`.
+- `queue12/10_qwen_vllm_rest.sh`: vLLM processes 2 and 3 of section 133; they ran in job 27091196 instead (section 137).
 - `queue11/`, `queue12/`: steps 2 and 3 of `docs/results_checklist.md` for Mixtral and Qwen3: `consistency.sh` runs the breakdown, the equality suites of every invariant mode with the stock control, FP64 error, tile sizes and speed. A step whose result file exists is skipped. Run from a snapshot folder.
-- `queue13/`: step 4 of `docs/results_checklist.md` on OLMoE: tests and exactness gate (`10`, stops the queue if it fails), the training pilot (`20`, `grpo.sh`; commit 053d211), then steps 2 and 3 for OLMoE (`30`). Job 27105659; the pilot ran out of memory and is now `queue14/`. Needs `logs/gsm8k_train.jsonl` and `logs/gsm8k_prompts_olmoe.pt`.
+- `queue13/`: step 4 of `docs/results_checklist.md` on OLMoE: tests and exactness gate (`10`, stops the queue if it fails), the training pilot (`20`, `grpo.sh`; commit 053d211; now in `queue14/`), then steps 2 and 3 for OLMoE (`30`). Job 27105659; the pilot ran out of memory and is now `queue14/`. Needs `logs/gsm8k_train.jsonl` and `logs/gsm8k_prompts_olmoe.pt`.
 - `queue14/`: the corrected training pilot (`10`): the tests of `moe_grpo.py` on the GPU, then 20 steps of two arms.
 - `queue15/`: SonicMoE and vLLM's CuteDSL kernel with their own tuning working: gate (`10`, stops the queue if a baseline is not tuned), single expert layers (`20`), decoding from the CUDA graph (`30`) and through `generate()` (`40`). Tables: `tools/fair_report.py`.
 - `run_grpo.sbatch`: one seed of the training experiment, four arms (`grpo.sh` runs one arm); submit once per seed from a snapshot folder.
