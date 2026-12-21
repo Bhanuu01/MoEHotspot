@@ -1,5 +1,6 @@
 \documentclass{article}
 
+\PassOptionsToPackage{numbers, sort&compress}{natbib}
 \usepackage[preprint]{neurips_2024}
 \makeatletter
 \renewcommand{\@noticestring}{Course project report, Efficient AI, New York University, Fall 2026.}
@@ -48,6 +49,7 @@ takes 0.63 to 0.98\x\ the time of stock's inexact decoding, scoring takes 0.94 t
 The same kernels decode 1.54 to 4.93\x\ faster than the fastest stock \texttt{generate()}. In 64 GRPO runs on OLMoE,
 removing the mismatch does not change accuracy measurably, and we give the likely reason: it changes the logits of 97 to 100\% of
 tokens but moves only about 1\% outside the clip range, less than the policy's own updates do.
+Code and results: \url{https://github.com/Bhanuu01/MoEHotspot}.
 \end{abstract}
 
 \section{Introduction}
@@ -65,7 +67,7 @@ Recent work fixes this mismatch inside separate serving engines or corrects for 
 research RL codes use: (1)~Which operations cause the mismatch, and does the answer depend on the GPU? (2)~Can it be removed
 without losing speed? (3)~Does removing it change the result of training? Two of our answers are, as far as we know, new:
 the cause depends on the GPU type, and at the scale we trained, the mismatch is smaller than the policy's own change
-within a batch, which explains why removing it does not change training.
+within a batch, which likely explains why removing it does not change training.
 
 Our contributions are:
 \begin{itemize}
@@ -412,7 +414,7 @@ and RL steps take 9 to 13\% less time. Our bit-exact kernels decode 1.5 to 4.9\x
 effects smaller than its intervals or effects at larger scale, where R3 and VeXact report collapse. Equal bits need the same software versions and GPUs of one group on both sides; on an A100 or L40S long inputs become up
 to 8\x\ and 17\x\ slower. Prefill is not accelerated, and the vLLM engine remains faster end to end.
 
-\bibliographystyle{plainnat}
+\bibliographystyle{unsrtnat}
 \bibliography{references}
 
 \end{document}
