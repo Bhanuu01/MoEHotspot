@@ -5,7 +5,9 @@ import matplotlib.pyplot as plt
 
 plt.rcParams.update({"font.size": 8, "axes.spines.top": False, "axes.spines.right": False,
                      "axes.edgecolor": "#666666", "axes.labelcolor": "#191919", "xtick.color": "#666666",
-                     "ytick.color": "#666666", "font.family": "serif"})
+                     "ytick.color": "#666666", "font.family": "serif",
+                     "font.serif": ["Times New Roman", "Times", "DejaVu Serif"],
+                     "pdf.fonttype": 42, "mathtext.fontset": "stix"})
 BLUE, ORANGE, AQUA, TEXT, GRID = "#257de0", "#f47230", "#00b894", "#191919", "#dddddd"
 
 # Figure 1: decoding speed on an H200, fastest stock generate() / moehotspot.generate, per token after the first.
