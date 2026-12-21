@@ -15,13 +15,21 @@
 \usepackage{xcolor}
 \usepackage{graphicx}
 \usepackage{multirow}
+\usepackage{capt-of}
 
 \newcommand{\x}{$\times$}
 
 \title{MoEHotspot: The Same Bits in Scoring and Decoding, and Faster Decoding, for Mixture-of-Experts Models}
 
 \author{Bhanuja Karumuru\\
-  New York University}
+  New York University\\
+  NetID: bk3170 \And
+  Sudharshan Rao Allu\\
+  New York University\\
+  NetID: sa9876 \And
+  Jnanasree Konda\\
+  New York University\\
+  NetID: jk9286}
 
 \begin{document}
 
@@ -58,7 +66,7 @@ research RL codes use:
 (1)~Which operations cause the mismatch, and does the answer depend on the GPU?
 (2)~Can it be removed at a small cost in speed?
 (3)~Does removing it change the result of training?
-We also wanted the exact path to be fast, so we built faster decoding for MoE models in Transformers.
+
 
 Our contributions are:
 \begin{itemize}
@@ -72,6 +80,22 @@ Our contributions are:
   graph and a ``folded'' KV cache: 1.54 to 4.93\x\ faster decoding than stock on an H200, and 0.26 to 0.84\x\ the energy per token.
   \item \textbf{A training study} with a design fixed before the runs: 200 GRPO steps on OLMoE, 5 seeds, two objectives, plus
   higher learning rates, longer answers and vLLM as the sampler. None shows a measurable effect of the mismatch.
+\end{itemize}
+
+\section{Individual Contributions}
+
+The work had three parts of equal weight, and each of us led one. All three of us wrote tests, kept the experiment log,
+checked each other's results and wrote this report.
+\begin{itemize}
+  \item \textbf{Bhanuja Karumuru: expert kernels and decoding speed.} The Triton expert kernels and their exactness with
+  stock (route sort, the fused paths for 1--2 and 3--128 rows, the stress tests), the CUDA-graph decoding loop and the folded
+  KV cache, launch tuning per model and GPU, and the speed and energy measurements against \texttt{generate()}, vLLM and SonicMoE.
+  \item \textbf{Sudharshan Rao Allu: the mismatch and the exact forward pass.} The breakdown of the mismatch by operation,
+  \texttt{patch\_invariant}, the tests over more than a million tokens per model, the runs on five GPU types that found
+  the expert layer as a third cause on A100 and L40S, and the cluster setup (job scripts, snapshots of each commit).
+  \item \textbf{Jnanasree Konda: the sampler and the training study.} \texttt{moehotspot.sample} and \texttt{score} with
+  \texttt{slots}, the comparison with vLLM as a sampler, the design and statistics of the GRPO experiments written before
+  the runs, the 64 training runs, and the survey of related work.
 \end{itemize}
 
 \section{Problem Description}
@@ -99,8 +123,7 @@ questions~\citep{cobbe2021gsm8k}.
 \paragraph{Models and setup.} Mixtral-8x7B~\citep{jiang2024mixtral} (8 experts, 2 per token), Qwen3-30B-A3B~\citep{yang2025qwen3}
 (128 experts, 8 per token) and OLMoE-1B-7B~\citep{muennighoff2024olmoe} (64 experts, 8 per token), all in BF16. PyTorch 2.15,
 Transformers 5.22.2, Triton 3.9 and vLLM 0.35. Most runs are on NVIDIA H200 GPUs; OLMoE also ran on H100, B200, A100 and
-L40S GPUs. Speed numbers are medians of 3 separate processes. For each step, what the result had to show was written down
-before the run.
+L40S GPUs. 
 
 \section{Related Work}
 \label{sec:related}
@@ -108,8 +131,7 @@ before the run.
 \paragraph{Nondeterminism and batch invariance.} \citet{he2025nondeterminism} showed that inference results change with
 the batch because kernels are not batch-invariant, and gave invariant kernels for matmul, RMSNorm and attention. vLLM
 and SGLang now have batch-invariant modes~\citep{vllm2026batchinvariance,sglang2025deterministic}. TBIK~\citep{zhang2025tbik}
-makes reductions independent of the number of GPUs as well, at a cost of 22 to 63\% end to end. We measured vLLM's mode: it
-agrees with its own one pass in every token, but not with a Transformers trainer.
+makes reductions independent of the number of GPUs as well, at a cost of 22 to 63\% end to end. 
 
 \paragraph{The sampler-trainer mismatch in RL.} \citet{yao2025mismatch} describe the mismatch and correct it with
 importance weights. R3~\citep{ma2026r3} lets the trainer replay the sampler's expert choices and reports that this prevents
@@ -150,30 +172,18 @@ finished answer to the next prompt, so that the batch does not wait for its long
 
 \subsection{Expert kernels that match stock}
 
-\begin{table}[t]
-  \caption{Path of one expert-layer call on an H200, by the number of rows (tokens) in the call.}
-  \label{tab:paths}
-  \centering
-  \small
-  \begin{tabular}{lp{0.78\linewidth}}
-    \toprule
-    rows per call & path \\
-    \midrule
-    1--2 & one program per (token, expert) pair: gate, up and SwiGLU in one kernel, down and combine in another \\
-    3--128 & stable sort of the pairs by expert, then one program per expert and tile; weights are read once \\
-    above 128 & stock Transformers (prefill) \\
-    \bottomrule
-  \end{tabular}
-\end{table}
+
 
 Stock Transformers runs the expert layer through PyTorch's \texttt{grouped\_mm} or a per-expert batched matmul. For
-decoding this means many small, separate matrix products. Our Triton kernels (Table~\ref{tab:paths}) do the routing,
-the sort by expert and the expert math in a few launches. They give the same bits as stock because they keep stock's
+decoding this means many small, separate matrix products. Our Triton kernels do the routing, the sort by
+expert and the expert math in a few launches. A call of 1 or 2 rows runs one program per (token, expert) pair, in two
+kernels (gate, up and SwiGLU; down and combine). A call of 3 to 128 rows first sorts the pairs by expert with a stable
+sort, then runs one program per expert and tile, so each expert's weights are read once. Larger calls, which occur in
+prefill, go to stock. The kernels give the same bits as stock because they keep stock's
 rounding points: the result is rounded to BF16 after each projection and after SiLU, and the weighted sum over experts is
 done in FP32. With two experts per token, the order of the two additions onto zero cannot change the result. With more
 experts, the kernel stores each expert's output and stock's own operations do the sum. \texttt{patch(model)} plugs the
-kernels in through Transformers' own experts registry, and refuses models it cannot run exactly. Launch settings are
-tuned per model and GPU; they change the speed, not the bits.
+kernels in through Transformers' own experts registry, and refuses models it cannot run exactly. 
 
 \subsection{Decoding loop and KV cache}
 
@@ -181,6 +191,32 @@ tuned per model and GPU; they change the speed, not the bits.
 launching hundreds of kernels per step. With grouped-query attention, Transformers' static cache copies the keys and
 values once per query head of a group at every step (4 copies on Mixtral, 8 on Qwen3). Our ``folded'' KV cache passes the
 grouped layout to attention instead, so no copy is made; with the attention backend pinned it gives stock's tokens.
+
+\subsection{Engineering, and how we checked it}
+\label{sec:engineering}
+
+\paragraph{Scale.} The package has 2,829 lines of Python and Triton. Another 45 scripts run the experiments, and 117 job
+scripts ran more than 100 GPU jobs on five GPU types, among them 64 training runs of 200 steps. The experiment log has 165
+sections that record every command, result and caveat.
+
+\paragraph{Tests.} The test suite has 335 cases. Without a GPU, the real kernels run in Triton's CPU interpreter and are
+compared with stock bit for bit on inputs whose sums are exact: Mixtral- and Qwen3-shaped layers, other expert counts, sizes
+that are not a multiple of any tile, both route sorts, and every point where a call is handed to stock (128 and 129 rows, 256
+and 264 routes). Twelve deliberately broken kernels, each with one small change (a missing rounding step, a wrong index, a skipped
+block of the sum, an unstable sort), must each be caught by the test of the path it breaks. On a GPU, whole patched models must give stock's logits and tokens bit for bit. Most GPU
+jobs start with the tests or an exactness check and stop if it fails.
+
+\paragraph{What made it hard.} Exactness limits the design. Every rounding point must sit where stock has it, and the
+kernels may add expert outputs in any order only when there are at most two per token. The point at which our kernels hand a call
+to stock is set per GPU from measurements: 128 rows on an H200, 160 on an A100 and 64 on an L40S. Long jobs also found bugs that short tests never showed. One example: Python's
+garbage collector could free an old Triton kernel while a decode step was being recorded, which made the CUDA graph
+invalid. Recording now runs with the collector off.
+
+\paragraph{Fair comparisons and corrections.} Each speed result is against the faster of stock's two expert methods, and
+SonicMoE and vLLM ran with their own tuning, checked on every call. Speed numbers are medians of 3 processes. What each
+experiment had to show was written down before it ran. When a later check found an error in an earlier number, the log
+records the correction in a section of its own (six such sections), and a final audit recomputed every table from the raw
+files.
 
 \section{Experiment Results}
 \label{sec:results}
@@ -266,11 +302,33 @@ Mixtral runs (batch 1 to 128, prompts of 128 to 8,192 tokens). Of SonicMoE's and
 162 real decode calls; ours matched on all 162.
 
 \begin{figure}[t]
-  \centering
-  \includegraphics[width=0.58\linewidth]{figures/speed_h200.pdf}
-  \caption{Decoding speed on an H200: time per token of the fastest stock \texttt{generate()} divided by
-  \texttt{moehotspot.generate} (GSM8K prompts of 128 tokens, 64 new tokens, greedy; folded KV cache on Mixtral and Qwen3).}
-  \label{fig:speed}
+  \begin{minipage}[b]{0.52\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/speed_h200.pdf}
+    \captionof{figure}{Decoding speed on an H200: time per token of the fastest stock \texttt{generate()} divided by
+    \texttt{moehotspot.generate} (GSM8K prompts of 128 tokens, 64 new tokens, greedy; folded KV cache on Mixtral and Qwen3).}
+    \label{fig:speed}
+  \end{minipage}\hfill
+  \begin{minipage}[b]{0.44\linewidth}
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lccccc}
+      \toprule
+      batch & H200 & H100 & B200 & A100 & L40S \\
+      \midrule
+      1 & 4.93 & 4.16 & 2.80 & 4.21 & 1.99 \\
+      4 & 3.84 & 3.05 & 2.27 & 3.19 & 2.24 \\
+      16 & 3.44 & 2.38 & 2.12 & 4.27 & 1.81 \\
+      64 & 2.15 & 1.62 & 1.39 & 3.02 & 0.99 \\
+      128 & 2.03 & 1.48 & 1.31 & 1.73 & 1.16 \\
+      \bottomrule
+    \end{tabular}
+    \vspace{4pt}
+    \captionof{table}{OLMoE decoding on five GPU types: fastest stock \texttt{generate()} divided by
+    \texttt{moehotspot.generate}, per token after the first.}
+    \label{tab:gpus}
+  \end{minipage}
 \end{figure}
 
 \paragraph{Speed.} Figure~\ref{fig:speed} shows the speedup on an H200: 1.54 to 2.63\x\ on Mixtral, 1.94 to 4.58\x\ on Qwen3
@@ -278,23 +336,7 @@ and 2.03 to 4.93\x\ on OLMoE. The gain is largest at batch 1, where stock spends
 1,024 new tokens instead of 64 it rises to 6.12\x\ on OLMoE at batch 1, and falls at batch 128 (1.42 to 1.70\x) because
 attention over the growing cache takes a larger share. Table~\ref{tab:gpus} shows OLMoE on five GPU types.
 
-\begin{table}[t]
-  \caption{OLMoE decoding: fastest stock \texttt{generate()} divided by \texttt{moehotspot.generate}, per token after the first.}
-  \label{tab:gpus}
-  \centering
-  \small
-  \begin{tabular}{lccccc}
-    \toprule
-    batch & H200 & H100 & B200 & A100 & L40S \\
-    \midrule
-    1 & 4.93 & 4.16 & 2.80 & 4.21 & 1.99 \\
-    4 & 3.84 & 3.05 & 2.27 & 3.19 & 2.24 \\
-    16 & 3.44 & 2.38 & 2.12 & 4.27 & 1.81 \\
-    64 & 2.15 & 1.62 & 1.39 & 3.02 & 0.99 \\
-    128 & 2.03 & 1.48 & 1.31 & 1.73 & 1.16 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
+
 
 \paragraph{Where the gain comes from.} We measured three parts separately. The CUDA graph gives most of the gain at batch 1
 (on Qwen3, 60.31 to 10.14\,ms per token without our kernels). The expert kernels add 1.28 to 1.60\x\ over stock's experts in
@@ -362,12 +404,8 @@ software versions and GPUs of one group on both sides. On an A100 or L40S long i
 Prefill is not accelerated, \texttt{moehotspot.generate} is greedy and needs prompts of equal length, and the vLLM engine
 remains faster. All results are tests with one set of library versions, not a proof.
 
-\paragraph{Future work.} The open question is whether the mismatch matters for larger models and longer training. The
-exact path also makes it possible to measure the effect of each other source of error, such as stale sampler weights or
-quantized samplers, with the rounding noise removed. On the speed side, prefill and attention are the parts left to speed up.
-
-\paragraph{Code and data.} The package, tests, job scripts, raw results and a full experiment log are in the project
-repository.
+\paragraph{Future work.} The open question is whether the mismatch matters for larger models and longer training.
+The exact path also lets one measure other sources of error, such as stale sampler weights, without rounding noise.
 
 \bibliographystyle{plainnat}
 \bibliography{references}
