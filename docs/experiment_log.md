@@ -4906,3 +4906,9 @@ stopped. They now use FP32 gates, as Mixtral's router gives (not run on a GPU si
 `tools/make_numbers.py`, `tests/conftest.py`) and the READMEs of `jobs/` and `tools/diagnostics/` are brought up to date. Noted, not changed:
 `moe_grpo.py`'s replay arm casts router gates to the logits' dtype, harmless on OLMoE (the only model trained) but it would round
 Mixtral's FP32 gates; no test sends a call of 129-160 rows through the A100's path.
+
+**Tests without a GPU.** The full suite of commit 5f32501 has 536 tests (the 335 of sections 161 and 164 were the gate jobs' count). Run
+in Triton's CPU interpreter on the login node, split into seven parts: 494 passed, 41 skipped (they need a GPU or a model download),
+1 failed: `test_invariant.py::test_one_pass_gives_the_log_probs_of_sequences_that_join_and_leave[1-olmoe]`, which fails without a GPU
+before and after the audit's changes and passes on the H200. Two parts were stopped by the login node's memory limit and run again
+one at a time.

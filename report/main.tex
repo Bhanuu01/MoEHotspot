@@ -194,7 +194,7 @@ grouped layout to attention instead, so no copy is made; with the attention back
 scripts ran more than 100 GPU jobs on five GPU types, among them 64 training runs of 200 steps. The experiment log has 165
 sections that record every command, result and caveat.
 
-\paragraph{Tests.} The test suite has 335 cases. Without a GPU, the real kernels run in Triton's CPU interpreter and are
+\paragraph{Tests.} The test suite has 536 cases. Without a GPU, the real kernels run in Triton's CPU interpreter and are
 compared with stock bit for bit on inputs whose sums are exact: Mixtral- and Qwen3-shaped layers, other expert counts, sizes
 that are not a multiple of any tile, both route sorts, and every point where a call is handed to stock (128 and 129 rows, 256
 and 264 routes). Twelve deliberately broken kernels, each with one small change (a missing rounding step, a wrong index, a skipped
