@@ -10,7 +10,7 @@ into `results/`. The log section that used each script names it.
 - `run_worker.sbatch`: one long allocation that runs queued scripts from `queue/` back to back
   (used from section 104 on; that folder is not kept); `queue_final/` holds the scripts of the final-numbers refresh.
 - Kernel development, sections 94-106 (results in `results/<name>_<jobid>/`): `run_fused_tune.sbatch` (94), `run_big_batch.sbatch`
-  and `run_rows_sweep.sbatch` (96-97), `run_path_timing.sbatch` (97-98), `run_ablation.sbatch` (100; results archived), `run_limit128.sbatch`
+  and `run_rows_sweep.sbatch` (96-97), `run_path_timing.sbatch` (97-98), `run_report_layer.sbatch` (99), `run_ablation.sbatch` (100; results archived), `run_limit128.sbatch`
   and `run_limit_split.sh` (102), `run_step_profile.sbatch` (103), `run_fused_tall.sbatch` and `run_fused_tall_resume.sh` (104),
   `run_small_fused.sbatch` (105), `run_final_check.sh` (106). The `.sh` ones ran from `queue/`. `run_fused_tall.sbatch`, `run_small_fused.sbatch`
   and `run_final_check.sh` copy a `staged/` kernel file that is not kept: run them at their own commits, not on the package.

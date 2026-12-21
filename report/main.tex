@@ -189,8 +189,8 @@ grouped layout to attention instead, so no copy is made; with the attention back
 \subsection{Engineering, and how we checked it}
 \label{sec:engineering}
 
-\paragraph{Scale.} The package has 2,829 lines of Python and Triton. Another 45 scripts run the experiments, and 117 job
-scripts ran more than 100 GPU jobs on five GPU types, among them 64 training runs of 200 steps. The experiment log has 165
+\paragraph{Scale.} The package has 2,829 lines of Python and Triton. Another 44 scripts run the experiments, and 117 job
+scripts ran more than 100 GPU jobs on five GPU types, among them 64 training runs of 200 steps. The experiment log has 166
 sections that record every command, result and caveat.
 
 \paragraph{Tests.} The test suite has 536 cases. Without a GPU, the real kernels run in Triton's CPU interpreter and are
@@ -209,7 +209,7 @@ invalid. Recording now runs with the collector off.
 \paragraph{Fair comparisons and corrections.} Each speed result is against the faster of stock's two expert methods, and
 SonicMoE and vLLM ran with their own tuning, checked on every call. Speed numbers are medians of 3 processes (L40S: the first process, as its node slowed down). What each
 experiment had to show was written down before it ran. When a later check found an error in an earlier number, the log
-records the correction in a section of its own (six such sections), and a final audit recomputed every table from the raw
+records the correction in a section of its own (seven such sections), and two final audits recomputed every table from the raw
 files.
 
 \section{Experiment Results}
