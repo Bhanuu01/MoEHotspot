@@ -15,6 +15,20 @@ faster than stock Transformers.
 | How fast is decoding? | On an H200 1.54-2.63x the fastest stock `generate()` on Mixtral, 1.94-4.58x on Qwen3, 2.03-4.93x on OLMoE, and up to 6.12x with 1,024-token outputs. Whole runs on OLMoE are 1.39-3.92x faster on an H100, 1.27-2.69x on a B200, 1.63-4.26x on an A100 and 0.99-2.15x on an L40S. The vLLM engine is faster than ours |
 | Does it save energy? | On an H200 it takes 0.26-0.84x the energy per token of the fastest stock `generate()`, with the folded cache on Mixtral and Qwen3. With the normal cache it can take more |
 
+```mermaid
+flowchart LR
+    P["prompt"] --> S["<b>sampler</b><br/>writes the answer token by token<br/>(KV cache, batch changes as answers end)"]
+    P --> T["<b>trainer</b><br/>scores the same answer<br/>in one forward pass"]
+    S -- "log-probs" --> Q{"same bits?"}
+    T -- "log-probs" --> Q
+    Q -- "stock Transformers: no<br/>(Mixtral: 0 of 64 sequences)" --> X["the trainer learns from<br/>numbers the sampler never used"]
+    Q -- "with moehotspot: yes<br/>(0 of 3.7 million tokens differ)" --> OK["sampler and trainer agree<br/>in every bit"]
+```
+
+![Decoding speedup over the fastest stock generate() on an H200: 2.63x to 1.54x on Mixtral-8x7B, 4.58x to 1.94x on Qwen3-30B-A3B and 4.93x to 2.03x on OLMoE-1B-7B, from batch 1 to 128](docs/figures/speed_h200.png)
+
+The numbers behind the figure are in the [decoding tables](#decoding-speed-nvidia-h200-bf16) below.
+
 ## Use
 
 ```bash
@@ -355,6 +369,21 @@ same bits in one pass, in decoding and in any batch tested.
 
 ## How it works
 
+One decoding step with `moehotspot.generate`:
+
+```mermaid
+flowchart TD
+    G["one CUDA graph per step<br/>(no Python between kernels)"] --> A["each layer: attention<br/>(with the folded KV cache: no copies)"]
+    A --> R["router: top-k experts for each token"]
+    R --> D{"rows in this expert call"}
+    D -- "1-2" --> K1["one program per route<br/>gate+up+SwiGLU, then down+combine"]
+    D -- "3-128" --> K2["stable sort of the routes, then one program<br/>per expert and tile: each expert's weights read once"]
+    D -- "above 128" --> K3["stock Transformers experts"]
+    K1 --> O["output equal to stock in every bit"]
+    K2 --> O
+    K3 --> O
+```
+
 | rows per expert call | path on an H200 |
 |---|---|
 | 1-2 | one program per route, gate+up+SwiGLU and down+combine in two kernels |
@@ -416,7 +445,7 @@ arithmetic on real weights is checked by `experiments/moehotspot_stress.py` and 
 | `results/` | the output of every GPU job: logs, CSV, JSON and tables ([index](results/README.md), which starts with the final table of each claim) |
 | `jobs/` | the Slurm scripts that made them ([jobs/README.md](jobs/README.md)) |
 | `tools/` | tables and figures from the raw results; `tools/diagnostics/`: early checks |
-| `docs/` | [experiment log](docs/experiment_log.md) with every command, result and caveat (corrections in sections 128, 150, 153, 157, 164, 165 and 166); [what each step had to show](docs/results_checklist.md), written before its run; [related work](docs/related_work.md) and [references](docs/references.md) |
+| `docs/` | [experiment log](docs/experiment_log.md) with every command, result and caveat (corrections in sections 128, 150, 153, 157, 164, 165 and 166); [what each step had to show](docs/results_checklist.md), written before its run; [related work](docs/related_work.md) and [references](docs/references.md); `docs/figures/`: the README's figure and the script that draws it |
 | `report/` | the course report (NeurIPS format): LaTeX source, figures and [PDF](report/main.pdf) |
 | `examples/` | [quickstart.py](examples/quickstart.py) |
 
